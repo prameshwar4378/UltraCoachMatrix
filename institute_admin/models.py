@@ -256,13 +256,33 @@ class Batch(models.Model):
 
     class Meta:
         ordering = ["academic_year__start_date", "name"]
-        unique_together = ["institute", "academic_year", "name"]
         indexes = [
             models.Index(fields=["institute", "academic_year", "is_active"], name="batch_inst_year_idx"),
         ]
 
     def __str__(self):
         return self.name
+
+    @property
+    def class_names_label(self):
+        return ", ".join(course.name for course in self.courses.all())
+
+    @property
+    def label_with_class(self):
+        class_names = self.class_names_label
+        if not class_names:
+            return self.name
+        return f"{self.name} ({class_names})"
+
+    def display_payload(self, **extra):
+        payload = {
+            "id": self.pk,
+            "name": self.name,
+            "class_name": self.class_names_label,
+            "display_name": self.label_with_class,
+        }
+        payload.update(extra)
+        return payload
 
     @property
     def total_course_fee(self):

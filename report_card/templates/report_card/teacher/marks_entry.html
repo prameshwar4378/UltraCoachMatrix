@@ -149,7 +149,7 @@
                             </td>
                         </tr>
                     {% empty %}
-                        <tr><td colspan="8" class="text-center text-muted p-4">No active students found for this assessment batch.</td></tr>
+                        <tr><td colspan="8" class="text-center text-muted p-4">No active students found for this assessment division.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -163,15 +163,15 @@
         </div>
     </form>
 </main>
-<div class="modal fade" id="partialMarksModal" tabindex="-1" aria-labelledby="partialMarksModalLabel" aria-hidden="true">
+<div class="modal fade" id="partialMarksModal" tabindex="-1" aria-labelledby="partialMarksModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:14px; overflow:hidden;">
+            <div class="modal-header" style="background:linear-gradient(135deg,#6042c8,#442c9f); color:#ffffff; border:0; padding:16px 22px;">
                 <div>
-                    <h5 class="modal-title fw-bold" id="partialMarksModalLabel">Save incomplete marks?</h5>
-                    <p class="text-muted mb-0 small">You can save now and complete the remaining marks later.</p>
+                    <h5 class="modal-title fw-bold mb-1" id="partialMarksModalLabel" style="color:#ffffff;">Save incomplete marks?</h5>
+                    <p class="mb-0 small" style="color:#ede9fe;">You can save now and complete the remaining marks later.</p>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <div class="alert alert-warning mb-3">

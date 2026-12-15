@@ -325,18 +325,18 @@
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Course</label>
+                        <label class="form-label">Class</label>
                         <select name="source_course" id="sourceCourse" class="form-select" data-searchable="false" required>
-                            <option value="">Select course</option>
+                            <option value="">Select class</option>
                             {% for course in source_courses %}
                                 <option value="{{ course.pk }}" {% if source_course and course.pk == source_course.pk %}selected{% endif %}>{{ course.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Batch</label>
+                        <label class="form-label">Division</label>
                         <select name="source_batch" id="sourceBatch" class="form-select" data-searchable="false" required>
-                            <option value="">Select batch</option>
+                            <option value="">Select division</option>
                             {% for batch in source_batches %}
                                 <option value="{{ batch.pk }}" {% if source_batch and batch.pk == source_batch.pk %}selected{% endif %}>{{ batch.name }}</option>
                             {% endfor %}
@@ -359,18 +359,18 @@
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Course</label>
+                        <label class="form-label">Class</label>
                         <select name="target_course" id="targetCourse" class="form-select" data-searchable="false" required>
-                            <option value="">Select course</option>
+                            <option value="">Select class</option>
                             {% for course in target_courses %}
                                 <option value="{{ course.pk }}" {% if target_course and course.pk == target_course.pk %}selected{% endif %}>{{ course.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Batch</label>
+                        <label class="form-label">Division</label>
                         <select name="target_batch" id="targetBatch" class="form-select" data-searchable="false" required>
-                            <option value="">Select batch</option>
+                            <option value="">Select division</option>
                             {% for batch in target_batches %}
                                 <option value="{{ batch.pk }}" {% if target_batch and batch.pk == target_batch.pk %}selected{% endif %}>{{ batch.name }}</option>
                             {% endfor %}
@@ -387,9 +387,9 @@
     {% if promotion_ready %}
         <div class="summary-strip">
             <div class="summary-item"><div class="summary-value">{{ source_year.name }}</div><div class="summary-label">Source Session</div></div>
-            <div class="summary-item"><div class="summary-value">{{ source_course.name }}</div><div class="summary-label">Source Course{% if source_batch %} / {{ source_batch.name }}{% endif %}</div></div>
+            <div class="summary-item"><div class="summary-value">{{ source_course.name }}</div><div class="summary-label">Source Class{% if source_batch %} / {{ source_batch.name }}{% endif %}</div></div>
             <div class="summary-item"><div class="summary-value">{{ target_year.name }}</div><div class="summary-label">Target Session</div></div>
-            <div class="summary-item"><div class="summary-value">{{ target_course.name }}</div><div class="summary-label">Target Course / {{ target_batch.name }}</div></div>
+            <div class="summary-item"><div class="summary-value">{{ target_course.name }}</div><div class="summary-label">Target Class / {{ target_batch.name }}</div></div>
         </div>
 
         <form method="post" id="promotionForm">
@@ -438,7 +438,7 @@
                                 <th>Student</th>
                                 <th>Admission No.</th>
                                 <th>Contact</th>
-                                <th>Current Batch</th>
+                                <th>Current Division</th>
                                 <th>Status</th>
                             </tr>
                         </thead>
@@ -497,7 +497,7 @@
                                     <td colspan="6">
                                         <div class="empty-box">
                                             <i class="bi bi-people d-block mb-2" style="font-size: 2.4rem;"></i>
-                                            No students found for the selected source course and batch.
+                                            No students found for the selected source class and division.
                                         </div>
                                     </td>
                                 </tr>
@@ -552,7 +552,7 @@
     function refreshSide(yearSelect, courseSelect, batchSelect, batchPlaceholder) {
         const previousCourse = courseSelect.value;
         const courseOptions = coursesForYear(yearSelect.value);
-        replaceOptions(courseSelect, courseOptions, "Select course", previousCourse);
+        replaceOptions(courseSelect, courseOptions, "Select class", previousCourse);
         if (!courseSelect.value && courseOptions.length === 1) {
             courseSelect.value = String(courseOptions[0].id);
         }
@@ -579,17 +579,17 @@
 
     sourceYear.addEventListener("change", function() {
         preventSameAcademicSession();
-        refreshSide(sourceYear, sourceCourse, sourceBatch, "Select batch");
-        refreshSide(targetYear, targetCourse, targetBatch, "Select batch");
+        refreshSide(sourceYear, sourceCourse, sourceBatch, "Select division");
+        refreshSide(targetYear, targetCourse, targetBatch, "Select division");
     });
     targetYear.addEventListener("change", function() {
-        refreshSide(targetYear, targetCourse, targetBatch, "Select batch");
+        refreshSide(targetYear, targetCourse, targetBatch, "Select division");
     });
     sourceCourse.addEventListener("change", function() {
-        replaceOptions(sourceBatch, batchesForCourse(sourceYear.value, sourceCourse.value), "Select batch", "");
+        replaceOptions(sourceBatch, batchesForCourse(sourceYear.value, sourceCourse.value), "Select division", "");
     });
     targetCourse.addEventListener("change", function() {
-        replaceOptions(targetBatch, batchesForCourse(targetYear.value, targetCourse.value), "Select batch", "");
+        replaceOptions(targetBatch, batchesForCourse(targetYear.value, targetCourse.value), "Select division", "");
     });
     promotionChoiceForm.addEventListener("submit", function(event) {
         promotionChoiceForm.classList.add("was-validated");

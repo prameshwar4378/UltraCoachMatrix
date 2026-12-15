@@ -45,8 +45,8 @@
 
     <form class="results-toolbar" method="get">
         <div class="filter-grid">
-            <div class="filter-field"><label>Batch</label><select name="batch" data-searchable="false"><option value="">All assigned batches</option>{% for item in batches %}<option value="{{ item.pk }}" {% if filters.batch == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div>
-            <div class="filter-field"><label>Course</label><select name="course" data-searchable="false"><option value="">All courses</option>{% for item in courses %}<option value="{{ item.pk }}" {% if filters.course == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div>
+            <div class="filter-field"><label>Division</label><select name="batch" data-searchable="false"><option value="">All assigned divisions</option>{% for item in batches %}<option value="{{ item.pk }}" {% if filters.batch == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div>
+            <div class="filter-field"><label>Class</label><select name="course" data-searchable="false"><option value="">All classes</option>{% for item in courses %}<option value="{{ item.pk }}" {% if filters.course == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div>
             <div class="filter-field"><label>Subject</label><select name="subject" data-searchable="false"><option value="">All subjects</option>{% for item in subjects %}<option value="{{ item.pk }}" {% if filters.subject == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div>
             <div class="filter-field"><label>Exam</label><select name="exam"><option value="">All assigned exams</option>{% for item in exams %}<option value="{{ item.pk }}" {% if filters.exam == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.title }} - {{ item.batch.name }}</option>{% endfor %}</select></div>
             <div class="filter-field"><label>Student</label><input type="search" name="student" value="{{ filters.student }}" placeholder="Name, username or admission no."></div>
@@ -73,11 +73,11 @@
     </div>
 
     <section class="results-panel">
-        <div class="results-panel-head"><div><h2>Submitted Attempt Results</h2><p>Only assigned batches are included. Rank is calculated separately within each exam.</p></div><span>{{ academic_year }}</span></div>
+        <div class="results-panel-head"><div><h2>Submitted Attempt Results</h2><p>Only assigned divisions are included. Rank is calculated separately within each exam.</p></div><span>{{ academic_year }}</span></div>
         {% if rows %}
             <div class="results-table-wrap">
                 <table class="results-table">
-                    <thead><tr><th>Rank</th><th>Exam</th><th>Student</th><th>Batch</th><th>Score</th><th>Percentage</th><th>Correct</th><th>Wrong</th><th>Unattempted</th><th>Performance</th><th>Submitted</th></tr></thead>
+                    <thead><tr><th>Rank</th><th>Exam</th><th>Student</th><th>Division</th><th>Score</th><th>Percentage</th><th>Correct</th><th>Wrong</th><th>Unattempted</th><th>Performance</th><th>Submitted</th></tr></thead>
                     <tbody>
                     {% for row in rows %}
                         <tr>

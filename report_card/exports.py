@@ -533,7 +533,7 @@ def report_card_pdf_response(result, *, download=True):
 
     y = header_bottom - 20
     stream += _pdf_fit_text(margin, y, assessment.title.upper(), width - (margin * 2), size=12.2, min_size=8.8, bold=True, color="111827")
-    stream += _pdf_text(margin, y - 15, f"Academic Year: {assessment.academic_year_name_snapshot}    Class / Batch: {assessment.batch_name_snapshot}", size=8.5, color="475569")
+    stream += _pdf_text(margin, y - 15, f"Academic Year: {assessment.academic_year_name_snapshot}    Class / Division: {assessment.batch_name_snapshot}", size=8.5, color="475569")
 
     y -= 31
     stream += _pdf_rect(margin, y - 44, width - (margin * 2), 44, stroke="CBD5E1", fill="FFFFFF")

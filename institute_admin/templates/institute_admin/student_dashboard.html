@@ -15,12 +15,14 @@
         width: 100%;
         max-width: 100%;
         overflow-x: hidden;
+        overflow-x: clip !important;
     }
 
     #main.main.student-dashboard {
         min-width: 0 !important;
         box-sizing: border-box;
         overflow-x: hidden;
+        overflow-x: clip !important;
     }
 
     @media (min-width: 1200px) {
@@ -173,43 +175,48 @@
     .section-title-row {
         display: flex;
         align-items: center;
-        gap: 9px;
-        flex-wrap: wrap;
-        min-width: 0;
-    }
-
-    .section-title-row {
+        gap: 7px;
         flex-wrap: nowrap;
+        min-width: 0;
     }
 
     .dashboard-info-btn,
     .section-info-btn {
-        width: 32px;
-        height: 32px;
         border-radius: 50%;
         border: 0;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        padding: 0;
+        line-height: 1;
+        background: linear-gradient(135deg, #1f348d, #121a3d);
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: .88rem;
-        box-shadow: 0 10px 20px rgba(7, 61, 102, .24);
         transition: transform .18s ease, box-shadow .18s ease;
         flex: 0 0 auto;
     }
 
+    .section-info-btn {
+        width: 20px;
+        height: 20px;
+        font-size: .64rem;
+        box-shadow: 0 3px 8px rgba(18, 26, 61, .18);
+    }
+
     .dashboard-info-btn {
+        width: 24px;
+        height: 24px;
+        font-size: .72rem;
         background: rgba(255, 255, 255, .95);
-        color: #073D66;
+        color: #1f348d;
+        box-shadow: 0 4px 10px rgba(18, 26, 61, .16);
     }
 
     .dashboard-info-btn:hover,
     .dashboard-info-btn:focus,
     .section-info-btn:hover,
     .section-info-btn:focus {
-        transform: translateY(-2px);
-        box-shadow: 0 14px 28px rgba(7, 61, 102, .3);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(18, 26, 61, .24);
     }
 
     .student-subtitle {
@@ -241,10 +248,11 @@
         padding-top: 14px;
         border-top: 1px solid rgba(255, 255, 255, .26);
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(178px, max-content));
-        align-items: center;
-        justify-content: start;
-        gap: 10px;
+        grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+        align-items: stretch;
+        justify-content: stretch;
+        gap: 8px;
+        width: 100%;
         max-width: 100%;
     }
 
@@ -262,24 +270,25 @@
         display: inline-flex;
         align-items: center;
         justify-content: flex-start;
-        gap: 10px;
+        gap: 8px;
         width: 100%;
-        min-height: 48px;
+        min-height: 46px;
         text-align: left;
-        border-radius: 14px;
-        padding: 7px 13px 7px 8px;
+        border-radius: 13px;
+        padding: 6px 10px 6px 7px;
+        font-size: .82rem;
         box-shadow: 0 10px 22px rgba(15, 23, 42, .14);
     }
 
     .student-hero .hero-actions .btn i {
-        width: 32px;
-        height: 32px;
-        border-radius: 10px;
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        flex: 0 0 32px;
-        font-size: 1rem;
+        flex: 0 0 30px;
+        font-size: .94rem;
         background: rgba(15, 118, 110, .12);
         color: #0f766e;
     }
@@ -356,7 +365,7 @@
 
     .summary-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
         gap: 12px;
         margin-bottom: 16px;
     }
@@ -371,6 +380,12 @@
         align-items: center;
     }
 
+    .summary-card > div:last-child {
+        position: relative;
+        z-index: 1;
+        min-width: 0;
+    }
+
     .summary-card:after {
         content: "";
         position: absolute;
@@ -381,6 +396,8 @@
         border-radius: 50%;
         background: var(--card-soft);
         opacity: .9;
+        pointer-events: none;
+        z-index: 0;
     }
 
     .summary-icon {
@@ -416,7 +433,7 @@
 
     .tab-card-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
         gap: 10px;
         margin-bottom: 16px;
     }
@@ -509,6 +526,650 @@
         overflow-wrap: anywhere;
     }
 
+    /* Profile Directory & Collapsible Sections */
+    .profile-toolbar-slot {
+        margin-bottom: 12px;
+        position: relative;
+    }
+
+    .profile-toolbar {
+        position: relative;
+        z-index: 950;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 9px 13px;
+        margin: 0;
+        box-shadow: 0 8px 20px rgba(16, 24, 40, .04);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 10px;
+        flex-wrap: wrap;
+        transition: box-shadow .18s ease, background-color .18s ease;
+    }
+
+    .profile-toolbar-status {
+        order: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: .84rem;
+        font-weight: 900;
+        color: var(--ink);
+        white-space: nowrap;
+        flex: 0 0 auto;
+    }
+
+    .profile-toolbar-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #eef2ff;
+        color: #1f348d;
+        font-size: .74rem;
+        font-weight: 900;
+    }
+
+    .profile-search-wrap {
+        order: 2;
+        position: relative;
+        flex: 1 1 240px;
+        min-width: 180px;
+        max-width: 440px;
+    }
+
+    .profile-toolbar-actions {
+        order: 3;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        flex: 0 0 auto;
+    }
+
+    .profile-pinned-search-btn {
+        display: none;
+    }
+
+    .profile-jump-bar {
+        order: 4;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding-top: 8px;
+        margin-top: 1px;
+        border-top: 1px solid #eef2f6;
+    }
+
+    /* Sticky Compact Single-Row Mode on Scroll */
+    .profile-toolbar.is-pinned {
+        position: fixed;
+        top: var(--profile-sticky-top, 64px);
+        flex-wrap: nowrap;
+        padding: 6px 10px;
+        gap: 8px;
+        border-radius: 12px;
+        border-color: #d6e0ec;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: 0 10px 28px rgba(15, 23, 42, .12);
+    }
+
+    .profile-toolbar.is-pinned .profile-toolbar-status > i,
+    .profile-toolbar.is-pinned .profile-status-label {
+        display: none;
+    }
+
+    .profile-toolbar.is-pinned .profile-toolbar-badge {
+        height: 28px;
+        padding: 0 9px;
+        font-size: .72rem;
+    }
+
+    .profile-toolbar.is-pinned .profile-jump-bar {
+        order: 2;
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 1px 14px 1px 0;
+        margin-top: 0;
+        border-top: 0;
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+        mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .profile-toolbar.is-pinned .profile-jump-bar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .profile-toolbar.is-pinned .profile-jump-pill {
+        height: 28px;
+        padding: 0 9px;
+        font-size: .72rem;
+    }
+
+    .profile-toolbar.is-pinned:not(.is-search-open) .profile-search-wrap {
+        display: none;
+    }
+
+    .profile-toolbar.is-pinned.is-search-open {
+        flex-wrap: wrap;
+    }
+
+    .profile-toolbar.is-pinned.is-search-open .profile-search-wrap {
+        order: 4;
+        flex: 1 0 100%;
+        max-width: 100%;
+        min-width: 0;
+        margin-top: 2px;
+    }
+
+    .profile-toolbar.is-pinned .profile-tool-btn.profile-pinned-search-btn {
+        display: inline-flex;
+    }
+
+    #profileDirectoryToolbar:not(.is-pinned) .profile-pinned-search-btn {
+        display: none;
+    }
+
+    .profile-toolbar.is-pinned .profile-toolbar-actions {
+        order: 3;
+        flex-wrap: nowrap;
+        gap: 5px;
+    }
+
+    .profile-toolbar.is-pinned .profile-tool-btn {
+        height: 29px;
+        padding: 0 9px;
+        font-size: .74rem;
+        border-radius: 8px;
+    }
+
+    .profile-toolbar.is-pinned .profile-tool-btn.is-compact-pinned {
+        padding: 0 8px;
+    }
+
+    .profile-toolbar.is-pinned .profile-tool-btn.is-compact-pinned span {
+        display: none;
+    }
+
+    .profile-search-wrap > i.bi-search {
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #64748b;
+        font-size: .85rem;
+        pointer-events: none;
+    }
+
+    .profile-search-input {
+        width: 100%;
+        height: 36px;
+        padding: 0 32px 0 34px;
+        border-radius: 10px;
+        border: 1px solid #dbe4ee;
+        background: #f8fafc;
+        color: var(--ink);
+        font-size: .84rem;
+        font-weight: 700;
+        transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+    }
+
+    .profile-search-input:focus {
+        background: #ffffff;
+        border-color: #1f348d;
+        box-shadow: 0 0 0 3px rgba(31, 52, 141, .12);
+        outline: none;
+    }
+
+    .profile-search-clear {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        border: 0;
+        background: transparent;
+        color: #64748b;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        cursor: pointer;
+    }
+
+    .profile-search-clear.is-visible {
+        display: inline-flex;
+    }
+
+    .profile-search-clear:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+    }
+
+    .profile-tool-btn {
+        height: 34px;
+        padding: 0 11px;
+        border-radius: 9px;
+        border: 1px solid #dbe4ee;
+        background: #ffffff;
+        color: #334155;
+        font-size: .78rem;
+        font-weight: 850;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: all .15s ease;
+        white-space: nowrap;
+    }
+
+    .profile-tool-btn:hover {
+        border-color: #94a3b8;
+        background: #f8fafc;
+        color: #0f172a;
+    }
+
+    .profile-tool-btn.is-active {
+        border-color: rgba(31, 52, 141, .32);
+        background: #eef2ff;
+        color: #1f348d;
+    }
+
+    .profile-directory-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .profile-jump-bar::-webkit-scrollbar {
+        height: 4px;
+    }
+
+    .profile-jump-bar::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 999px;
+    }
+
+    .profile-jump-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 999px;
+        border: 1px solid #dbe4ee;
+        background: #f8fafc;
+        color: #475467;
+        font-size: .74rem;
+        font-weight: 850;
+        white-space: nowrap;
+        flex: 0 0 auto;
+        cursor: pointer;
+        transition: all .15s ease;
+    }
+
+    .profile-jump-pill:hover {
+        border-color: #94a3b8;
+        background: #ffffff;
+        color: #0f172a;
+    }
+
+    .profile-jump-pill.is-open {
+        border-color: rgba(31, 52, 141, .36);
+        background: #eef2ff;
+        color: #1f348d;
+    }
+
+    .profile-jump-pill.is-search-hidden {
+        display: none;
+    }
+
+    .profile-jump-num {
+        font-size: .68rem;
+        font-weight: 950;
+        opacity: .78;
+    }
+
+    .content-panel.profile-section {
+        width: 100%;
+        margin-bottom: 0;
+        border-top: 3px solid var(--panel-color);
+        scroll-margin-top: 84px;
+        transition: box-shadow .18s ease, border-color .18s ease;
+    }
+
+    .content-panel.profile-section:not(.is-collapsed) {
+        box-shadow: 0 12px 28px rgba(15, 23, 42, .07);
+        border-color: color-mix(in srgb, var(--panel-color) 30%, #dbe4ee);
+    }
+
+    .content-panel.profile-section.is-jump-flash {
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--panel-color) 28%, transparent), 0 14px 30px rgba(15, 23, 42, .09);
+    }
+
+    .profile-section .panel-header {
+        cursor: pointer;
+        padding: 12px 16px;
+        user-select: none;
+        transition: background-color .15s ease;
+    }
+
+    .profile-section.is-collapsed .panel-header {
+        border-bottom: 0;
+    }
+
+    .profile-section .panel-header:hover {
+        background: color-mix(in srgb, var(--panel-color) 9%, #ffffff);
+    }
+
+    .panel-collapse-btn i,
+    .section-info-btn i {
+        pointer-events: none;
+    }
+
+    .profile-num-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 6px;
+        background: #ffffff;
+        border: 1px solid color-mix(in srgb, var(--panel-color) 28%, #dbe4ee);
+        color: var(--panel-color);
+        font-size: .7rem;
+        font-weight: 950;
+        letter-spacing: .02em;
+        flex: 0 0 auto;
+    }
+
+    .profile-meta-strip {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 5px;
+    }
+
+    .profile-meta-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #ffffff;
+        border: 1px solid rgba(15, 23, 42, .08);
+        color: #334155;
+        font-size: .72rem;
+        font-weight: 850;
+        max-width: 230px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .profile-meta-chip.is-good {
+        background: #dcfce7;
+        border-color: #bbf7d0;
+        color: #166534;
+    }
+
+    .profile-meta-chip.is-warn {
+        background: #fef3c7;
+        border-color: #fde68a;
+        color: #92400e;
+    }
+
+    .profile-meta-chip.is-muted {
+        background: #f1f5f9;
+        color: #64748b;
+    }
+
+    .panel-header-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex: 0 0 auto;
+    }
+
+    .panel-header-actions .btn,
+    .panel-header-actions .btn-main {
+        height: 34px;
+        min-height: 34px;
+        padding: 0 12px;
+        border-radius: 9px;
+        font-size: .82rem;
+        font-weight: 800;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+        box-sizing: border-box;
+        transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;
+    }
+
+    .panel-header-actions .btn-light,
+    .panel-header-actions .btn-light.border {
+        border: 1px solid #dbe4ee !important;
+        background: #ffffff;
+        color: #334155;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
+    }
+
+    .panel-header-actions .btn-light:hover,
+    .panel-header-actions .btn-light:focus,
+    .panel-header-actions .btn-light.border:hover,
+    .panel-header-actions .btn-light.border:focus {
+        border-color: var(--panel-color, #1f348d) !important;
+        color: var(--panel-color, #1f348d);
+        background: color-mix(in srgb, var(--panel-color, #1f348d) 6%, #ffffff);
+    }
+
+    .panel-collapse-btn {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border-radius: 9px;
+        border: 1px solid #dbe4ee;
+        background: #ffffff;
+        color: #475467;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: .92rem;
+        line-height: 1;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
+        cursor: pointer;
+        flex: 0 0 auto;
+        transition: transform .18s ease, background-color .15s ease, color .15s ease, border-color .15s ease;
+    }
+
+    .panel-collapse-btn:hover {
+        border-color: var(--panel-color);
+        color: var(--panel-color);
+        background: #ffffff;
+    }
+
+    .profile-section:not(.is-collapsed) .panel-collapse-btn {
+        background: var(--panel-color);
+        border-color: var(--panel-color);
+        color: #ffffff;
+    }
+
+    .profile-section:not(.is-collapsed) .panel-collapse-btn i {
+        transform: rotate(180deg);
+    }
+
+    .panel-collapse-btn i {
+        transition: transform .26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .profile-section-collapse {
+        display: grid;
+        grid-template-rows: 1fr;
+        opacity: 1;
+        transition: grid-template-rows .28s cubic-bezier(0.22, 1, 0.36, 1), opacity .22s ease;
+    }
+
+    .profile-section-collapse-inner {
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .profile-section.is-collapsed > .profile-section-collapse {
+        grid-template-rows: 0fr;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .profile-section-collapse [data-profile-body] {
+        transition: transform .26s cubic-bezier(0.22, 1, 0.36, 1);
+        transform: translateY(0);
+    }
+
+    .profile-section.is-collapsed > .profile-section-collapse [data-profile-body] {
+        transform: translateY(-6px);
+    }
+
+    .profile-section .content-panel-body[data-kv-grid="4"] {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        padding: 14px 16px;
+    }
+
+    .profile-section .content-panel-body[data-kv-grid="3"] {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        padding: 14px 16px;
+    }
+
+    .profile-section .content-panel-body[data-kv-grid="2"] {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: 14px 16px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .profile-section-collapse,
+        .profile-section-collapse [data-profile-body],
+        .panel-collapse-btn i,
+        .profile-toolbar {
+            transition: none !important;
+        }
+    }
+
+    .profile-section .content-panel-body[data-kv-grid] .info-row {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: flex-start;
+        text-align: left;
+        gap: 3px;
+        padding: 9px 12px;
+        border: 1px solid #edf2f7;
+        border-radius: 10px;
+        background: #fbfdff;
+        min-width: 0;
+    }
+
+    .profile-section .content-panel-body[data-kv-grid] .info-row.is-empty-row {
+        background: #fafbfc;
+        border-color: #f1f5f9;
+    }
+
+    .profile-section .content-panel-body[data-kv-grid] .info-row.is-search-match {
+        border-color: #f59e0b;
+        background: #fffbeb;
+        box-shadow: 0 0 0 2px rgba(245, 158, 11, .16);
+    }
+
+    .profile-section.is-filled-only .info-row.is-empty-row {
+        display: none;
+    }
+
+    .profile-section.is-filled-only .profile-empty-rows-note.is-visible {
+        display: block;
+    }
+
+    .profile-section .table-modern tbody tr.is-search-match td {
+        background: #fffbeb;
+    }
+
+    .profile-section .table-modern tbody tr.is-search-row-hidden {
+        display: none;
+    }
+
+    .profile-section .content-panel-body[data-kv-grid] .info-label {
+        font-size: .71rem;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: #64748b;
+        font-weight: 850;
+    }
+
+    .profile-section .content-panel-body[data-kv-grid] .info-value {
+        font-size: .88rem;
+        font-weight: 800;
+        color: #0f172a;
+    }
+
+    .profile-section .content-panel-body[data-kv-grid] .info-value.is-empty-val {
+        color: #94a3b8;
+        font-weight: 650;
+    }
+
+    .profile-section.is-search-hidden {
+        display: none;
+    }
+
+    .profile-empty-rows-note {
+        grid-column: 1 / -1;
+        padding: 14px;
+        text-align: center;
+        color: #64748b;
+        font-size: .84rem;
+        font-weight: 750;
+        background: #f8fafc;
+        border-radius: 10px;
+        border: 1px dashed #cbd5e1;
+        display: none;
+    }
+
+    .profile-search-empty {
+        display: none;
+        padding: 28px 18px;
+        text-align: center;
+        background: #ffffff;
+        border: 1px dashed #cbd5e1;
+        border-radius: 16px;
+        color: #64748b;
+    }
+
+    .profile-search-empty.is-visible {
+        display: block;
+    }
+
     .feature-info-modal,
     .feature-info-modal .modal-content,
     .feature-info-modal .modal-title,
@@ -522,20 +1183,19 @@
         border: 0;
         border-radius: 24px;
         overflow: hidden;
-        box-shadow: 0 26px 70px rgba(7, 61, 102, .24);
+        box-shadow: 0 26px 70px rgba(18, 26, 61, .24);
     }
 
     .feature-info-modal .modal-header {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #1f348d, #121a3d);
         color: #fff;
         border-bottom: 0;
-        padding: 22px 24px;
+        padding: 16px 22px;
     }
 
     .feature-info-modal .modal-title {
         font-weight: 800;
-        letter-spacing: 0;
-    }
+        letter-spacing: 0; color: #ffffff; }
 
     .feature-info-modal .modal-body {
         background: #f8fbff;
@@ -549,20 +1209,20 @@
 
     .feature-info-modal .nav-pills .nav-link {
         border-radius: 999px;
-        color: #073D66;
-        background: #eaf3fb;
+        color: #1f348d;
+        background: #eef2ff;
         font-weight: 800;
         padding: 8px 14px;
     }
 
     .feature-info-modal .nav-pills .nav-link.active {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #1f348d, #121a3d);
         color: #fff;
     }
 
     .feature-info-panel {
         background: #fff;
-        border: 1px solid rgba(22, 105, 168, .16);
+        border: 1px solid rgba(31, 52, 141, .16);
         border-radius: 18px;
         padding: 20px;
     }
@@ -585,14 +1245,14 @@
     }
 
     .feature-info-modal .modal-footer {
-        border-top: 1px solid rgba(22, 105, 168, .12);
+        border-top: 1px solid rgba(31, 52, 141, .12);
         background: #fff;
     }
 
     .feature-info-close {
         border: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #1f348d, #121a3d);
         color: #fff;
         font-weight: 800;
         padding: 10px 18px;
@@ -770,6 +1430,14 @@
             padding-right: 12px !important;
         }
 
+        .student-hero .hero-actions {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
         .panel-header {
             align-items: flex-start;
             flex-direction: column;
@@ -796,16 +1464,31 @@
         }
 
         .student-hero {
-            grid-template-columns: 1fr;
+            grid-template-columns: auto minmax(0, 1fr);
+            gap: 12px;
+            align-items: center;
             text-align: left;
         }
 
         .student-avatar {
-            width: 64px;
-            height: 64px;
+            width: 54px;
+            height: 54px;
+            border-radius: 14px;
+            font-size: 1.35rem;
         }
 
-        .hero-actions,
+        .student-subtitle {
+            margin: 4px 0 8px;
+            font-size: .84rem;
+        }
+
+        .student-hero .hero-actions {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 8px;
+            padding-top: 12px;
+        }
+
         .panel-actions,
         .panel-header .d-flex {
             width: 100%;
@@ -814,9 +1497,6 @@
             gap: 8px;
         }
 
-        .hero-actions .btn,
-        .hero-actions .btn-main,
-        .hero-actions .btn-soft,
         .panel-header .btn,
         .panel-header .btn-main {
             width: 100%;
@@ -928,6 +1608,178 @@
         }
     }
 
+    @media (max-width: 1199.98px) {
+        .profile-section .content-panel-body[data-kv-grid="4"],
+        .profile-section .content-panel-body[data-kv-grid="3"] {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 991.98px) {
+        .profile-section .panel-header {
+            flex-direction: row;
+            align-items: center;
+        }
+
+        .profile-section .panel-header .btn,
+        .profile-section .panel-header .btn-main {
+            width: auto;
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        .profile-toolbar {
+            padding: 9px 11px;
+        }
+
+        .profile-search-wrap {
+            flex: 1 1 100%;
+            max-width: 100%;
+            order: 3;
+        }
+
+        .profile-toolbar-actions {
+            width: 100%;
+            justify-content: flex-start;
+        }
+
+        .profile-jump-bar {
+            order: 4;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            padding-bottom: 4px;
+            scrollbar-width: thin;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .profile-toolbar.is-pinned {
+            flex-wrap: nowrap;
+            padding: 6px 8px;
+            gap: 6px;
+        }
+
+        .profile-toolbar.is-pinned.is-search-open {
+            flex-wrap: wrap;
+        }
+
+        .profile-toolbar.is-pinned .profile-toolbar-actions {
+            width: auto;
+            order: 3;
+            flex-wrap: nowrap;
+        }
+
+        .profile-toolbar.is-pinned .profile-jump-bar {
+            order: 2;
+            flex: 1 1 auto;
+            width: auto;
+            padding-bottom: 0;
+        }
+
+        .profile-section .panel-header {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .profile-section .panel-header .panel-header-actions {
+            width: 100%;
+            display: flex !important;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .profile-section .panel-header .panel-header-actions .btn,
+        .profile-section .panel-header .panel-header-actions .btn-main {
+            flex: 1 1 auto;
+            width: auto;
+            gap: 6px;
+        }
+
+        .profile-section .panel-header .panel-collapse-btn {
+            width: 34px !important;
+            height: 34px;
+            flex: 0 0 auto;
+        }
+
+        .profile-section .content-panel-body[data-kv-grid="4"],
+        .profile-section .content-panel-body[data-kv-grid="3"],
+        .profile-section .content-panel-body[data-kv-grid="2"] {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 575.98px) {
+        .student-hero .hero-actions {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .student-hero .hero-actions .btn,
+        .student-hero .hero-actions .btn-main,
+        .student-hero .hero-actions .btn-soft {
+            min-height: 42px;
+            padding: 6px 8px 6px 6px;
+            gap: 7px;
+            font-size: .78rem;
+            border-radius: 12px;
+        }
+
+        .student-hero .hero-actions .btn i {
+            width: 26px;
+            height: 26px;
+            flex: 0 0 26px;
+            font-size: .86rem;
+            border-radius: 8px;
+        }
+
+        .summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .summary-card {
+            padding: 11px 10px;
+            gap: 8px;
+            grid-template-columns: auto minmax(0, 1fr);
+            border-radius: 14px;
+        }
+
+        .summary-card:after {
+            width: 52px;
+            height: 52px;
+            right: -18px;
+            top: -20px;
+            opacity: .65;
+        }
+
+        .summary-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            font-size: .95rem;
+        }
+
+        .summary-value {
+            font-size: 1rem;
+        }
+
+        .summary-label {
+            font-size: .64rem;
+            margin-top: 3px;
+        }
+
+        .profile-toolbar.is-pinned .profile-tool-btn span {
+            display: none;
+        }
+
+        .profile-toolbar.is-pinned .profile-tool-btn {
+            padding: 0 8px;
+            min-width: 29px;
+            justify-content: center;
+        }
+    }
+
     @media (max-width: 420px) {
         .student-dashboard {
             padding-left: 8px !important;
@@ -946,8 +1798,19 @@
             padding-right: 12px;
         }
 
-        .summary-card {
-            grid-template-columns: 1fr;
+        .student-hero {
+            gap: 10px;
+        }
+
+        .student-avatar {
+            width: 48px;
+            height: 48px;
+            font-size: 1.2rem;
+        }
+
+        .pill {
+            padding: 4px 8px;
+            font-size: .71rem;
         }
 
         .student-dashboard .table-modern tbody td {
@@ -957,7 +1820,7 @@
     }
 </style>
 
-<main id="main" class="main student-dashboard">
+<main id="main" class="main student-dashboard" data-ucm-theme="royal">
     <div class="pagetitle">
         <h1>Student Dashboard</h1>
         <nav>
@@ -1051,7 +1914,7 @@
             <i class="bi bi-person-vcard"></i><strong>Profile</strong><span>Basic data</span>
         </button>
         <button type="button" class="tab-card" style="--tab-color: var(--violet); --tab-soft: #f5f3ff;" data-tab-target="enrollment">
-            <i class="bi bi-diagram-3"></i><strong>Enrollment</strong><span>Batch courses</span>
+            <i class="bi bi-diagram-3"></i><strong>Enrollment</strong><span>Division classes</span>
         </button>
         <button type="button" class="tab-card" style="--tab-color: var(--orange); --tab-soft: #fff7ed;" data-tab-target="fees">
             <i class="bi bi-receipt"></i><strong>Fees</strong><span>Invoice due</span>
@@ -1065,13 +1928,75 @@
     </div>
 
     <div class="tab-pane active" data-tab-pane="profile">
-        <div class="panel-grid">
-            <div class="content-panel" style="--panel-color: var(--teal); --panel-soft: #f0fdfa;">
-                <div class="panel-header">
-                    <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-person-vcard"></i></div><div><div class="section-title-row"><h5 class="panel-title">Student Basic Information</h5><button type="button" class="section-info-btn" data-feature-info="basic_info" aria-label="Student Basic Information help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Admission, identity and certificate data</div></div></div>
-                    <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=basic" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+        <div class="profile-toolbar-slot" id="profileToolbarSlot">
+            <div class="profile-toolbar" id="profileDirectoryToolbar">
+                <div class="profile-toolbar-status">
+                    <i class="bi bi-layers text-primary"></i>
+                    <span class="profile-status-label">Profile Sections</span>
+                    <span class="profile-toolbar-badge" id="profileExpandedBadge">1 / 11</span>
                 </div>
-                <div class="content-panel-body">
+                <div class="profile-search-wrap">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search"
+                           id="profileSectionSearch"
+                           class="profile-search-input"
+                           placeholder="Search sections or any field (e.g. Aadhaar, Father, TC, Photo)..."
+                           aria-label="Search student profile sections and fields">
+                    <button type="button" class="profile-search-clear" id="profileSearchClear" aria-label="Clear search" title="Clear search">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+                <div class="profile-toolbar-actions">
+                    <button type="button" class="profile-tool-btn profile-pinned-search-btn is-compact-pinned" id="profilePinnedSearchBtn" aria-expanded="false" aria-label="Search fields" title="Search fields or sections">
+                        <i class="bi bi-search"></i> <span>Search</span>
+                    </button>
+                    <button type="button" class="profile-tool-btn is-compact-pinned" id="profileFocusModeBtn" aria-pressed="false" title="Single Open mode (collapse others when opening a section)">
+                        <i class="bi bi-bullseye"></i> <span>Single Open</span>
+                    </button>
+                    <button type="button" class="profile-tool-btn is-compact-pinned" id="profileFilledOnlyBtn" aria-pressed="false" title="Show only filled fields">
+                        <i class="bi bi-funnel"></i> <span>Filled Only</span>
+                    </button>
+                    <button type="button" class="profile-tool-btn" id="profileToggleAllBtn" aria-pressed="false" title="Expand or Collapse all sections">
+                        <i class="bi bi-arrows-expand"></i> <span>Expand All</span>
+                    </button>
+                </div>
+                <div class="profile-jump-bar" id="profileJumpBar" aria-label="Quick jump to profile section"></div>
+            </div>
+        </div>
+
+        <div class="profile-search-empty" id="profileSearchEmptyState">
+            <i class="bi bi-search fs-4 d-block mb-2 text-muted"></i>
+            <div class="fw-bold text-dark mb-1">No matching profile sections or fields</div>
+            <div class="small mb-3">Try searching another term or clear the search filter.</div>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="profileResetSearchBtn">Reset Search</button>
+        </div>
+
+        <div class="profile-directory-grid" id="profileDirectoryGrid">
+            <div class="content-panel profile-section" data-profile-section="basic_info" data-default-open="true" data-short-label="Basic Info" style="--panel-color: var(--teal); --panel-soft: #f0fdfa;">
+                <div class="panel-header" role="button" tabindex="0" aria-expanded="true">
+                    <div class="panel-title-wrap">
+                        <div class="panel-icon"><i class="bi bi-person-vcard"></i></div>
+                        <div>
+                            <div class="section-title-row">
+                                <span class="profile-num-pill">01</span>
+                                <h5 class="panel-title">Student Basic Information</h5>
+                                <button type="button" class="section-info-btn" data-feature-info="basic_info" aria-label="Student Basic Information help"><i class="bi bi-info-lg"></i></button>
+                            </div>
+                            <div class="profile-meta-strip">
+                                <span class="profile-meta-chip">{{ student_session.admission_number }}</span>
+                                <span class="profile-meta-chip {% if not student.date_of_birth %}is-warn{% endif %}">{% if student.date_of_birth %}DOB: {{ student.date_of_birth }}{% else %}DOB pending{% endif %}</span>
+                                <span class="profile-meta-chip is-muted" data-panel-filled></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-header-actions">
+                        <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=basic" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                        <button type="button" class="panel-collapse-btn" aria-expanded="true" aria-label="Toggle Student Basic Information"><i class="bi bi-chevron-down"></i></button>
+                    </div>
+                </div>
+                <div class="profile-section-collapse">
+                    <div class="profile-section-collapse-inner">
+                <div class="content-panel-body" data-profile-body data-kv-grid="3">
                     <div class="info-row"><span class="info-label">Full Name</span><span class="info-value">{{ student_full_name|default:"-" }}</span></div>
                     <div class="info-row"><span class="info-label">First Name</span><span class="info-value">{{ student.user.first_name|default:"-" }}</span></div>
                     <div class="info-row"><span class="info-label">Middle Name</span><span class="info-value">{{ student.middle_name|default:"-" }}</span></div>
@@ -1099,14 +2024,35 @@
                     <div class="info-row"><span class="info-label">Student Status</span><span class="info-value">{{ student.get_student_status_display|default:"-" }}</span></div>
                     {% endif %}
                 </div>
+                    </div>
+                </div>
             </div>
 
-            <div class="content-panel" style="--panel-color: var(--blue); --panel-soft: #eff6ff;">
-                <div class="panel-header">
-                    <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-shield-lock"></i></div><div><div class="section-title-row"><h5 class="panel-title">Student Login</h5><button type="button" class="section-info-btn" data-feature-info="student_login" aria-label="Student Login help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">App credentials and contact details</div></div></div>
-                    <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=login" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+            <div class="content-panel profile-section is-collapsed" data-profile-section="student_login" data-short-label="Login" style="--panel-color: var(--blue); --panel-soft: #eff6ff;">
+                <div class="panel-header" role="button" tabindex="0" aria-expanded="false">
+                    <div class="panel-title-wrap">
+                        <div class="panel-icon"><i class="bi bi-shield-lock"></i></div>
+                        <div>
+                            <div class="section-title-row">
+                                <span class="profile-num-pill">02</span>
+                                <h5 class="panel-title">Student Login</h5>
+                                <button type="button" class="section-info-btn" data-feature-info="student_login" aria-label="Student Login help"><i class="bi bi-info-lg"></i></button>
+                            </div>
+                            <div class="profile-meta-strip">
+                                <span class="profile-meta-chip">@{{ student.user.username }}</span>
+                                <span class="profile-meta-chip {% if student.user.is_active %}is-good{% else %}is-warn{% endif %}">{% if student.user.is_active %}Login Active{% else %}Login Inactive{% endif %}</span>
+                                {% if student.user.profile.phone %}<span class="profile-meta-chip">{{ student.user.profile.phone }}</span>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-header-actions">
+                        <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=login" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                        <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle Student Login"><i class="bi bi-chevron-down"></i></button>
+                    </div>
                 </div>
-                <div class="content-panel-body">
+                <div class="profile-section-collapse" inert>
+                    <div class="profile-section-collapse-inner">
+                <div class="content-panel-body" data-profile-body data-kv-grid="3">
                     <div class="info-row"><span class="info-label">Username</span><span class="info-value">@{{ student.user.username }}</span></div>
                     <div class="info-row"><span class="info-label">Phone</span><span class="info-value">{{ student.user.profile.phone|default:"-" }}</span></div>
                     <div class="info-row"><span class="info-label">Email</span><span class="info-value">{{ student.user.email|default:"-" }}</span></div>
@@ -1114,16 +2060,35 @@
                     <div class="info-row"><span class="info-label">Joined On</span><span class="info-value">{{ student_session.joined_on|default:"-" }}</span></div>
                     <div class="info-row"><span class="info-label">Profile Photo</span><span class="info-value">{% if student.profile_image %}<a href="{{ student.profile_image.url }}" target="_blank">View photo</a>{% else %}Not uploaded{% endif %}</span></div>
                 </div>
-            </div>
-        </div>
-
-        <div class="panel-grid">
-            <div class="content-panel" style="--panel-color: #0891b2; --panel-soft: #ecfeff;">
-                <div class="panel-header">
-                    <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-people"></i></div><div><div class="section-title-row"><h5 class="panel-title">Parent / Guardian Details</h5><button type="button" class="section-info-btn" data-feature-info="guardian_details" aria-label="Parent Guardian Details help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Father, mother and primary guardian</div></div></div>
-                    <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=parent" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                    </div>
                 </div>
-                <div class="content-panel-body">
+            </div>
+
+            <div class="content-panel profile-section is-collapsed" data-profile-section="guardian_details" data-short-label="Parent / Guardian" style="--panel-color: #0891b2; --panel-soft: #ecfeff;">
+                <div class="panel-header" role="button" tabindex="0" aria-expanded="false">
+                    <div class="panel-title-wrap">
+                        <div class="panel-icon"><i class="bi bi-people"></i></div>
+                        <div>
+                            <div class="section-title-row">
+                                <span class="profile-num-pill">03</span>
+                                <h5 class="panel-title">Parent / Guardian Details</h5>
+                                <button type="button" class="section-info-btn" data-feature-info="guardian_details" aria-label="Parent Guardian Details help"><i class="bi bi-info-lg"></i></button>
+                            </div>
+                            <div class="profile-meta-strip">
+                                <span class="profile-meta-chip {% if not student.father_name and not primary_guardian %}is-warn{% endif %}">{% if student.father_name %}{{ student.father_name }}{% elif primary_guardian and primary_guardian.name %}{{ primary_guardian.name }}{% else %}No guardian added{% endif %}</span>
+                                {% if student.father_mobile_number %}<span class="profile-meta-chip">{{ student.father_mobile_number }}</span>{% elif primary_guardian and primary_guardian.phone %}<span class="profile-meta-chip">{{ primary_guardian.phone }}</span>{% endif %}
+                                <span class="profile-meta-chip is-muted" data-panel-filled></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-header-actions">
+                        <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=parent" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                        <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Parent Guardian Details"><i class="bi bi-chevron-down"></i></button>
+                    </div>
+                </div>
+                <div class="profile-section-collapse" inert>
+                    <div class="profile-section-collapse-inner">
+                <div class="content-panel-body" data-profile-body data-kv-grid="3">
                     <div class="info-row"><span class="info-label">Father Name</span><span class="info-value">{{ student.father_name|default:"-" }}</span></div>
                     {% if is_school_institute %}
                     <div class="info-row"><span class="info-label">Father Occupation</span><span class="info-value">{{ student.father_occupation|default:"-" }}</span></div>
@@ -1150,14 +2115,34 @@
                     <div class="info-row"><span class="info-label">Guardian Email</span><span class="info-value">{{ primary_guardian.email|default:"-" }}</span></div>
                     <div class="info-row"><span class="info-label">Guardian Address</span><span class="info-value">{{ student.guardian_address|default:"-" }}</span></div>
                 </div>
+                    </div>
+                </div>
             </div>
 
-            <div class="content-panel" style="--panel-color: var(--violet); --panel-soft: #f5f3ff;">
-                <div class="panel-header">
-                    <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-house-door"></i></div><div><div class="section-title-row"><h5 class="panel-title">Address Information</h5><button type="button" class="section-info-btn" data-feature-info="address_info" aria-label="Address Information help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Current and permanent address</div></div></div>
-                    <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=address" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+            <div class="content-panel profile-section is-collapsed" data-profile-section="address_info" data-short-label="Address" style="--panel-color: var(--violet); --panel-soft: #f5f3ff;">
+                <div class="panel-header" role="button" tabindex="0" aria-expanded="false">
+                    <div class="panel-title-wrap">
+                        <div class="panel-icon"><i class="bi bi-house-door"></i></div>
+                        <div>
+                            <div class="section-title-row">
+                                <span class="profile-num-pill">04</span>
+                                <h5 class="panel-title">Address Information</h5>
+                                <button type="button" class="section-info-btn" data-feature-info="address_info" aria-label="Address Information help"><i class="bi bi-info-lg"></i></button>
+                            </div>
+                            <div class="profile-meta-strip">
+                                <span class="profile-meta-chip {% if not student.current_village_city and not student.current_district and not student.address %}is-warn{% endif %}">{{ student.current_village_city|default:student.current_district|default:student.address|default:"Address not entered"|truncatechars:26 }}</span>
+                                <span class="profile-meta-chip is-muted" data-panel-filled></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-header-actions">
+                        <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=address" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                        <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Address Information"><i class="bi bi-chevron-down"></i></button>
+                    </div>
                 </div>
-                <div class="content-panel-body">
+                <div class="profile-section-collapse" inert>
+                    <div class="profile-section-collapse-inner">
+                <div class="content-panel-body" data-profile-body data-kv-grid="3">
                     {% if is_school_institute %}
                     <div class="info-row"><span class="info-label">Current House No.</span><span class="info-value">{{ student.current_house_number|default:"-" }}</span></div>
                     <div class="info-row"><span class="info-label">Current Street / Area</span><span class="info-value">{{ student.current_street_area|default:"-" }}</span></div>
@@ -1178,20 +2163,39 @@
                     <div class="info-row"><span class="info-label">Address</span><span class="info-value">{{ student.address|default:"-" }}</span></div>
                     {% endif %}
                 </div>
-            </div>
-        </div>
-
-        <div class="panel-grid">
-            <div class="content-panel" style="--panel-color: var(--orange); --panel-soft: #fff7ed;">
-                <div class="panel-header">
-                    <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-mortarboard"></i></div><div><div class="section-title-row"><h5 class="panel-title">Academic Information</h5><button type="button" class="section-info-btn" data-feature-info="academic_info" aria-label="Academic Information help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Class, batch/division and previous school</div></div></div>
-                    <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=academic" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                    </div>
                 </div>
-                <div class="content-panel-body">
+            </div>
+
+            <div class="content-panel profile-section is-collapsed" data-profile-section="academic_info" data-short-label="Academic" style="--panel-color: var(--orange); --panel-soft: #fff7ed;">
+                <div class="panel-header" role="button" tabindex="0" aria-expanded="false">
+                    <div class="panel-title-wrap">
+                        <div class="panel-icon"><i class="bi bi-mortarboard"></i></div>
+                        <div>
+                            <div class="section-title-row">
+                                <span class="profile-num-pill">05</span>
+                                <h5 class="panel-title">Academic Information</h5>
+                                <button type="button" class="section-info-btn" data-feature-info="academic_info" aria-label="Academic Information help"><i class="bi bi-info-lg"></i></button>
+                            </div>
+                            <div class="panel-subtitle">Class, division and previous school</div>
+                            <div class="profile-meta-strip">
+                                <span class="profile-meta-chip {% if not student.current_class and not student.admission_class %}is-warn{% endif %}">{{ student.current_class|default:student.admission_class|default:"Class not set" }}{% if student.division %} &middot; {{ student.division }}{% endif %}</span>
+                                <span class="profile-meta-chip is-muted" data-panel-filled></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-header-actions">
+                        <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=academic" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                        <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Academic Information"><i class="bi bi-chevron-down"></i></button>
+                    </div>
+                </div>
+                <div class="profile-section-collapse" inert>
+                    <div class="profile-section-collapse-inner">
+                <div class="content-panel-body" data-profile-body data-kv-grid="3">
                     <div class="info-row"><span class="info-label">Admission Date</span><span class="info-value">{{ student_session.joined_on|default:"-" }}</span></div>
                     <div class="info-row"><span class="info-label">Admission Class</span><span class="info-value">{{ student.admission_class|default:"-" }}</span></div>
                     <div class="info-row"><span class="info-label">Current Class</span><span class="info-value">{{ student.current_class|default:"-" }}</span></div>
-                    <div class="info-row"><span class="info-label">Batch / Division</span><span class="info-value">{{ student.division|default:"-" }}</span></div>
+                    <div class="info-row"><span class="info-label">Division</span><span class="info-value">{{ student.division|default:"-" }}</span></div>
                     {% if is_school_institute %}
                     <div class="info-row"><span class="info-label">Medium</span><span class="info-value">{{ student.medium|default:"-" }}</span></div>
                     <div class="info-row"><span class="info-label">School</span><span class="info-value">{{ student_session.current_school_name|default:student.institute.name }}</span></div>
@@ -1204,17 +2208,40 @@
                     <div class="info-row"><span class="info-label">Last Exam / Grade</span><span class="info-value">{{ student.last_exam_result|default:"-" }}</span></div>
                     {% endif %}
                 </div>
+                    </div>
+                </div>
             </div>
 
             {% if is_school_institute %}
-            <div class="content-panel" style="--panel-color: var(--green); --panel-soft: #f0fdf4;">
-                <div class="panel-header">
-                    <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-file-earmark-person"></i></div><div><div class="section-title-row"><h5 class="panel-title">Bonafide Certificate Details</h5><button type="button" class="section-info-btn" data-feature-info="bonafide_summary" aria-label="Bonafide Certificate Details help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Generate and track Bonafide certificates separately</div></div></div>
-                    {% if is_school_institute %}
+            <div class="content-panel profile-section is-collapsed" data-profile-section="bonafide_summary" data-short-label="Bonafide Details" style="--panel-color: var(--green); --panel-soft: #f0fdf4;">
+                <div class="panel-header" role="button" tabindex="0" aria-expanded="false">
+                    <div class="panel-title-wrap">
+                        <div class="panel-icon"><i class="bi bi-file-earmark-person"></i></div>
+                        <div>
+                            <div class="section-title-row">
+                                <span class="profile-num-pill">06</span>
+                                <h5 class="panel-title">Bonafide Certificate Details</h5>
+                                <button type="button" class="section-info-btn" data-feature-info="bonafide_summary" aria-label="Bonafide Certificate Details help"><i class="bi bi-info-lg"></i></button>
+                            </div>
+                            <div class="profile-meta-strip">
+                                {% with latest_bonafide=bonafide_certificates.0 %}
+                                    {% if latest_bonafide %}
+                                        <span class="profile-meta-chip is-good">Latest: {{ latest_bonafide.certificate_number|default:"Issued" }}</span>
+                                    {% else %}
+                                        <span class="profile-meta-chip is-muted">No certificate yet</span>
+                                    {% endif %}
+                                {% endwith %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-header-actions">
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_bonafide_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 780, 620)"><i class="bi bi-plus-circle"></i> Generate Bonafide</a>
-                    {% endif %}
+                        <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle Bonafide Certificate Details"><i class="bi bi-chevron-down"></i></button>
+                    </div>
                 </div>
-                <div class="content-panel-body">
+                <div class="profile-section-collapse" inert>
+                    <div class="profile-section-collapse-inner">
+                <div class="content-panel-body" data-profile-body data-kv-grid="4">
                     {% with latest_bonafide=bonafide_certificates.0 %}
                         {% if latest_bonafide %}
                             <div class="info-row"><span class="info-label">Latest Certificate No.</span><span class="info-value">{{ latest_bonafide.certificate_number|default:"-" }}</span></div>
@@ -1229,31 +2256,70 @@
                         {% endif %}
                     {% endwith %}
                 </div>
-            </div>
-            {% endif %}
-        </div>
-
-        {% if is_school_institute %}
-        <div class="panel-grid">
-            <div class="content-panel" style="--panel-color: var(--blue); --panel-soft: #eff6ff;">
-                <div class="panel-header">
-                    <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-person-badge"></i></div><div><div class="section-title-row"><h5 class="panel-title">ID Card Details</h5><button type="button" class="section-info-btn" data-feature-info="id_card" aria-label="ID Card Details help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">ID card and emergency contact values are managed separately</div></div></div>
-                    <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_id_card_update' student.pk %}" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 720, 520)"><i class="bi bi-pencil-square"></i> Update ID Card</a>
+                    </div>
                 </div>
-                <div class="content-panel-body">
+            </div>
+
+            <div class="content-panel profile-section is-collapsed" data-profile-section="id_card" data-short-label="ID Card" style="--panel-color: var(--blue); --panel-soft: #eff6ff;">
+                <div class="panel-header" role="button" tabindex="0" aria-expanded="false">
+                    <div class="panel-title-wrap">
+                        <div class="panel-icon"><i class="bi bi-person-badge"></i></div>
+                        <div>
+                            <div class="section-title-row">
+                                <span class="profile-num-pill">07</span>
+                                <h5 class="panel-title">ID Card Details</h5>
+                                <button type="button" class="section-info-btn" data-feature-info="id_card" aria-label="ID Card Details help"><i class="bi bi-info-lg"></i></button>
+                            </div>
+                            <div class="profile-meta-strip">
+                                <span class="profile-meta-chip {% if not student.emergency_contact_number %}is-warn{% endif %}">{% if student.emergency_contact_number %}Emergency: {{ student.emergency_contact_number }}{% else %}Emergency No. Missing{% endif %}</span>
+                                <span class="profile-meta-chip {% if student.profile_image %}is-good{% else %}is-muted{% endif %}">{% if student.profile_image %}Photo Uploaded{% else %}No Photo{% endif %}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-header-actions">
+                        <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_id_card_update' student.pk %}" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 720, 520)"><i class="bi bi-pencil-square"></i> Update ID Card</a>
+                        <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle ID Card Details"><i class="bi bi-chevron-down"></i></button>
+                    </div>
+                </div>
+                <div class="profile-section-collapse" inert>
+                    <div class="profile-section-collapse-inner">
+                <div class="content-panel-body" data-profile-body data-kv-grid="2">
                     <div class="info-row"><span class="info-label">Emergency Contact</span><span class="info-value">{{ student.emergency_contact_number|default:"-" }}</span></div>
                     <div class="info-row"><span class="info-label">Student Photo</span><span class="info-value">{% if student.profile_image %}<a href="{{ student.profile_image.url }}" target="_blank">View photo</a>{% else %}-{% endif %}</span></div>
                 </div>
+                    </div>
+                </div>
             </div>
 
-            <div class="content-panel" style="--panel-color: var(--green); --panel-soft: #f0fdf4;">
-                <div class="panel-header">
-                    <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-file-earmark-check"></i></div><div><div class="section-title-row"><h5 class="panel-title">Latest TC Summary</h5><button type="button" class="section-info-btn" data-feature-info="tc_summary" aria-label="Latest TC Summary help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Read-only values from the latest generated Transfer Certificate</div></div></div>
-                    {% if is_school_institute %}
+            <div class="content-panel profile-section is-collapsed" data-profile-section="tc_summary" data-short-label="Latest TC" style="--panel-color: var(--green); --panel-soft: #f0fdf4;">
+                <div class="panel-header" role="button" tabindex="0" aria-expanded="false">
+                    <div class="panel-title-wrap">
+                        <div class="panel-icon"><i class="bi bi-file-earmark-check"></i></div>
+                        <div>
+                            <div class="section-title-row">
+                                <span class="profile-num-pill">08</span>
+                                <h5 class="panel-title">Latest TC Summary</h5>
+                                <button type="button" class="section-info-btn" data-feature-info="tc_summary" aria-label="Latest TC Summary help"><i class="bi bi-info-lg"></i></button>
+                            </div>
+                            <div class="profile-meta-strip">
+                                {% with latest_tc=transfer_certificates.0 %}
+                                    {% if latest_tc %}
+                                        <span class="profile-meta-chip is-good">TC: {{ latest_tc.tc_number|default:"Issued" }}</span>
+                                    {% else %}
+                                        <span class="profile-meta-chip is-muted">No TC issued</span>
+                                    {% endif %}
+                                {% endwith %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-header-actions">
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_tc_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 820, 720)"><i class="bi bi-plus-circle"></i> Generate TC</a>
-                    {% endif %}
+                        <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle Latest TC Summary"><i class="bi bi-chevron-down"></i></button>
+                    </div>
                 </div>
-                <div class="content-panel-body">
+                <div class="profile-section-collapse" inert>
+                    <div class="profile-section-collapse-inner">
+                <div class="content-panel-body" data-profile-body data-kv-grid="4">
                     {% with latest_tc=transfer_certificates.0 %}
                         {% if latest_tc %}
                             <div class="info-row"><span class="info-label">TC Number</span><span class="info-value">{{ latest_tc.tc_number|default:"-" }}</span></div>
@@ -1274,158 +2340,213 @@
                         {% endif %}
                     {% endwith %}
                 </div>
+                    </div>
+                </div>
             </div>
-        </div>
 
-        <div class="content-panel" style="--panel-color: var(--green); --panel-soft: #f0fdf4;">
-            <div class="panel-header">
-                <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-file-earmark-person"></i></div><div><div class="section-title-row"><h5 class="panel-title">Bonafide Certificate Records</h5><button type="button" class="section-info-btn" data-feature-info="bonafide_records" aria-label="Bonafide Certificate Records help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">See when each Bonafide certificate was generated and open the A4 certificate pattern</div></div></div>
-                {% if is_school_institute %}
-                    <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_bonafide_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 780, 620)"><i class="bi bi-plus-circle"></i> Generate Bonafide</a>
-                {% endif %}
-            </div>
-            <div class="table-responsive">
-                <table class="table table-modern align-middle">
-                    <thead><tr><th>Certificate No.</th><th>Purpose</th><th>Issue Date</th><th>Status</th><th>Generated By</th><th>Generated At</th><th>Cancelled Detail</th><th class="text-end">Actions</th></tr></thead>
-                    <tbody>
-                        {% for bonafide in bonafide_certificates %}
-                        <tr>
-                            <td data-label="Certificate No."><strong>{{ bonafide.certificate_number }}</strong></td>
-                            <td data-label="Purpose">{{ bonafide.purpose|default:"-" }}</td>
-                            <td data-label="Issue Date">{{ bonafide.issue_date|default:"-" }}</td>
-                            <td data-label="Status">
-                                {% if bonafide.status == "GENERATED" %}
-                                    <span class="badge-soft badge-success-soft">Generated</span>
-                                {% else %}
-                                    <span class="badge-soft badge-danger-soft">Cancelled</span>
-                                {% endif %}
-                            </td>
-                            <td data-label="Generated By">{{ bonafide.generated_by.get_full_name|default:bonafide.generated_by.username|default:"-" }}</td>
-                            <td data-label="Generated At">{{ bonafide.generated_at|default:"-" }}</td>
-                            <td data-label="Cancelled Detail">
-                                {% if bonafide.status == "CANCELLED" %}
-                                    {{ bonafide.cancelled_at|default:"-" }}<br><small class="text-muted">By {{ bonafide.cancelled_by.get_full_name|default:bonafide.cancelled_by.username|default:"-" }}</small>
-                                {% else %}
-                                    -
-                                {% endif %}
-                            </td>
-                            <td data-label="Actions" class="text-end">
-                                <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
-                                    <a href="{% url 'institute_admin:student_bonafide_print' bonafide.pk %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Download Bonafide</a>
+            <div class="content-panel profile-section is-collapsed" data-profile-section="bonafide_records" data-short-label="Bonafide Records" style="--panel-color: var(--green); --panel-soft: #f0fdf4;">
+                <div class="panel-header" role="button" tabindex="0" aria-expanded="false">
+                    <div class="panel-title-wrap">
+                        <div class="panel-icon"><i class="bi bi-file-earmark-person"></i></div>
+                        <div>
+                            <div class="section-title-row">
+                                <span class="profile-num-pill">09</span>
+                                <h5 class="panel-title">Bonafide Certificate Records</h5>
+                                <button type="button" class="section-info-btn" data-feature-info="bonafide_records" aria-label="Bonafide Certificate Records help"><i class="bi bi-info-lg"></i></button>
+                            </div>
+                            <div class="profile-meta-strip">
+                                <span class="profile-meta-chip {% if bonafide_certificates %}is-good{% else %}is-muted{% endif %}">{{ bonafide_certificates|length }} Record(s)</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-header-actions">
+                        <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_bonafide_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 780, 620)"><i class="bi bi-plus-circle"></i> Generate Bonafide</a>
+                        <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Bonafide Certificate Records"><i class="bi bi-chevron-down"></i></button>
+                    </div>
+                </div>
+                <div class="profile-section-collapse" inert>
+                    <div class="profile-section-collapse-inner">
+                <div class="table-responsive" data-profile-body>
+                    <table class="table table-modern align-middle">
+                        <thead><tr><th>Certificate No.</th><th>Purpose</th><th>Issue Date</th><th>Status</th><th>Generated By</th><th>Generated At</th><th>Cancelled Detail</th><th class="text-end">Actions</th></tr></thead>
+                        <tbody>
+                            {% for bonafide in bonafide_certificates %}
+                            <tr>
+                                <td data-label="Certificate No."><strong>{{ bonafide.certificate_number }}</strong></td>
+                                <td data-label="Purpose">{{ bonafide.purpose|default:"-" }}</td>
+                                <td data-label="Issue Date">{{ bonafide.issue_date|default:"-" }}</td>
+                                <td data-label="Status">
                                     {% if bonafide.status == "GENERATED" %}
-                                        <form method="post" action="{% url 'institute_admin:student_bonafide_cancel' bonafide.pk %}" class="m-0" onsubmit="return confirm('Cancel this Bonafide Certificate record?');">
-                                            {% csrf_token %}
-                                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Cancel</button>
-                                        </form>
+                                        <span class="badge-soft badge-success-soft">Generated</span>
+                                    {% else %}
+                                        <span class="badge-soft badge-danger-soft">Cancelled</span>
                                     {% endif %}
-                                </div>
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr><td colspan="8"><div class="empty-state">No Bonafide Certificate has been generated yet.</div></td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="content-panel" style="--panel-color: #0891b2; --panel-soft: #ecfeff;">
-            <div class="panel-header">
-                <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-file-earmark-check"></i></div><div><div class="section-title-row"><h5 class="panel-title">Transfer Certificate Records</h5><button type="button" class="section-info-btn" data-feature-info="tc_records" aria-label="Transfer Certificate Records help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">See when each TC was generated, who generated it, and open the A4 TC pattern</div></div></div>
-                {% if is_school_institute %}
-                    <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_tc_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 820, 720)"><i class="bi bi-plus-circle"></i> Generate TC</a>
-                {% endif %}
-            </div>
-            <div class="table-responsive">
-                <table class="table table-modern align-middle">
-                    <thead><tr><th>TC No.</th><th>TC Type</th><th>Issue Date</th><th>Leaving Date</th><th>Progress</th><th>Status</th><th>Generated By</th><th>Generated At</th><th>Cancelled Detail</th><th class="text-end">Actions</th></tr></thead>
-                    <tbody>
-                        {% for tc in transfer_certificates %}
-                        <tr>
-                            <td data-label="TC No."><strong>{{ tc.tc_number }}</strong></td>
-                            <td data-label="TC Type">{{ tc.get_tc_type_display|default:"-" }}</td>
-                            <td data-label="Issue Date">{{ tc.issue_date|default:"-" }}</td>
-                            <td data-label="Leaving Date">{{ tc.leaving_date|default:"-" }}</td>
-                            <td data-label="Progress">{{ tc.progress|default:"-" }}</td>
-                            <td data-label="Status">
-                                {% if tc.status == "GENERATED" %}
-                                    <span class="badge-soft badge-success-soft">Generated</span>
-                                {% else %}
-                                    <span class="badge-soft badge-danger-soft">Cancelled</span>
-                                {% endif %}
-                            </td>
-                            <td data-label="Generated By">{{ tc.generated_by.get_full_name|default:tc.generated_by.username|default:"-" }}</td>
-                            <td data-label="Generated At">{{ tc.generated_at|default:"-" }}</td>
-                            <td data-label="Cancelled Detail">
-                                {% if tc.status == "CANCELLED" %}
-                                    {{ tc.cancelled_at|default:"-" }}<br><small class="text-muted">By {{ tc.cancelled_by.get_full_name|default:tc.cancelled_by.username|default:"-" }}</small>
-                                {% else %}
-                                    -
-                                {% endif %}
-                            </td>
-                            <td data-label="Actions" class="text-end">
-                                <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
-                                    <a href="{% url 'institute_admin:student_tc_print' tc.pk %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Download TC</a>
-                                    {% if tc.status == "GENERATED" %}
-                                        <form method="post" action="{% url 'institute_admin:student_tc_cancel' tc.pk %}" class="m-0" onsubmit="return confirm('Cancel this Transfer Certificate record?');">
-                                            {% csrf_token %}
-                                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Cancel</button>
-                                        </form>
+                                </td>
+                                <td data-label="Generated By">{{ bonafide.generated_by.get_full_name|default:bonafide.generated_by.username|default:"-" }}</td>
+                                <td data-label="Generated At">{{ bonafide.generated_at|default:"-" }}</td>
+                                <td data-label="Cancelled Detail">
+                                    {% if bonafide.status == "CANCELLED" %}
+                                        {{ bonafide.cancelled_at|default:"-" }}<br><small class="text-muted">By {{ bonafide.cancelled_by.get_full_name|default:bonafide.cancelled_by.username|default:"-" }}</small>
+                                    {% else %}
+                                        -
                                     {% endif %}
-                                </div>
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr><td colspan="9"><div class="empty-state">No Transfer Certificate has been generated yet.</div></td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        {% endif %}
-
-        <div class="content-panel" style="--panel-color: #0891b2; --panel-soft: #ecfeff;">
-            <div class="panel-header">
-                <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-file-earmark-arrow-up"></i></div><div><div class="section-title-row"><h5 class="panel-title">Documents to Collect and Store</h5><button type="button" class="section-info-btn" data-feature-info="documents" aria-label="Documents to Collect and Store help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Document checklist with registration-form names</div></div></div>
-                <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_document_upload' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 720, 620)"><i class="bi bi-plus-circle"></i> Upload</a>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-modern align-middle">
-                    <thead><tr><th>Required Document</th><th>Saved Title</th><th>Type</th><th>Status</th><th>Uploaded</th><th>Note</th><th class="text-end">Actions</th></tr></thead>
-                    <tbody>
-                        {% for row in document_rows %}
-                        <tr>
-                            <td data-label="Required Document"><strong>{{ row.label }}</strong><br><small class="text-muted">{{ row.field_name }}</small></td>
-                            <td data-label="Saved Title">{% if row.document %}{{ row.document.title }}{% else %}<span class="text-muted">Not uploaded</span>{% endif %}</td>
-                            <td data-label="Type">{{ row.type_display }}</td>
-                            <td data-label="Status">
-                                {% if row.document %}
-                                    <span class="badge-soft badge-success-soft">Uploaded</span>
-                                {% else %}
-                                    <span class="badge-soft badge-warning-soft">Pending</span>
-                                {% endif %}
-                            </td>
-                            <td data-label="Uploaded">{% if row.document %}{{ row.document.uploaded_at }}{% else %}-{% endif %}</td>
-                            <td data-label="Note">{% if row.document %}{{ row.document.note|default:"-" }}{% else %}-{% endif %}</td>
-                            <td data-label="Actions" class="text-end">
-                                {% if row.document %}
-                                    <div class="d-inline-flex gap-2">
-                                        <a href="{{ row.document.file.url }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right"></i> View</a>
-                                        <form method="post" action="{% url 'institute_admin:student_document_delete' row.document.pk %}" class="m-0" onsubmit="return confirm('Delete this document record?');">
-                                            {% csrf_token %}
-                                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Delete</button>
-                                        </form>
+                                </td>
+                                <td data-label="Actions" class="text-end">
+                                    <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
+                                        <a href="{% url 'institute_admin:student_bonafide_print' bonafide.pk %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Download Bonafide</a>
+                                        {% if bonafide.status == "GENERATED" %}
+                                            <form method="post" action="{% url 'institute_admin:student_bonafide_cancel' bonafide.pk %}" class="m-0" onsubmit="return confirm('Cancel this Bonafide Certificate record?');">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Cancel</button>
+                                            </form>
+                                        {% endif %}
                                     </div>
-                                {% else %}
-                                    <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_document_upload' student.pk %}?document_type={{ row.document_type|urlencode }}&amp;document_title={{ row.label|urlencode }}" class="btn btn-sm btn-outline-primary" onclick="openStudentDashboardWindow(this, 720, 620)"><i class="bi bi-upload"></i> Upload</a>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr><td colspan="7"><div class="empty-state">No document checklist available.</div></td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="8"><div class="empty-state">No Bonafide Certificate has been generated yet.</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="content-panel profile-section is-collapsed" data-profile-section="tc_records" data-short-label="TC Records" style="--panel-color: #0891b2; --panel-soft: #ecfeff;">
+                <div class="panel-header" role="button" tabindex="0" aria-expanded="false">
+                    <div class="panel-title-wrap">
+                        <div class="panel-icon"><i class="bi bi-file-earmark-check"></i></div>
+                        <div>
+                            <div class="section-title-row">
+                                <span class="profile-num-pill">10</span>
+                                <h5 class="panel-title">Transfer Certificate Records</h5>
+                                <button type="button" class="section-info-btn" data-feature-info="tc_records" aria-label="Transfer Certificate Records help"><i class="bi bi-info-lg"></i></button>
+                            </div>
+                            <div class="profile-meta-strip">
+                                <span class="profile-meta-chip {% if transfer_certificates %}is-good{% else %}is-muted{% endif %}">{{ transfer_certificates|length }} Record(s)</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-header-actions">
+                        <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_tc_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 820, 720)"><i class="bi bi-plus-circle"></i> Generate TC</a>
+                        <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Transfer Certificate Records"><i class="bi bi-chevron-down"></i></button>
+                    </div>
+                </div>
+                <div class="profile-section-collapse" inert>
+                    <div class="profile-section-collapse-inner">
+                <div class="table-responsive" data-profile-body>
+                    <table class="table table-modern align-middle">
+                        <thead><tr><th>TC No.</th><th>TC Type</th><th>Issue Date</th><th>Leaving Date</th><th>Progress</th><th>Status</th><th>Generated By</th><th>Generated At</th><th>Cancelled Detail</th><th class="text-end">Actions</th></tr></thead>
+                        <tbody>
+                            {% for tc in transfer_certificates %}
+                            <tr>
+                                <td data-label="TC No."><strong>{{ tc.tc_number }}</strong></td>
+                                <td data-label="TC Type">{{ tc.get_tc_type_display|default:"-" }}</td>
+                                <td data-label="Issue Date">{{ tc.issue_date|default:"-" }}</td>
+                                <td data-label="Leaving Date">{{ tc.leaving_date|default:"-" }}</td>
+                                <td data-label="Progress">{{ tc.progress|default:"-" }}</td>
+                                <td data-label="Status">
+                                    {% if tc.status == "GENERATED" %}
+                                        <span class="badge-soft badge-success-soft">Generated</span>
+                                    {% else %}
+                                        <span class="badge-soft badge-danger-soft">Cancelled</span>
+                                    {% endif %}
+                                </td>
+                                <td data-label="Generated By">{{ tc.generated_by.get_full_name|default:tc.generated_by.username|default:"-" }}</td>
+                                <td data-label="Generated At">{{ tc.generated_at|default:"-" }}</td>
+                                <td data-label="Cancelled Detail">
+                                    {% if tc.status == "CANCELLED" %}
+                                        {{ tc.cancelled_at|default:"-" }}<br><small class="text-muted">By {{ tc.cancelled_by.get_full_name|default:tc.cancelled_by.username|default:"-" }}</small>
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td data-label="Actions" class="text-end">
+                                    <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
+                                        <a href="{% url 'institute_admin:student_tc_print' tc.pk %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Download TC</a>
+                                        {% if tc.status == "GENERATED" %}
+                                            <form method="post" action="{% url 'institute_admin:student_tc_cancel' tc.pk %}" class="m-0" onsubmit="return confirm('Cancel this Transfer Certificate record?');">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Cancel</button>
+                                            </form>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="10"><div class="empty-state">No Transfer Certificate has been generated yet.</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="content-panel profile-section is-collapsed" data-profile-section="documents" data-short-label="Documents" style="--panel-color: #0891b2; --panel-soft: #ecfeff;">
+                <div class="panel-header" role="button" tabindex="0" aria-expanded="false">
+                    <div class="panel-title-wrap">
+                        <div class="panel-icon"><i class="bi bi-file-earmark-arrow-up"></i></div>
+                        <div>
+                            <div class="section-title-row">
+                                <span class="profile-num-pill">11</span>
+                                <h5 class="panel-title">Documents to Collect and Store</h5>
+                                <button type="button" class="section-info-btn" data-feature-info="documents" aria-label="Documents to Collect and Store help"><i class="bi bi-info-lg"></i></button>
+                            </div>
+                            <div class="profile-meta-strip">
+                                <span class="profile-meta-chip is-muted" data-doc-summary>{{ documents|length }} Uploaded &middot; {{ document_rows|length }} Required</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-header-actions">
+                        <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_document_upload' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 720, 620)"><i class="bi bi-plus-circle"></i> Upload</a>
+                        <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Documents to Collect and Store"><i class="bi bi-chevron-down"></i></button>
+                    </div>
+                </div>
+                <div class="profile-section-collapse" inert>
+                    <div class="profile-section-collapse-inner">
+                <div class="table-responsive" data-profile-body>
+                    <table class="table table-modern align-middle">
+                        <thead><tr><th>Required Document</th><th>Saved Title</th><th>Type</th><th>Status</th><th>Uploaded</th><th>Note</th><th class="text-end">Actions</th></tr></thead>
+                        <tbody>
+                            {% for row in document_rows %}
+                            <tr data-doc-uploaded="{% if row.document %}1{% else %}0{% endif %}">
+                                <td data-label="Required Document"><strong>{{ row.label }}</strong><br><small class="text-muted">{{ row.field_name }}</small></td>
+                                <td data-label="Saved Title">{% if row.document %}{{ row.document.title }}{% else %}<span class="text-muted">Not uploaded</span>{% endif %}</td>
+                                <td data-label="Type">{{ row.type_display }}</td>
+                                <td data-label="Status">
+                                    {% if row.document %}
+                                        <span class="badge-soft badge-success-soft">Uploaded</span>
+                                    {% else %}
+                                        <span class="badge-soft badge-warning-soft">Pending</span>
+                                    {% endif %}
+                                </td>
+                                <td data-label="Uploaded">{% if row.document %}{{ row.document.uploaded_at }}{% else %}-{% endif %}</td>
+                                <td data-label="Note">{% if row.document %}{{ row.document.note|default:"-" }}{% else %}-{% endif %}</td>
+                                <td data-label="Actions" class="text-end">
+                                    {% if row.document %}
+                                        <div class="d-inline-flex gap-2">
+                                            <a href="{{ row.document.file.url }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right"></i> View</a>
+                                            <form method="post" action="{% url 'institute_admin:student_document_delete' row.document.pk %}" class="m-0" onsubmit="return confirm('Delete this document record?');">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Delete</button>
+                                            </form>
+                                        </div>
+                                    {% else %}
+                                        <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_document_upload' student.pk %}?document_type={{ row.document_type|urlencode }}&amp;document_title={{ row.label|urlencode }}" class="btn btn-sm btn-outline-primary" onclick="openStudentDashboardWindow(this, 720, 620)"><i class="bi bi-upload"></i> Upload</a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="7"><div class="empty-state">No document checklist available.</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -1433,21 +2554,21 @@
     <div class="tab-pane" data-tab-pane="enrollment">
         <div class="content-panel" style="--panel-color: var(--violet); --panel-soft: #f5f3ff;">
             <div class="panel-header">
-                <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-diagram-3"></i></div><div><div class="section-title-row"><h5 class="panel-title">Enrollments</h5><button type="button" class="section-info-btn" data-feature-info="enrollments" aria-label="Enrollments help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Batch and course mapping</div></div></div>
+                <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-diagram-3"></i></div><div><div class="section-title-row"><h5 class="panel-title">Enrollments</h5><button type="button" class="section-info-btn" data-feature-info="enrollments" aria-label="Enrollments help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Division and class mapping</div></div></div>
                 <a href="javascript:void(0);" data-url="{% url 'institute_admin:enrollment_create' %}?student={{ student.pk }}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this)"><i class="bi bi-plus-circle"></i> Add</a>
             </div>
             <div class="table-responsive">
                 <table class="table table-modern align-middle">
-                    <thead><tr><th>Batch</th><th>Courses</th><th>Fee</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                    <thead><tr><th>Division</th><th>Classes</th><th>Fee</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
                     <tbody>
                         {% for enrollment in enrollments %}
                         <tr>
-                            <td data-label="Batch"><strong>{{ enrollment.batch.name }}</strong><br><small class="text-muted">{{ enrollment.enrolled_on|default:"No date" }}</small></td>
-                            <td data-label="Courses">
+                            <td data-label="Division"><strong>{{ enrollment.batch.name }}</strong><br><small class="text-muted">{{ enrollment.enrolled_on|default:"No date" }}</small></td>
+                            <td data-label="Classes">
                                 {% for course in enrollment.courses.all %}
                                     <span class="course-chip">{{ course.name }}</span>
                                 {% empty %}
-                                    <span class="text-muted">No courses</span>
+                                    <span class="text-muted">No classes</span>
                                 {% endfor %}
                             </td>
                             <td data-label="Fee">{{ enrollment.total_course_fee }}</td>
@@ -1677,9 +2798,9 @@
                         </select>
                     </div>
                     <div>
-                        <label class="form-label">Batch</label>
+                        <label class="form-label">Division</label>
                         <select name="attendance_batch" class="form-select">
-                            <option value="">All Batches</option>
+                            <option value="">All Divisions</option>
                             {% for batch in attendance_batch_options %}
                                 <option value="{{ batch.pk }}" {% if attendance_batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
                             {% endfor %}
@@ -1714,12 +2835,12 @@
             </div>
             <div class="table-responsive">
                 <table class="table table-modern align-middle">
-                    <thead><tr><th>Date</th><th>Batch</th><th>Status</th><th>Marked By</th><th>Note</th></tr></thead>
+                    <thead><tr><th>Date</th><th>Division</th><th>Status</th><th>Marked By</th><th>Note</th></tr></thead>
                     <tbody>
                         {% for attendance in attendance_records %}
                         <tr>
                             <td data-label="Date">{{ attendance.date }}</td>
-                            <td data-label="Batch">{{ attendance.batch.name }}</td>
+                            <td data-label="Division">{{ attendance.batch.name }}</td>
                             <td data-label="Status">
                                 {% if attendance.status == "PRESENT" %}
                                     <span class="badge-soft badge-success-soft">Present</span>
@@ -1742,7 +2863,7 @@
     </div>
 </main>
 
-<div class="modal fade" id="studentSessionUnavailableModal" tabindex="-1" aria-labelledby="studentSessionUnavailableModalLabel" aria-hidden="true">
+<div class="modal fade" id="studentSessionUnavailableModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="studentSessionUnavailableModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg" style="border-radius: 18px; overflow: hidden;">
             <div class="modal-header text-white" style="background: linear-gradient(135deg, #dc2626, #991b1b); border-bottom: 0;">
@@ -1767,7 +2888,7 @@
     </div>
 </div>
 
-<div class="modal fade" id="deleteStudentEnrollmentModal" tabindex="-1" aria-labelledby="deleteStudentEnrollmentModalLabel" aria-hidden="true">
+<div class="modal fade" id="deleteStudentEnrollmentModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="deleteStudentEnrollmentModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-danger text-white">
@@ -1799,7 +2920,7 @@
     </div>
 </div>
 
-<div class="modal fade feature-info-modal" id="studentDashboardFeatureInfoModal" tabindex="-1" aria-labelledby="studentDashboardFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="studentDashboardFeatureInfoModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="studentDashboardFeatureInfoModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -1861,7 +2982,7 @@
 
         const modalElement = document.getElementById("studentSessionUnavailableModal");
         if (modalElement && window.bootstrap && bootstrap.Modal) {
-            bootstrap.Modal.getOrCreateInstance(modalElement).show();
+            bootstrap.Modal.getOrCreateInstance(modalElement, { backdrop: "static", keyboard: false }).show();
         } else {
             alert("This student is not available in the selected session.");
         }
@@ -1884,7 +3005,7 @@
         }
         const modalElement = document.getElementById("deleteStudentEnrollmentModal");
         if (modalElement && window.bootstrap && bootstrap.Modal) {
-            bootstrap.Modal.getOrCreateInstance(modalElement).show();
+            bootstrap.Modal.getOrCreateInstance(modalElement, { backdrop: "static", keyboard: false }).show();
         }
     };
 
@@ -1928,10 +3049,11 @@
         },
         academic_info: {
             title: "Academic Information",
-            en: ["Shows the student's class/course, batch/division, previous school, roll number, and academic background.", "Use this section to verify that the student is mapped to the correct class and division for the selected academic year.", "Correct academic mapping is important for attendance, homework, exams, reports, and fee structure."],
-            mr: ["Student चा class/course, batch/division, previous school, roll number आणि academic background येथे दिसतो.", "Selected academic year साठी student योग्य class आणि division मध्ये आहे का हे verify करण्यासाठी वापरा.", "Attendance, homework, exams, reports आणि fee structure साठी academic mapping बरोबर असणे महत्त्वाचे आहे."],
-            hi: ["Student का class/course, batch/division, previous school, roll number और academic background यहां दिखता है.", "Selected academic year में student सही class और division में mapped है या नहीं, यह verify करने के लिए उपयोग करें.", "Attendance, homework, exams, reports और fee structure के लिए academic mapping सही होना जरूरी है."]
+            en: ["Shows the student's class, division, previous school, roll number, and academic background.", "Use this section to verify that the student is mapped to the correct class and division for the selected academic year.", "Correct academic mapping is important for attendance, homework, exams, reports, and fee structure."],
+            mr: ["Student चा class, division, previous school, roll number आणि academic background येथे दिसतो.", "Selected academic year साठी student योग्य class आणि division मध्ये आहे का हे verify करण्यासाठी वापरा.", "Attendance, homework, exams, reports आणि fee structure साठी academic mapping बरोबर असणे महत्त्वाचे आहे."],
+            hi: ["Student का class, division, previous school, roll number और academic background यहां दिखता है.", "Selected academic year में student सही class और division में mapped है या नहीं, यह verify करने के लिए उपयोग करें.", "Attendance, homework, exams, reports और fee structure के लिए academic mapping सही होना जरूरी है."]
         },
+        {% if is_school_institute %}
         bonafide_summary: {
             title: "Bonafide Certificate Details",
             en: ["Shows the latest Bonafide certificate summary for quick reference.", "Use it to check the latest certificate number and related certificate values before generating or sharing a new certificate.", "Bonafide records are separate from normal profile edits so generated history stays traceable."],
@@ -1962,6 +3084,7 @@
             mr: ["या student साठी generated सर्व Transfer Certificates generation details सह येथे दिसतात.", "Student institute सोडताना, TC verification किंवा reprint लागल्यास वापरा.", "Duplicate processing टाळण्यासाठी नवीन TC तयार करण्यापूर्वी records तपासा."],
             hi: ["इस student के लिए generated सभी Transfer Certificates generation details के साथ यहां दिखते हैं.", "Student institute छोड़ते समय, TC verification या reprint चाहिए तो उपयोग करें.", "Duplicate processing से बचने के लिए नया TC बनाने से पहले records जांचें."]
         },
+        {% endif %}
         documents: {
             title: "Documents to Collect and Store",
             en: ["Tracks the admission document checklist and uploaded files such as certificates, photos, ID proof, and other required documents.", "Use it to see which documents are pending and upload missing records.", "Only delete a document after confirming it is the wrong or outdated file."],
@@ -1970,9 +3093,9 @@
         },
         enrollments: {
             title: "Enrollments",
-            en: ["Connects the student to the correct batch/division and course/class for an academic year.", "Use Add or Edit when a student changes class, division, or course mapping.", "Enrollment affects fees, attendance, exams, homework, and reports."],
-            mr: ["Student ला academic year साठी योग्य batch/division आणि course/class सोबत connect केले जाते.", "Student चा class, division किंवा course mapping बदलल्यास Add किंवा Edit वापरा.", "Enrollment चा fees, attendance, exams, homework आणि reports वर परिणाम होतो."],
-            hi: ["Student को academic year के लिए सही batch/division और course/class से connect किया जाता है.", "Student का class, division या course mapping बदले तो Add या Edit उपयोग करें.", "Enrollment fees, attendance, exams, homework और reports को affect करता है."]
+            en: ["Connects the student to the correct division and class for an academic year.", "Use Add or Edit when a student changes division or class mapping.", "Enrollment affects fees, attendance, exams, homework, and reports."],
+            mr: ["Student ला academic year साठी योग्य division आणि class सोबत connect केले जाते.", "Student चा division किंवा class mapping बदलल्यास Add किंवा Edit वापरा.", "Enrollment चा fees, attendance, exams, homework आणि reports वर परिणाम होतो."],
+            hi: ["Student को academic year के लिए सही division और class से connect किया जाता है.", "Student का division या class mapping बदले तो Add या Edit उपयोग करें.", "Enrollment fees, attendance, exams, homework और reports को affect करता है."]
         },
         fees: {
             title: "Fees",
@@ -1994,9 +3117,9 @@
         },
         attendance: {
             title: "Attendance",
-            en: ["Shows the student's attendance records with present, absent, and late counts.", "Use filters to review attendance by date range, status, or batch/division.", "PDF and Excel exports are useful for parent meetings, internal review, and monthly reporting."],
-            mr: ["Student चे attendance records present, absent आणि late counts सह येथे दिसतात.", "Date range, status किंवा batch/division नुसार attendance review करण्यासाठी filters वापरा.", "Parent meetings, internal review आणि monthly reporting साठी PDF आणि Excel exports useful आहेत."],
-            hi: ["Student के attendance records present, absent और late counts के साथ यहां दिखते हैं.", "Date range, status या batch/division के अनुसार attendance review करने के लिए filters उपयोग करें.", "Parent meetings, internal review और monthly reporting के लिए PDF और Excel exports useful हैं."]
+            en: ["Shows the student's attendance records with present, absent, and late counts.", "Use filters to review attendance by date range, status, or division.", "PDF and Excel exports are useful for parent meetings, internal review, and monthly reporting."],
+            mr: ["Student चे attendance records present, absent आणि late counts सह येथे दिसतात.", "Date range, status किंवा division नुसार attendance review करण्यासाठी filters वापरा.", "Parent meetings, internal review आणि monthly reporting साठी PDF आणि Excel exports useful आहेत."],
+            hi: ["Student के attendance records present, absent और late counts के साथ यहां दिखते हैं.", "Date range, status या division के अनुसार attendance review करने के लिए filters उपयोग करें.", "Parent meetings, internal review और monthly reporting के लिए PDF और Excel exports useful हैं."]
         }
     };
 
@@ -2028,7 +3151,7 @@
         }
 
         const modalElement = document.getElementById("studentDashboardFeatureInfoModal");
-        bootstrap.Modal.getOrCreateInstance(modalElement).show();
+        bootstrap.Modal.getOrCreateInstance(modalElement, { backdrop: "static", keyboard: false }).show();
     }
 
     document.querySelectorAll("[data-feature-info]").forEach(function(button) {
@@ -2039,8 +3162,27 @@
         });
     });
 
+    function resolveStudentDashboardModalSize(element, url, customWidth) {
+        if (element.dataset && element.dataset.modalSize) return element.dataset.modalSize;
+        if (/\/void\//.test(url)) return "md";
+        if (/section=/.test(url)) return "xxl";
+        if (/receive-fee/.test(url)) return "xl";
+        if (/enrollment|payment|tc|bonafide|id-card|document|add-fee/i.test(url)) return "lg";
+        if (customWidth >= 980) return "xxl";
+        if (customWidth >= 860) return "xl";
+        if (customWidth >= 700) return "lg";
+        return "md";
+    }
+
     function openStudentDashboardWindow(element, customWidth = 1000, customHeight = 760) {
-        const url = element.dataset.url;
+        const url = (element.dataset && element.dataset.url) || element.getAttribute("href");
+        if (!url) return false;
+        if (window.UcmFormModal) {
+            return window.UcmFormModal.open(url, {
+                size: resolveStudentDashboardModalSize(element, url, customWidth),
+                title: (element.dataset && element.dataset.modalTitle) || (element.getAttribute("title") || "")
+            });
+        }
         const availableWidth = window.screen.availWidth || window.innerWidth;
         const availableHeight = window.screen.availHeight || window.innerHeight;
         const popupWidth = Math.min(customWidth, Math.max(340, availableWidth - 32));
@@ -2080,6 +3222,7 @@
         if (persist) {
             localStorage.setItem(tabStorageKey, target);
         }
+        window.dispatchEvent(new CustomEvent("ucmTabChanged", { detail: { tab: target } }));
     }
 
     document.querySelectorAll("[data-tab-target]").forEach(function (tabButton) {
@@ -2089,6 +3232,500 @@
     });
 
     activateStudentTab(localStorage.getItem(tabStorageKey) || "profile", false);
+
+    (function initProfileDirectory() {
+        const grid = document.getElementById("profileDirectoryGrid");
+        if (!grid) return;
+
+        const headerEl = document.getElementById("header");
+        const toolbarSlot = document.getElementById("profileToolbarSlot");
+        const toolbar = document.getElementById("profileDirectoryToolbar");
+        const pinnedSearchBtn = document.getElementById("profilePinnedSearchBtn");
+        const sections = Array.from(grid.querySelectorAll(":scope > .profile-section"));
+        const jumpBar = document.getElementById("profileJumpBar");
+        const expandedBadge = document.getElementById("profileExpandedBadge");
+        const searchInput = document.getElementById("profileSectionSearch");
+        const searchClear = document.getElementById("profileSearchClear");
+        const resetSearchBtn = document.getElementById("profileResetSearchBtn");
+        const emptyState = document.getElementById("profileSearchEmptyState");
+        const focusModeBtn = document.getElementById("profileFocusModeBtn");
+        const filledOnlyBtn = document.getElementById("profileFilledOnlyBtn");
+        const toggleAllBtn = document.getElementById("profileToggleAllBtn");
+
+        let focusMode = false;
+        let filledOnly = false;
+        let searchSnapshot = null;
+        const jumpPillsByKey = {};
+
+        function getHeaderHeight() {
+            return headerEl ? Math.ceil(headerEl.getBoundingClientRect().height) : 60;
+        }
+
+        function syncStickyOffset() {
+            const h = getHeaderHeight();
+            const stickyTop = h + 4;
+            if (toolbar) {
+                toolbar.style.setProperty("--profile-sticky-top", stickyTop + "px");
+            }
+            return stickyTop;
+        }
+
+        function syncPinnedBounds() {
+            if (!toolbar || !toolbarSlot || !toolbar.classList.contains("is-pinned")) return;
+            const stickyTop = syncStickyOffset();
+            const rect = toolbarSlot.getBoundingClientRect();
+            toolbar.style.top = stickyTop + "px";
+            toolbar.style.left = Math.round(rect.left) + "px";
+            toolbar.style.width = Math.round(rect.width) + "px";
+        }
+
+        function updatePinnedState() {
+            if (!toolbar || !toolbarSlot) return;
+            const stickyTop = syncStickyOffset();
+            const profilePane = toolbar.closest('[data-tab-pane="profile"]');
+            const isProfileActive = !profilePane || profilePane.classList.contains("active");
+            const wasPinned = toolbar.classList.contains("is-pinned");
+            const slotRect = toolbarSlot.getBoundingClientRect();
+
+            // Use small hysteresis and reserve exact slot height so document height never shifts
+            const shouldPin = isProfileActive && (wasPinned ? slotRect.top <= stickyTop + 4 : slotRect.top <= stickyTop);
+
+            if (shouldPin && !wasPinned) {
+                const naturalH = Math.ceil(toolbar.getBoundingClientRect().height);
+                toolbarSlot.style.height = naturalH + "px";
+                toolbar.classList.add("is-pinned");
+                syncPinnedBounds();
+                updateToolbarState();
+            } else if (!shouldPin && wasPinned) {
+                toolbar.classList.remove("is-pinned", "is-search-open");
+                toolbar.style.removeProperty("top");
+                toolbar.style.removeProperty("left");
+                toolbar.style.removeProperty("width");
+                toolbarSlot.style.removeProperty("height");
+                if (pinnedSearchBtn) pinnedSearchBtn.setAttribute("aria-expanded", "false");
+                updateToolbarState();
+            } else if (shouldPin && wasPinned) {
+                syncPinnedBounds();
+            }
+        }
+
+        if (toolbarSlot && typeof ResizeObserver !== "undefined") {
+            new ResizeObserver(function () {
+                if (toolbar && toolbar.classList.contains("is-pinned")) {
+                    syncPinnedBounds();
+                }
+            }).observe(toolbarSlot);
+        }
+
+        function setSectionExpanded(section, expanded) {
+            section.classList.toggle("is-collapsed", !expanded);
+            const header = section.querySelector(":scope > .panel-header");
+            const collapseBtn = section.querySelector(":scope > .panel-header .panel-collapse-btn");
+            const collapseWrap = section.querySelector(":scope > .profile-section-collapse");
+            if (header) header.setAttribute("aria-expanded", expanded ? "true" : "false");
+            if (collapseBtn) collapseBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
+            if (collapseWrap) collapseWrap.inert = !expanded;
+
+            const key = section.getAttribute("data-profile-section");
+            if (key && jumpPillsByKey[key]) {
+                jumpPillsByKey[key].classList.toggle("is-open", expanded);
+            }
+        }
+
+        function flashSection(section) {
+            section.classList.remove("is-jump-flash");
+            void section.offsetWidth;
+            section.classList.add("is-jump-flash");
+            setTimeout(function () {
+                section.classList.remove("is-jump-flash");
+            }, 950);
+        }
+
+        function scrollSectionIntoView(section) {
+            requestAnimationFrame(function () {
+                const h = getHeaderHeight();
+                const pinnedToolbarH = toolbar && toolbar.classList.contains("is-pinned")
+                    ? Math.ceil(toolbar.getBoundingClientRect().height)
+                    : 46;
+                const targetTop = section.getBoundingClientRect().top + window.scrollY - (h + 4 + pinnedToolbarH + 10);
+                window.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+
+                const key = section.getAttribute("data-profile-section");
+                if (key && jumpPillsByKey[key] && typeof jumpPillsByKey[key].scrollIntoView === "function") {
+                    jumpPillsByKey[key].scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+                }
+            });
+        }
+
+        function updateToolbarState() {
+            const visibleSections = sections.filter(function (s) {
+                return !s.classList.contains("is-search-hidden");
+            });
+            const expandedVisible = visibleSections.filter(function (s) {
+                return !s.classList.contains("is-collapsed");
+            });
+
+            if (expandedBadge) {
+                const isPinned = Boolean(toolbar && toolbar.classList.contains("is-pinned"));
+                expandedBadge.textContent = isPinned
+                    ? (expandedVisible.length + " / " + visibleSections.length)
+                    : (expandedVisible.length + " / " + visibleSections.length + " expanded");
+            }
+
+            if (toggleAllBtn) {
+                const allOpen = visibleSections.length > 0 && expandedVisible.length === visibleSections.length;
+                toggleAllBtn.setAttribute("aria-pressed", allOpen ? "true" : "false");
+                toggleAllBtn.classList.toggle("is-active", allOpen);
+                toggleAllBtn.innerHTML = allOpen
+                    ? '<i class="bi bi-arrows-collapse"></i> <span>Collapse All</span>'
+                    : '<i class="bi bi-arrows-expand"></i> <span>Expand All</span>';
+            }
+        }
+
+        function expandAndJumpTo(section) {
+            const isSearching = Boolean(searchInput && searchInput.value.trim());
+            if (focusMode && !isSearching) {
+                sections.forEach(function (other) {
+                    if (other !== section) setSectionExpanded(other, false);
+                });
+            }
+            setSectionExpanded(section, true);
+            updateToolbarState();
+            scrollSectionIntoView(section);
+            flashSection(section);
+        }
+
+        function hydrateSections() {
+            if (jumpBar) jumpBar.innerHTML = "";
+
+            sections.forEach(function (section, index) {
+                const numStr = String(index + 1).padStart(2, "0");
+                const numPill = section.querySelector(":scope > .panel-header .profile-num-pill");
+                if (numPill) {
+                    numPill.textContent = numStr;
+                }
+
+                const key = section.getAttribute("data-profile-section") || ("section_" + index);
+                if (jumpBar) {
+                    const titleEl = section.querySelector(":scope > .panel-header .panel-title");
+                    const labelText = section.getAttribute("data-short-label") || (titleEl ? titleEl.textContent.trim() : numStr);
+                    const pillBtn = document.createElement("button");
+                    pillBtn.type = "button";
+                    pillBtn.className = "profile-jump-pill";
+                    pillBtn.setAttribute("data-jump-target", key);
+                    pillBtn.innerHTML = '<span class="profile-jump-num">' + numStr + '</span><span></span>';
+                    pillBtn.querySelector("span:last-child").textContent = labelText;
+                    pillBtn.addEventListener("click", function () {
+                        expandAndJumpTo(section);
+                    });
+                    jumpBar.appendChild(pillBtn);
+                    jumpPillsByKey[key] = pillBtn;
+                }
+
+                const body = section.querySelector("[data-profile-body]");
+                if (body && body.hasAttribute("data-kv-grid")) {
+                    const rows = Array.from(body.querySelectorAll(":scope > .info-row"));
+                    let filledCount = 0;
+
+                    rows.forEach(function (row) {
+                        const valEl = row.querySelector(".info-value");
+                        const txt = valEl ? valEl.textContent.trim() : "";
+                        const hasInteractive = valEl && Boolean(valEl.querySelector("a, .badge-soft"));
+                        const isEmpty = !hasInteractive && (!txt || txt === "-" || txt.toLowerCase() === "not uploaded");
+                        row.classList.toggle("is-empty-row", isEmpty);
+                        if (valEl) valEl.classList.toggle("is-empty-val", isEmpty);
+                        if (!isEmpty) filledCount += 1;
+                    });
+
+                    const filledChip = section.querySelector("[data-panel-filled]");
+                    if (filledChip) {
+                        filledChip.textContent = filledCount + "/" + rows.length + " filled";
+                        filledChip.classList.remove("is-good", "is-warn", "is-muted");
+                        if (rows.length > 0 && filledCount === rows.length) {
+                            filledChip.classList.add("is-good");
+                        } else if (filledCount === 0) {
+                            filledChip.classList.add("is-warn");
+                        } else {
+                            filledChip.classList.add("is-muted");
+                        }
+                    }
+
+                    let emptyNote = body.querySelector(".profile-empty-rows-note");
+                    if (!emptyNote) {
+                        emptyNote = document.createElement("div");
+                        emptyNote.className = "profile-empty-rows-note";
+                        emptyNote.textContent = 'No populated fields in this section yet. Turn off "Filled Only" or click Update to enter details.';
+                        body.appendChild(emptyNote);
+                    }
+                    emptyNote.classList.toggle("is-visible", filledCount === 0);
+                }
+
+                const docSummary = section.querySelector("[data-doc-summary]");
+                if (docSummary) {
+                    const docRows = Array.from(section.querySelectorAll("tbody tr[data-doc-uploaded]"));
+                    const uploadedCount = docRows.filter(function (tr) {
+                        return tr.getAttribute("data-doc-uploaded") === "1";
+                    }).length;
+                    docSummary.textContent = uploadedCount + " / " + docRows.length + " Uploaded";
+                    docSummary.classList.remove("is-good", "is-warn", "is-muted");
+                    if (docRows.length > 0 && uploadedCount === docRows.length) {
+                        docSummary.classList.add("is-good");
+                    } else if (uploadedCount === 0) {
+                        docSummary.classList.add("is-warn");
+                    } else {
+                        docSummary.classList.add("is-muted");
+                    }
+                }
+
+                // Default: Only Student Basic Information (data-default-open="true") is expanded; all others start collapsed
+                setSectionExpanded(section, section.hasAttribute("data-default-open"));
+            });
+
+            updateToolbarState();
+        }
+
+        function toggleSection(section) {
+            const willExpand = section.classList.contains("is-collapsed");
+            const isSearching = Boolean(searchInput && searchInput.value.trim());
+
+            if (willExpand && focusMode && !isSearching) {
+                sections.forEach(function (other) {
+                    if (other !== section) setSectionExpanded(other, false);
+                });
+            }
+
+            setSectionExpanded(section, willExpand);
+            updateToolbarState();
+
+            if (willExpand && focusMode && !isSearching) {
+                scrollSectionIntoView(section);
+            }
+        }
+
+        sections.forEach(function (section) {
+            const header = section.querySelector(":scope > .panel-header");
+            if (!header) return;
+
+            const collapseBtn = header.querySelector(".panel-collapse-btn");
+            if (collapseBtn) {
+                collapseBtn.addEventListener("click", function (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    toggleSection(section);
+                });
+            }
+
+            header.addEventListener("click", function (event) {
+                const interactive = event.target.closest("a, button, input, select, label");
+                if (interactive) return;
+                toggleSection(section);
+            });
+
+            header.addEventListener("keydown", function (event) {
+                if (event.target !== header) return;
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    toggleSection(section);
+                }
+            });
+        });
+
+        if (focusModeBtn) {
+            focusModeBtn.addEventListener("click", function () {
+                focusMode = !focusMode;
+                focusModeBtn.classList.toggle("is-active", focusMode);
+                focusModeBtn.setAttribute("aria-pressed", focusMode ? "true" : "false");
+
+                if (focusMode && (!searchInput || !searchInput.value.trim())) {
+                    const openSections = sections.filter(function (s) {
+                        return !s.classList.contains("is-collapsed");
+                    });
+                    if (openSections.length > 1) {
+                        openSections.slice(1).forEach(function (s) {
+                            setSectionExpanded(s, false);
+                        });
+                        updateToolbarState();
+                    }
+                }
+            });
+        }
+
+        if (filledOnlyBtn) {
+            filledOnlyBtn.addEventListener("click", function () {
+                filledOnly = !filledOnly;
+                filledOnlyBtn.classList.toggle("is-active", filledOnly);
+                filledOnlyBtn.setAttribute("aria-pressed", filledOnly ? "true" : "false");
+                sections.forEach(function (section) {
+                    section.classList.toggle("is-filled-only", filledOnly);
+                });
+            });
+        }
+
+        if (toggleAllBtn) {
+            toggleAllBtn.addEventListener("click", function () {
+                const visibleSections = sections.filter(function (s) {
+                    return !s.classList.contains("is-search-hidden");
+                });
+                const allOpen = visibleSections.length > 0 && visibleSections.every(function (s) {
+                    return !s.classList.contains("is-collapsed");
+                });
+
+                if (!allOpen) {
+                    focusMode = false;
+                    if (focusModeBtn) {
+                        focusModeBtn.classList.remove("is-active");
+                        focusModeBtn.setAttribute("aria-pressed", "false");
+                    }
+                    visibleSections.forEach(function (s) {
+                        setSectionExpanded(s, true);
+                    });
+                } else {
+                    visibleSections.forEach(function (s) {
+                        setSectionExpanded(s, false);
+                    });
+                }
+                updateToolbarState();
+            });
+        }
+
+        function applyProfileSearch(rawQuery) {
+            const q = String(rawQuery || "").trim().toLowerCase();
+            if (searchClear) {
+                searchClear.classList.toggle("is-visible", q.length > 0);
+            }
+            if (pinnedSearchBtn) {
+                const isSearchOpen = toolbar ? toolbar.classList.contains("is-search-open") : false;
+                pinnedSearchBtn.classList.toggle("is-active", q.length > 0 || isSearchOpen);
+            }
+
+            if (!q) {
+                sections.forEach(function (section) {
+                    const key = section.getAttribute("data-profile-section");
+                    section.classList.remove("is-search-hidden");
+                    if (key && jumpPillsByKey[key]) {
+                        jumpPillsByKey[key].classList.remove("is-search-hidden");
+                    }
+                    section.querySelectorAll(".is-search-match").forEach(function (el) {
+                        el.classList.remove("is-search-match");
+                    });
+                    section.querySelectorAll(".is-search-row-hidden").forEach(function (el) {
+                        el.classList.remove("is-search-row-hidden");
+                    });
+                    if (searchSnapshot) {
+                        setSectionExpanded(section, Boolean(searchSnapshot[key]));
+                    }
+                });
+                searchSnapshot = null;
+                if (emptyState) emptyState.classList.remove("is-visible");
+                updateToolbarState();
+                return;
+            }
+
+            if (!searchSnapshot) {
+                searchSnapshot = {};
+                sections.forEach(function (section) {
+                    const key = section.getAttribute("data-profile-section");
+                    searchSnapshot[key] = !section.classList.contains("is-collapsed");
+                });
+            }
+
+            let visibleCount = 0;
+
+            sections.forEach(function (section) {
+                const key = section.getAttribute("data-profile-section");
+                const titleEl = section.querySelector(":scope > .panel-header .panel-title");
+                const subtitleEl = section.querySelector(":scope > .panel-header .panel-subtitle");
+                const metaEl = section.querySelector(":scope > .panel-header .profile-meta-strip");
+                const headerText = [
+                    titleEl ? titleEl.textContent : "",
+                    subtitleEl ? subtitleEl.textContent : "",
+                    metaEl ? metaEl.textContent : ""
+                ].join(" ").toLowerCase();
+                const headerMatched = headerText.includes(q);
+
+                let rowMatchedCount = 0;
+
+                const infoRows = Array.from(section.querySelectorAll(".info-row"));
+                infoRows.forEach(function (row) {
+                    const matched = row.textContent.toLowerCase().includes(q);
+                    row.classList.toggle("is-search-match", matched);
+                    if (matched) rowMatchedCount += 1;
+                });
+
+                const tableRows = Array.from(section.querySelectorAll("tbody tr"));
+                tableRows.forEach(function (tr) {
+                    const isEmptyPlaceholder = Boolean(tr.querySelector("td[colspan]"));
+                    if (isEmptyPlaceholder) {
+                        tr.classList.remove("is-search-match");
+                        tr.classList.toggle("is-search-row-hidden", !headerMatched);
+                        return;
+                    }
+                    const matched = tr.textContent.toLowerCase().includes(q);
+                    tr.classList.toggle("is-search-match", matched);
+                    tr.classList.toggle("is-search-row-hidden", !headerMatched && !matched);
+                    if (matched) rowMatchedCount += 1;
+                });
+
+                const sectionMatches = headerMatched || rowMatchedCount > 0;
+                section.classList.toggle("is-search-hidden", !sectionMatches);
+                if (key && jumpPillsByKey[key]) {
+                    jumpPillsByKey[key].classList.toggle("is-search-hidden", !sectionMatches);
+                }
+                if (sectionMatches) {
+                    visibleCount += 1;
+                    setSectionExpanded(section, true);
+                }
+            });
+
+            if (emptyState) {
+                emptyState.classList.toggle("is-visible", visibleCount === 0);
+            }
+            updateToolbarState();
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener("input", function () {
+                applyProfileSearch(searchInput.value);
+            });
+            searchInput.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && searchInput.value) {
+                    event.preventDefault();
+                    searchInput.value = "";
+                    applyProfileSearch("");
+                }
+            });
+        }
+
+        function clearSearch() {
+            if (!searchInput) return;
+            searchInput.value = "";
+            applyProfileSearch("");
+            searchInput.focus();
+        }
+
+        if (pinnedSearchBtn && toolbar) {
+            pinnedSearchBtn.addEventListener("click", function () {
+                const opening = !toolbar.classList.contains("is-search-open");
+                toolbar.classList.toggle("is-search-open", opening);
+                pinnedSearchBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+                const hasQuery = Boolean(searchInput && searchInput.value.trim());
+                pinnedSearchBtn.classList.toggle("is-active", opening || hasQuery);
+                if (opening && searchInput) {
+                    setTimeout(function () { searchInput.focus(); }, 20);
+                }
+            });
+        }
+
+        if (searchClear) searchClear.addEventListener("click", clearSearch);
+        if (resetSearchBtn) resetSearchBtn.addEventListener("click", clearSearch);
+
+        window.addEventListener("scroll", updatePinnedState, { passive: true });
+        window.addEventListener("resize", updatePinnedState);
+        window.addEventListener("ucmTabChanged", updatePinnedState);
+
+        hydrateSections();
+        updatePinnedState();
+    })();
 </script>
 {% endblock content %}
 

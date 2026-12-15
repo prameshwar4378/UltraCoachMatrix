@@ -125,25 +125,25 @@
     }
 
     .feature-info-btn {
-        width: 38px;
-        height: 38px;
+        width: 24px;
+        height: 24px;
         border-radius: 50%;
-        border: 0;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        border: 0; padding: 0; line-height: 1; flex: 0 0 auto;
+        background: linear-gradient(135deg, #0f766e, #115e59);
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1rem;
-        box-shadow: 0 12px 24px rgba(7, 61, 102, 0.26);
+        font-size: .74rem;
+        box-shadow: 0 4px 10px rgba(17, 94, 89, .22);
         transition: transform .18s ease, box-shadow .18s ease;
     }
 
     .feature-info-btn:hover,
     .feature-info-btn:focus {
         color: #fff;
-        transform: translateY(-2px);
-        box-shadow: 0 16px 30px rgba(7, 61, 102, 0.32);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(17, 94, 89, .28);
     }
 
     .page-subtitle {
@@ -951,20 +951,19 @@
         border: 0;
         border-radius: 24px;
         overflow: hidden;
-        box-shadow: 0 26px 70px rgba(7, 61, 102, 0.24);
+        box-shadow: 0 26px 70px rgba(17, 94, 89, 0.24);
     }
 
     .feature-info-modal .modal-header {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #0f766e, #115e59);
         color: #fff;
         border-bottom: 0;
-        padding: 22px 24px;
+        padding: 16px 22px;
     }
 
     .feature-info-modal .modal-title {
         font-weight: 800;
-        letter-spacing: 0;
-    }
+        letter-spacing: 0; color: #ffffff; }
 
     .feature-info-modal .modal-body {
         background: #f8fbff;
@@ -978,20 +977,20 @@
 
     .feature-info-modal .nav-pills .nav-link {
         border-radius: 999px;
-        color: #073D66;
-        background: #eaf3fb;
+        color: #115e59;
+        background: #ecfdf5;
         font-weight: 800;
         padding: 8px 14px;
     }
 
     .feature-info-modal .nav-pills .nav-link.active {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #0f766e, #115e59);
         color: #fff;
     }
 
     .feature-info-panel {
         background: #fff;
-        border: 1px solid rgba(22, 105, 168, 0.16);
+        border: 1px solid rgba(15, 118, 110, 0.16);
         border-radius: 18px;
         padding: 20px;
     }
@@ -1016,23 +1015,23 @@
     .feature-info-note {
         margin-top: 16px;
         border-radius: 16px;
-        border: 1px solid rgba(22, 105, 168, 0.18);
-        background: #eef7ff;
-        color: #073D66;
+        border: 1px solid rgba(15, 118, 110, 0.18);
+        background: #ecfdf5;
+        color: #115e59;
         padding: 14px 16px;
         font-weight: 700;
         line-height: 1.55;
     }
 
     .feature-info-modal .modal-footer {
-        border-top: 1px solid rgba(22, 105, 168, 0.12);
+        border-top: 1px solid rgba(15, 118, 110, 0.12);
         background: #fff;
     }
 
     .feature-info-close {
         border: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #0f766e, #115e59);
         color: #fff;
         font-weight: 800;
         padding: 10px 18px;
@@ -1139,7 +1138,13 @@
             <button type="button" class="btn-outline-tool" data-bs-toggle="modal" data-bs-target="#dummyStudentModal">
                 <i class="bi bi-database-add"></i> Dummy Students
             </button>
-            <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_create' %}" class="btn btn-gradient" onclick="openStudentWindow(this)">
+            <a href="javascript:void(0);"
+               data-url="{% url 'institute_admin:student_create' %}"
+               data-ucm-modal="true"
+               data-modal-size="xxl"
+               data-modal-title="Create Student"
+               class="btn btn-gradient"
+               onclick="return openStudentWindow(this);">
                 <i class="bi bi-person-plus"></i> New Student
             </a>
         </div>
@@ -1184,11 +1189,11 @@
                 </select>
             </div>
             <div class="col-lg-3 col-md-6">
-                <label class="form-label">Batch</label>
+                <label class="form-label">Division</label>
                 <select name="batch" class="form-select">
-                    <option value="">All Batches</option>
+                    <option value="">All Divisions</option>
                     {% for batch in batches %}
-                        <option value="{{ batch.pk }}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
+                        <option value="{{ batch.pk }}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.label_with_class }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -1323,10 +1328,10 @@
                                 <a href="{% url 'institute_admin:student_dashboard' student.student_id %}" class="btn btn-sm btn-outline-primary action-btn" title="Dashboard">
                                     <i class="bi bi-speedometer2"></i>
                                 </a>
-                                <a href="javascript:void(0);" class="btn btn-sm btn-outline-success action-btn" data-url="{% url 'institute_admin:enrollment_create' %}?student={{ student.student_id }}" onclick="openStudentWindow(this)" title="Enroll">
+                                <a href="{% url 'institute_admin:enrollment_create' %}?student={{ student.student_id }}" class="btn btn-sm btn-outline-success action-btn" data-url="{% url 'institute_admin:enrollment_create' %}?student={{ student.student_id }}" data-ucm-modal="true" data-modal-size="lg" data-modal-title="Enroll Student" onclick="return openStudentWindow(this)" title="Enroll">
                                     <i class="bi bi-diagram-3"></i>
                                 </a>
-                                <a href="javascript:void(0);" class="btn btn-sm btn-outline-warning action-btn" data-url="{% url 'institute_admin:student_basic_update' student.student_id %}" onclick="openStudentWindow(this, 780, 700)" title="Edit Basic">
+                                <a href="{% url 'institute_admin:student_basic_update' student.student_id %}" class="btn btn-sm btn-outline-warning action-btn" data-url="{% url 'institute_admin:student_basic_update' student.student_id %}" data-ucm-modal="true" data-modal-size="lg" data-modal-title="Edit Student Basic Info" onclick="return openStudentWindow(this, 780, 700)" title="Edit Basic">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
                                 <button type="button"
@@ -1360,19 +1365,19 @@
     </div>
 </main>
 
-<div class="modal fade" id="studentColumnModal" tabindex="-1" aria-labelledby="studentColumnModalLabel" aria-hidden="true">
+<div class="modal fade" id="studentColumnModal" tabindex="-1" aria-labelledby="studentColumnModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header" style="background:#f8fafc; border-bottom:1px solid #e2e8f0;">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:14px !important; overflow:hidden; max-height:calc(100dvh - 28px); display:flex; flex-direction:column;">
+            <div class="modal-header" style="background:linear-gradient(135deg,#0f766e,#115e59); color:#ffffff; border:0; padding:16px 20px; flex:0 0 auto;">
                 <div>
-                    <h5 class="modal-title fw-bold" id="studentColumnModalLabel">
+                    <h5 class="modal-title fw-bold" id="studentColumnModalLabel" style="color:#ffffff; margin:0;">
                         <i class="bi bi-layout-three-columns me-2"></i> Student List Columns
                     </h5>
-                    <div class="small text-muted">Select the columns you want to see in Student Records.</div>
+                    <div class="small" style="color:#d1fae5; margin-top:2px;">Select the columns you want to see in Student Records.</div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
+            <div class="modal-body" style="overflow-y:auto; flex:1 1 auto; min-height:0;">
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-3 flex-wrap">
                     <div class="column-picker-title mb-0">Available columns</div>
                     <label class="column-option" style="min-height:auto;">
@@ -1457,7 +1462,7 @@
     </div>
 </div>
 
-<div class="modal fade feature-info-modal" id="studentFeatureInfoModal" tabindex="-1" aria-labelledby="studentFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="studentFeatureInfoModal" tabindex="-1" aria-labelledby="studentFeatureInfoModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -1481,42 +1486,42 @@
 
                 <div class="tab-content">
                     <div class="tab-pane fade show active feature-info-panel" id="student-info-english" role="tabpanel" aria-labelledby="student-info-english-tab">
-                        <p>Student Admissions is the main page for maintaining every admitted student's academic and account record. Use it after a student joins the institute or when an existing student's admission, parent, class, batch/division, or fee information needs attention.</p>
+                        <p>Student Admissions is the main page for maintaining every admitted student's academic and account record. Use it after a student joins the institute or when an existing student's admission, parent, class, division, or fee information needs attention.</p>
                         <ul>
-                            <li><strong>New Student</strong> is used for a fresh admission. It stores student details, parent/guardian contact, login details, admission number, selected class/course, batch/division, and fee setup.</li>
+                            <li><strong>New Student</strong> is used for a fresh admission. It stores student details, parent/guardian contact, login details, admission number, selected class, division, and fee setup.</li>
                             <li><strong>Student Dashboard</strong> opens the complete student profile, including admission details, enrollments, fee records, documents, certificates, and related academic information.</li>
-                            <li><strong>Enroll</strong> is used when a student must be added to a course/class and batch/division for the selected academic year.</li>
+                            <li><strong>Enroll</strong> is used when a student must be added to a class and division for the selected academic year.</li>
                             <li><strong>Fee Summary</strong> helps you quickly understand total fees, paid amount, and pending dues before follow-up or payment collection.</li>
                             <li><strong>Import and Export</strong> are useful for bulk admissions, reporting, data checking, and sharing selected student fields with management.</li>
                             <li><strong>Edit or Delete</strong> should be used carefully because student records are connected with fees, enrollments, documents, certificates, and academic history.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: before deleting or changing a student, verify the selected academic year, batch/division, fee dues, and parent contact details.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: before deleting or changing a student, verify the selected academic year, division, fee dues, and parent contact details.</div>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="student-info-marathi" role="tabpanel" aria-labelledby="student-info-marathi-tab">
-                        <p>Student Admissions हे admitted student चे academic आणि account record maintain करण्यासाठी मुख्य page आहे. Student institute मध्ये join झाल्यावर किंवा existing student चे admission, parent, class, batch/division किंवा fee information update करायचे असल्यास हे page वापरले जाते.</p>
+                        <p>Student Admissions हे admitted student चे academic आणि account record maintain करण्यासाठी मुख्य page आहे. Student institute मध्ये join झाल्यावर किंवा existing student चे admission, parent, class, division किंवा fee information update करायचे असल्यास हे page वापरले जाते.</p>
                         <ul>
-                            <li><strong>New Student</strong> fresh admission साठी वापरले जाते. यात student details, parent/guardian contact, login details, admission number, selected class/course, batch/division आणि fee setup save होतो.</li>
+                            <li><strong>New Student</strong> fresh admission साठी वापरले जाते. यात student details, parent/guardian contact, login details, admission number, selected class, division आणि fee setup save होतो.</li>
                             <li><strong>Student Dashboard</strong> मध्ये complete student profile, admission details, enrollments, fee records, documents, certificates आणि related academic information दिसते.</li>
-                            <li><strong>Enroll</strong> selected academic year साठी student ला course/class आणि batch/division मध्ये add करण्यासाठी वापरले जाते.</li>
+                            <li><strong>Enroll</strong> selected academic year साठी student ला class आणि division मध्ये add करण्यासाठी वापरले जाते.</li>
                             <li><strong>Fee Summary</strong> follow-up किंवा payment collection आधी total fees, paid amount आणि pending dues समजण्यासाठी मदत करते.</li>
                             <li><strong>Import आणि Export</strong> bulk admissions, reporting, data checking आणि management सोबत selected student fields share करण्यासाठी useful आहेत.</li>
                             <li><strong>Edit किंवा Delete</strong> काळजीपूर्वक वापरा, कारण student records fees, enrollments, documents, certificates आणि academic history सोबत जोडलेले असतात.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: student बदलण्यापूर्वी किंवा delete करण्यापूर्वी selected academic year, batch/division, fee dues आणि parent contact details verify करा.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: student बदलण्यापूर्वी किंवा delete करण्यापूर्वी selected academic year, division, fee dues आणि parent contact details verify करा.</div>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="student-info-hindi" role="tabpanel" aria-labelledby="student-info-hindi-tab">
-                        <p>Student Admissions admitted student का academic और account record maintain करने का main page है. Student institute में join होने के बाद या existing student का admission, parent, class, batch/division या fee information update करना हो, तब यह page उपयोग करें.</p>
+                        <p>Student Admissions admitted student का academic और account record maintain करने का main page है. Student institute में join होने के बाद या existing student का admission, parent, class, division या fee information update करना हो, तब यह page उपयोग करें.</p>
                         <ul>
-                            <li><strong>New Student</strong> fresh admission के लिए उपयोग होता है. इसमें student details, parent/guardian contact, login details, admission number, selected class/course, batch/division और fee setup save होता है.</li>
+                            <li><strong>New Student</strong> fresh admission के लिए उपयोग होता है. इसमें student details, parent/guardian contact, login details, admission number, selected class, division और fee setup save होता है.</li>
                             <li><strong>Student Dashboard</strong> complete student profile, admission details, enrollments, fee records, documents, certificates और related academic information दिखाता है.</li>
-                            <li><strong>Enroll</strong> selected academic year में student को course/class और batch/division में add करने के लिए उपयोग होता है.</li>
+                            <li><strong>Enroll</strong> selected academic year में student को class और division में add करने के लिए उपयोग होता है.</li>
                             <li><strong>Fee Summary</strong> follow-up या payment collection से पहले total fees, paid amount और pending dues समझने में मदद करता है.</li>
                             <li><strong>Import और Export</strong> bulk admissions, reporting, data checking और management के साथ selected student fields share करने के लिए useful हैं.</li>
                             <li><strong>Edit या Delete</strong> सावधानी से उपयोग करें, क्योंकि student records fees, enrollments, documents, certificates और academic history से connected होते हैं.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: student को change या delete करने से पहले selected academic year, batch/division, fee dues और parent contact details verify करें.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: student को change या delete करने से पहले selected academic year, division, fee dues और parent contact details verify करें.</div>
                     </div>
                 </div>
             </div>
@@ -1544,58 +1549,85 @@
     </div>
 </div>
 
-<div class="modal fade" id="studentExportModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0 shadow-lg" style="border-radius:18px; overflow:hidden;">
-            <div class="modal-header" style="background:linear-gradient(135deg,#0f766e,#115e59); color:#ffffff; border:0; padding:20px 24px;">
+<div class="modal fade ucm-pro-export-modal" id="studentExportModal" tabindex="-1" aria-labelledby="studentExportModalTitle" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="ucm-pro-export-header">
                 <div>
-                    <h5 class="modal-title fw-bold" style="color:#ffffff; margin:0;"><i class="bi bi-file-earmark-spreadsheet me-2"></i>Export Student Data</h5>
-                    <div style="color:#d1fae5; font-size:.86rem; margin-top:4px;">Choose the fields to include. Current filters will be applied.</div>
+                    <div class="ucm-pro-export-title-row">
+                        <span class="ucm-pro-export-badge" aria-hidden="true">
+                            <i class="bi bi-file-earmark-spreadsheet"></i>
+                        </span>
+                        <h5 class="ucm-pro-export-title" id="studentExportModalTitle">Export Student Data</h5>
+                    </div>
+                    <p class="ucm-pro-export-subtitle">Choose the fields to include. Current filters will be applied.</p>
                 </div>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="ucm-pro-export-close" data-bs-dismiss="modal" aria-label="Close" title="Close">✕</button>
             </div>
-            <form method="get" action="{% url 'institute_admin:student_export' %}" id="studentExportForm">
+            <form method="get" action="{% url 'institute_admin:student_export' %}" id="studentExportForm" class="ucm-pro-export-form" data-submit-lock="off" data-ucm-export-form="true">
                 {% if search_query %}<input type="hidden" name="search" value="{{ search_query }}">{% endif %}
                 {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
                 {% if batch_filter %}<input type="hidden" name="batch" value="{{ batch_filter }}">{% endif %}
-                <div class="modal-body p-4" style="background:#f8fafc;">
-                    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3">
-                        <div>
-                            <div class="fw-bold" style="color:#0f172a;">Export fields</div>
-                            <div class="small text-muted">Important fields are selected by default.</div>
+                <div class="ucm-pro-export-toolbar">
+                    <div class="ucm-pro-export-summary">
+                        <span class="ucm-pro-export-summary-title">Export Fields</span>
+                        <span class="ucm-pro-export-count" id="studentExportCountBadge">0 / {{ student_export_field_options|length }} selected</span>
+                    </div>
+                    <div class="ucm-pro-export-controls">
+                        <div class="ucm-pro-export-search-wrap">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <input type="search" class="ucm-pro-export-search" id="studentExportFieldSearch" placeholder="Search fields..." autocomplete="off">
                         </div>
-                        <label class="export-field-option" style="min-height:auto;">
+                        <button type="button" class="ucm-pro-export-tool-btn" id="resetDefaultExportFields" title="Restore default important fields">
+                            <i class="bi bi-arrow-counterclockwise"></i> Default
+                        </button>
+                        <label class="ucm-pro-export-select-all" for="selectAllExportFields">
                             <input type="checkbox" id="selectAllExportFields">
                             <span>Select all</span>
                         </label>
                     </div>
-                    <div class="export-field-grid">
+                </div>
+                <div class="modal-body ucm-pro-export-body">
+                    <div class="export-field-grid" id="studentExportFieldGrid">
                         {% for field_key, field_label in student_export_field_options %}
-                            <label class="export-field-option">
-                                <input type="checkbox" name="fields" value="{{ field_key }}" class="student-export-field" {% if field_key in student_export_default_fields %}checked{% endif %}>
+                            <label class="export-field-option" data-export-label="{{ field_label|lower }}">
+                                <input type="checkbox" name="fields" value="{{ field_key }}" class="student-export-field" data-default="{% if field_key in student_export_default_fields %}true{% else %}false{% endif %}" {% if field_key in student_export_default_fields %}checked{% endif %}>
                                 <span>{{ field_label }}</span>
                             </label>
                         {% endfor %}
                     </div>
-                    <div class="alert alert-danger mt-3 mb-0 py-2" id="studentExportFieldError" style="display:none;">
-                        Select at least one field to export.
+                    <div class="ucm-info-banner mt-3 d-none" id="studentExportSearchEmpty">
+                        <i class="bi bi-search me-1"></i> No export fields match your search.
+                    </div>
+                    <div class="ucm-modal-alert-error mt-3 mb-0" id="studentExportFieldError" style="display:none;">
+                        <i class="bi bi-exclamation-circle-fill"></i>
+                        <span>Select at least one field to export.</span>
                     </div>
                 </div>
-                <div class="modal-footer" style="background:#ffffff;">
-                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal"><i class="bi bi-x-circle"></i> Cancel</button>
-                    <button type="submit" class="btn btn-gradient"><i class="bi bi-download"></i> Export Selected Fields</button>
+                <div class="modal-footer ucm-pro-export-footer">
+                    <div class="ucm-pro-export-hint">
+                        <i class="bi bi-funnel"></i>
+                        <span>Active filters on the Students page apply automatically.</span>
+                    </div>
+                    <div class="ucm-pro-export-actions">
+                        <button type="button" class="ucm-btn-cancel" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="ucm-pro-export-submit">
+                            <i class="bi bi-download"></i>
+                            <span>Export Selected Fields</span>
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="dummyStudentModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="dummyStudentModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header" style="background:linear-gradient(135deg,#0f766e,#115e59); color:#ffffff;">
-                <h5 class="modal-title"><i class="bi bi-database-add me-2"></i>Create Dummy Students</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        <div class="modal-content border-0 shadow-lg" style="border-radius:14px !important; overflow:hidden;">
+            <div class="modal-header" style="background:linear-gradient(135deg,#0f766e,#115e59); color:#ffffff; border:0; padding:16px 20px;">
+                <h5 class="modal-title fw-bold" style="color:#ffffff; margin:0;"><i class="bi bi-database-add me-2"></i>Create Dummy Students</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="post" action="{% url 'institute_admin:student_dummy_create' %}">
                 {% csrf_token %}
@@ -1632,7 +1664,7 @@
     </div>
 </div>
 
-<div class="modal fade" id="studentImportModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="studentImportModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered" style="max-width:min(1180px,96vw);">
         <div class="modal-content border-0 shadow-lg" style="border-radius:14px; overflow:hidden; background:#ffffff; color:#0f172a;">
             <div class="modal-header" style="background:linear-gradient(135deg,#0f766e,#115e59); color:#ffffff; padding:20px 24px; border:0;">
@@ -1673,7 +1705,7 @@
     </div>
 </div>
 
-<div class="modal fade" id="deleteStudentModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="deleteStudentModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-xl">
         <div class="modal-content border-0 shadow-lg" style="overflow:hidden;">
             <div class="modal-header bg-danger text-white">
@@ -1758,8 +1790,8 @@
                                     <tr>
                                         <th>Session</th>
                                         <th>Admission No.</th>
-                                        <th>Batch</th>
-                                        <th>Course</th>
+                                        <th>Division</th>
+                                        <th>Class</th>
                                         <th>Joined</th>
                                         <th>Status</th>
                                         <th>Current</th>
@@ -1777,7 +1809,7 @@
                                         <th>Session</th>
                                         <th>Invoice</th>
                                         <th>Category</th>
-                                        <th>Batch</th>
+                                        <th>Division</th>
                                         <th class="text-end">Amount</th>
                                         <th class="text-end">Paid</th>
                                         <th class="text-end">Due</th>
@@ -1931,7 +1963,17 @@
     })();
 
     function openStudentWindow(element, customWidth = 1000, customHeight = 760) {
-        const url = element.dataset.url;
+        const url = element?.dataset?.url;
+        if (!url) return false;
+
+        if (element.dataset.ucmModal === "true" && window.UcmFormModal && typeof window.UcmFormModal.open === "function") {
+            window.UcmFormModal.open(url, {
+                size: element.dataset.modalSize || "xxl",
+                title: element.dataset.modalTitle || "Student Form"
+            });
+            return false;
+        }
+
         const left = Math.max(0, (window.screen.width - customWidth) / 2);
         const top = Math.max(0, (window.screen.height - customHeight) / 2);
         const features = [`width=${customWidth}`, `height=${customHeight}`, `left=${left}`, `top=${top}`, 'scrollbars=yes', 'resizable=yes', 'location=no', 'menubar=no', 'toolbar=no', 'status=no'].join(',');
@@ -1950,7 +1992,10 @@
 
     function openDeleteStudentModal(button) {
         const modalElement = document.getElementById("deleteStudentModal");
-        const modal = new bootstrap.Modal(modalElement);
+        const modal = bootstrap.Modal.getOrCreateInstance(modalElement, {
+            backdrop: "static",
+            keyboard: false
+        });
         const form = document.getElementById("deleteStudentForm");
         const loading = document.getElementById("deleteStudentLoading");
         const content = document.getElementById("deleteStudentContent");
@@ -2209,17 +2254,34 @@
     const studentExportForm = document.getElementById("studentExportForm");
     const exportFieldCheckboxes = Array.from(document.querySelectorAll(".student-export-field"));
     const selectAllExportFields = document.getElementById("selectAllExportFields");
+    const resetDefaultExportFields = document.getElementById("resetDefaultExportFields");
+    const studentExportFieldSearch = document.getElementById("studentExportFieldSearch");
+    const studentExportSearchEmpty = document.getElementById("studentExportSearchEmpty");
+    const studentExportCountBadge = document.getElementById("studentExportCountBadge");
     const studentExportFieldError = document.getElementById("studentExportFieldError");
 
     function selectedExportFieldCount() {
         return exportFieldCheckboxes.filter(function(checkbox) { return checkbox.checked; }).length;
     }
 
+    function visibleExportFieldCheckboxes() {
+        return exportFieldCheckboxes.filter(function(checkbox) {
+            const label = checkbox.closest(".export-field-option");
+            return !label || label.style.display !== "none";
+        });
+    }
+
     function updateExportFieldState() {
         const selectedCount = selectedExportFieldCount();
+        const visibleBoxes = visibleExportFieldCheckboxes();
+        const visibleSelectedCount = visibleBoxes.filter(function(checkbox) { return checkbox.checked; }).length;
+
+        if (studentExportCountBadge) {
+            studentExportCountBadge.textContent = selectedCount + " / " + exportFieldCheckboxes.length + " selected";
+        }
         if (selectAllExportFields) {
-            selectAllExportFields.checked = exportFieldCheckboxes.length > 0 && selectedCount === exportFieldCheckboxes.length;
-            selectAllExportFields.indeterminate = selectedCount > 0 && selectedCount < exportFieldCheckboxes.length;
+            selectAllExportFields.checked = visibleBoxes.length > 0 && visibleSelectedCount === visibleBoxes.length;
+            selectAllExportFields.indeterminate = visibleSelectedCount > 0 && visibleSelectedCount < visibleBoxes.length;
         }
         if (studentExportFieldError && selectedCount > 0) {
             studentExportFieldError.style.display = "none";
@@ -2228,9 +2290,45 @@
 
     if (selectAllExportFields) {
         selectAllExportFields.addEventListener("change", function() {
-            exportFieldCheckboxes.forEach(function(checkbox) {
+            visibleExportFieldCheckboxes().forEach(function(checkbox) {
                 checkbox.checked = selectAllExportFields.checked;
             });
+            updateExportFieldState();
+        });
+    }
+
+    if (resetDefaultExportFields) {
+        resetDefaultExportFields.addEventListener("click", function() {
+            if (studentExportFieldSearch) {
+                studentExportFieldSearch.value = "";
+            }
+            exportFieldCheckboxes.forEach(function(checkbox) {
+                const label = checkbox.closest(".export-field-option");
+                if (label) label.style.display = "flex";
+                checkbox.checked = checkbox.dataset.default === "true";
+            });
+            if (studentExportSearchEmpty) {
+                studentExportSearchEmpty.classList.add("d-none");
+            }
+            updateExportFieldState();
+        });
+    }
+
+    if (studentExportFieldSearch) {
+        studentExportFieldSearch.addEventListener("input", function() {
+            const query = (studentExportFieldSearch.value || "").trim().toLowerCase();
+            let visibleCount = 0;
+            exportFieldCheckboxes.forEach(function(checkbox) {
+                const label = checkbox.closest(".export-field-option");
+                if (!label) return;
+                const text = (label.dataset.exportLabel || label.textContent || "").toLowerCase();
+                const matches = !query || text.indexOf(query) !== -1;
+                label.style.display = matches ? "flex" : "none";
+                if (matches) visibleCount += 1;
+            });
+            if (studentExportSearchEmpty) {
+                studentExportSearchEmpty.classList.toggle("d-none", visibleCount > 0);
+            }
             updateExportFieldState();
         });
     }
@@ -2244,7 +2342,7 @@
             if (selectedExportFieldCount() === 0) {
                 event.preventDefault();
                 if (studentExportFieldError) {
-                    studentExportFieldError.style.display = "block";
+                    studentExportFieldError.style.display = "flex";
                 }
             }
         });

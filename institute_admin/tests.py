@@ -311,6 +311,34 @@ class AcademicSessionSettingsTests(TestCase):
         self.assertTrue(AcademicYear.objects.filter(pk=self.session.pk).exists())
         self.assertContains(response, "cannot be deleted")
 
+    def test_page_uses_main_layout_wrapper_and_edit_state(self):
+        response = self.client.get(
+            f"{reverse('institute_admin:academic_session_settings')}?edit={self.session.pk}"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<main id="main" class="main session-page">')
+        self.assertContains(response, f"Edit {self.session.name}")
+        self.assertContains(response, "Update Session")
+        self.assertContains(response, "Current session")
+
+    def test_invalid_post_renders_field_errors_inline(self):
+        response = self.client.post(
+            reverse("institute_admin:academic_session_settings"),
+            {
+                "action": "save",
+                "name": self.session.name,
+                "start_date": "2025-05-01",
+                "end_date": "2026-02-01",
+                "is_active": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "has-error")
+        self.assertContains(response, "field-error")
+
+
 
 class InstituteProfileTests(TestCase):
     def setUp(self):
@@ -950,6 +978,340 @@ class BatchTimetableFormTests(TestCase):
             },
         )
 
+    def test_one_class_can_have_multiple_divisions_but_division_allows_only_one_class(self):
+        second_course = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.academic_year,
+            name="Commerce",
+        )
+
+        # Two divisions can belong to the same single class.
+        first_response = self.client.post(
+            reverse("institute_admin:batch_create"),
+            self.form_data(),
+        )
+        second_data = self.form_data()
+        second_data["name"] = "Afternoon Batch"
+        second_response = self.client.post(
+            reverse("institute_admin:batch_create"),
+            second_data,
+        )
+        self.assertEqual(first_response.status_code, 200)
+        self.assertEqual(second_response.status_code, 200)
+        self.assertEqual(self.course.batches.count(), 2)
+
+        # Assigning more than one class to a division is rejected.
+        multi_data = self.form_data()
+        multi_data["name"] = "Combined Batch"
+        multi_data["courses"] = [self.course.pk, second_course.pk]
+        form = BatchForm(
+            data=multi_data,
+            institute=self.institute,
+            academic_year=self.academic_year,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("courses", form.errors)
+        self.assertIn("A division can belong to only one class.", form.errors["courses"])
+
+        post_response = self.client.post(
+            reverse("institute_admin:batch_create"),
+            multi_data,
+        )
+        self.assertEqual(post_response.status_code, 200)
+        self.assertContains(post_response, "A division can belong to only one class.")
+        self.assertFalse(Batch.objects.filter(name="Combined Batch").exists())
+
+    def test_legacy_multi_class_division_is_preserved_until_saved_with_single_class(self):
+        second_course = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.academic_year,
+            name="Arts",
+        )
+        batch = self.create_batch()
+        batch.courses.add(second_course)
+
+        get_response = self.client.get(reverse("institute_admin:batch_update", args=[batch.pk]))
+        self.assertEqual(get_response.status_code, 200)
+        self.assertContains(get_response, "Currently linked to multiple legacy classes")
+        self.assertEqual(batch.courses.count(), 2)
+
+        update_data = self.form_data()
+        update_data["name"] = batch.name
+        update_data["courses"] = [second_course.pk]
+        post_response = self.client.post(
+            reverse("institute_admin:batch_update", args=[batch.pk]),
+            update_data,
+        )
+        self.assertEqual(post_response.status_code, 200)
+        self.assertQuerySetEqual(batch.courses.all(), [second_course])
+
+    def test_same_division_name_allowed_for_different_classes_but_blocked_within_same_class(self):
+        second_course = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.academic_year,
+            name="Class 10",
+        )
+
+        # Create division "A" in Science.
+        first_data = self.form_data()
+        first_data["name"] = "A"
+        first_response = self.client.post(
+            reverse("institute_admin:batch_create"),
+            first_data,
+        )
+        self.assertEqual(first_response.status_code, 200)
+
+        # Same division name "A" in Class 10 (a different class) is allowed.
+        second_data = self.form_data()
+        second_data["name"] = "A"
+        second_data["courses"] = [second_course.pk]
+        second_response = self.client.post(
+            reverse("institute_admin:batch_create"),
+            second_data,
+        )
+        self.assertEqual(second_response.status_code, 200)
+        self.assertEqual(Batch.objects.filter(name="A").count(), 2)
+
+        science_div = Batch.objects.get(courses=self.course, name="A")
+        class10_div = Batch.objects.get(courses=second_course, name="A")
+        self.assertEqual(science_div.label_with_class, "A (Science)")
+        self.assertEqual(class10_div.label_with_class, "A (Class 10)")
+
+        # Duplicate division name "a" within Class 10 is rejected.
+        duplicate_response = self.client.post(
+            reverse("institute_admin:batch_create"),
+            second_data,
+        )
+        self.assertEqual(duplicate_response.status_code, 200)
+        self.assertContains(
+            duplicate_response,
+            "already exists in Class 10 for the selected academic year.",
+        )
+        self.assertEqual(Batch.objects.filter(courses=second_course, name__iexact="A").count(), 1)
+
+
+class BatchCopyFromSessionTests(TestCase):
+    def setUp(self):
+        self.institute = Institute.objects.create(
+            name="Copy Division Institute",
+            code="copy-div-inst",
+            status=Institute.Status.ACTIVE,
+        )
+        self.prev_year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2025-26",
+            start_date=date(2025, 4, 1),
+            end_date=date(2026, 3, 31),
+        )
+        self.target_year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2026-27",
+            start_date=date(2026, 4, 1),
+            end_date=date(2027, 3, 31),
+        )
+        self.admin_user = User.objects.create_user(username="copy-admin", password="pass12345")
+        UserProfile.objects.create(
+            user=self.admin_user,
+            institute=self.institute,
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+        )
+        self.teacher_user = User.objects.create_user(
+            username="copy-teacher",
+            first_name="Anita",
+            last_name="Kulkarni",
+            password="pass12345",
+        )
+        UserProfile.objects.create(
+            user=self.teacher_user,
+            institute=self.institute,
+            role=UserProfile.Role.TEACHER,
+        )
+        self.prev_class1 = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.prev_year,
+            name="Class 1",
+            fee_amount=Decimal("10000.00"),
+        )
+        self.prev_class10 = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.prev_year,
+            name="Class 10",
+            fee_amount=Decimal("15000.00"),
+        )
+        self.target_class1 = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.target_year,
+            name="Class 1",
+            fee_amount=Decimal("11000.00"),
+        )
+        self.prev_div_1a = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.prev_year,
+            name="A",
+            timing="08:00 AM - 10:00 AM",
+            weekly_timetable={"monday": {"start": "08:00", "end": "10:00"}},
+            start_date=date(2025, 4, 1),
+            end_date=date(2026, 3, 31),
+        )
+        self.prev_div_1a.courses.add(self.prev_class1)
+        self.prev_div_1a.teachers.add(self.teacher_user)
+
+        self.prev_div_10a = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.prev_year,
+            name="A",
+            timing="10:30 AM - 12:30 PM",
+            weekly_timetable={"tuesday": {"start": "10:30", "end": "12:30"}},
+        )
+        self.prev_div_10a.courses.add(self.prev_class10)
+        self.prev_div_10a.teachers.add(self.teacher_user)
+
+        # Target session already has Class 1 -> A, but NOT Class 10 -> A.
+        self.existing_target_1a = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.target_year,
+            name="A",
+        )
+        self.existing_target_1a.courses.add(self.target_class1)
+
+        # Foreign institute session must never appear.
+        other_inst = Institute.objects.create(name="Foreign Inst", code="foreign-inst")
+        self.other_year = AcademicYear.objects.create(
+            institute=other_inst,
+            name="2024-25",
+            start_date=date(2024, 4, 1),
+            end_date=date(2025, 3, 31),
+        )
+        other_course = Course.objects.create(institute=other_inst, academic_year=self.other_year, name="Class 9")
+        self.other_batch = Batch.objects.create(institute=other_inst, academic_year=self.other_year, name="Foreign Div")
+        self.other_batch.courses.add(other_course)
+
+        self.client.force_login(self.admin_user)
+        session = self.client.session
+        session["academic_year_id"] = self.target_year.pk
+        session.save()
+
+    def test_batch_list_shows_copy_button_left_of_new_division(self):
+        response = self.client.get(reverse("institute_admin:batch_list"))
+        html = response.content.decode()
+        self.assertContains(response, "Copy from Session")
+        self.assertContains(response, reverse("institute_admin:batch_copy_from_session"))
+        self.assertLess(html.index("Copy from Session"), html.index("New Division"))
+
+    def test_copy_modal_preview_shows_session_divisions_for_verification(self):
+        initial = self.client.get(reverse("institute_admin:batch_copy_from_session"))
+        self.assertEqual(initial.status_code, 200)
+        self.assertContains(initial, "2025-26")
+        self.assertNotContains(initial, "2024-25")
+
+        preview = self.client.get(
+            reverse("institute_admin:batch_copy_from_session"),
+            {"source_academic_year": self.prev_year.pk},
+        )
+        self.assertEqual(preview.status_code, 200)
+        self.assertContains(preview, "Class 1")
+        self.assertContains(preview, "Class 10")
+        self.assertContains(preview, "Anita Kulkarni")
+        self.assertContains(preview, "08:00 AM - 10:00 AM")
+        self.assertContains(preview, "Mon (08:00-10:00)")
+        self.assertContains(preview, "Tue (10:30-12:30)")
+        self.assertContains(preview, "Already exists")
+        self.assertContains(preview, "Ready to copy")
+        # Ensure modal inline script sits inside data-ucm-modal-root so UcmFormModal executes it on mount.
+        preview_html = preview.content.decode()
+        root_start = preview_html.index('data-ucm-modal-root')
+        script_pos = preview_html.index('data-ucm-modal-script')
+        body_close = preview_html.index('<script src="https://cdn.jsdelivr.net/npm/choices.js')
+        self.assertLess(root_start, script_pos)
+        self.assertLess(script_pos, body_close)
+
+    def test_copy_selected_divisions_handles_classes_teachers_timetable_and_tenant_scope(self):
+        response = self.client.post(
+            reverse("institute_admin:batch_copy_from_session"),
+            {
+                "source_academic_year": self.prev_year.pk,
+                "batch_ids": [self.prev_div_1a.pk, self.prev_div_10a.pk, self.other_batch.pk],
+                "copy_teachers": "1",
+                "copy_timetable": "1",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("window.opener", response.content.decode())
+
+        # Class 10 should be auto-created in target_year and Class 10 -> A copied cleanly.
+        target_class10 = Course.objects.get(
+            institute=self.institute,
+            academic_year=self.target_year,
+            name="Class 10",
+        )
+        self.assertEqual(target_class10.fee_amount, Decimal("15000.00"))
+        copied_10a = Batch.objects.get(
+            institute=self.institute,
+            academic_year=self.target_year,
+            courses=target_class10,
+            name="A",
+        )
+        self.assertEqual(copied_10a.timing, "10:30 AM - 12:30 PM")
+        self.assertEqual(copied_10a.weekly_timetable, {"tuesday": {"start": "10:30", "end": "12:30"}})
+        self.assertIsNone(copied_10a.start_date)
+        self.assertEqual(list(copied_10a.teachers.values_list("pk", flat=True)), [self.teacher_user.pk])
+
+        # Existing Class 1 -> A was not duplicated; foreign batch was not copied.
+        self.assertEqual(
+            Batch.objects.filter(
+                institute=self.institute,
+                academic_year=self.target_year,
+                courses=self.target_class1,
+                name="A",
+            ).count(),
+            1,
+        )
+        self.assertFalse(
+            Batch.objects.filter(institute=self.institute, academic_year=self.target_year, name="Foreign Div").exists()
+        )
+
+    def test_copy_multiple_divisions_creates_shared_missing_class_once(self):
+        prev_div_10b = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.prev_year,
+            name="B",
+        )
+        prev_div_10b.courses.add(self.prev_class10)
+
+        response = self.client.post(
+            reverse("institute_admin:batch_copy_from_session"),
+            {
+                "source_academic_year": self.prev_year.pk,
+                "batch_ids": [self.prev_div_10a.pk, prev_div_10b.pk],
+                "copy_teachers": "1",
+                "copy_timetable": "1",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            Course.objects.filter(
+                institute=self.institute,
+                academic_year=self.target_year,
+                name="Class 10",
+            ).count(),
+            1,
+        )
+        target_class10 = Course.objects.get(
+            institute=self.institute,
+            academic_year=self.target_year,
+            name="Class 10",
+        )
+        self.assertEqual(
+            set(
+                Batch.objects.filter(
+                    institute=self.institute,
+                    academic_year=self.target_year,
+                    courses=target_class10,
+                ).values_list("name", flat=True)
+            ),
+            {"A", "B"},
+        )
+
 
 class LeadCrudTests(TestCase):
     def setUp(self):
@@ -1229,7 +1591,7 @@ class LeadCrudTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Selected batch must include the interested class.")
+        self.assertContains(response, "Selected division must include the interested class.")
         self.assertFalse(Lead.objects.exists())
 
     def test_convert_lead_creates_student_session_and_enrollment(self):
@@ -3074,7 +3436,7 @@ class AcademicSessionIsolationTests(TestCase):
         )
         workbook = load_workbook(BytesIO(export_response.content), data_only=True)
         summary_values = [cell.value for row in workbook["Summary"].iter_rows() for cell in row if cell.value is not None]
-        self.assertIn("Session: 2027-28 | From: 2027-04-01 | To: 2028-03-31 | Class: All | Batch: All", summary_values)
+        self.assertIn("Session: 2027-28 | From: 2027-04-01 | To: 2028-03-31 | Class: All | Division: All", summary_values)
 
     def test_fee_collection_report_filters_summary_and_exports_excel(self):
         self.select_year(self.year_2026)
@@ -3132,9 +3494,9 @@ class AcademicSessionIsolationTests(TestCase):
         self.assertEqual(response.context["class_summary_rows"][0]["students"], 1)
         self.assertIn("export=student_detail", response.context["class_summary_rows"][0]["detail_export_query"])
         self.assertContains(response, "Fees Report Dashboard")
-        self.assertContains(response, "Batch Wise Fee Summary")
-        self.assertContains(response, "Highest Pending Batches")
-        self.assertContains(response, "Download All Batches Report")
+        self.assertContains(response, "Division Wise Fee Summary")
+        self.assertContains(response, "Highest Pending Divisions")
+        self.assertContains(response, "Download All Divisions Report")
         self.assertContains(response, "Receipt Review")
         self.assertContains(response, "Received By")
         self.assertContains(response, "Admin")
@@ -3346,7 +3708,7 @@ class AcademicSessionIsolationTests(TestCase):
                 "export": "all_batch_details",
             },
         )
-        self.assertIn("All-Batches-Student-Fees-Details-", all_batches_response["Content-Disposition"])
+        self.assertIn("All-Divisions-Student-Fees-Details-", all_batches_response["Content-Disposition"])
         all_batches_workbook = load_workbook(BytesIO(all_batches_response.content), data_only=True)
         self.assertIn("11th Batch", all_batches_workbook.sheetnames)
         self.assertIn("A", all_batches_workbook.sheetnames)
@@ -3649,7 +4011,7 @@ class AcademicSessionIsolationTests(TestCase):
         headers = [sheet.cell(row=3, column=column).value for column in range(1, 7)]
         values = [sheet.cell(row=4, column=column).value for column in range(1, 7)]
 
-        self.assertEqual(headers, ["Name", "Mobile", "Batch", "Total Fees", "Paid Amount", "Due Amount"])
+        self.assertEqual(headers, ["Name", "Mobile", "Division", "Total Fees", "Paid Amount", "Due Amount"])
         self.assertEqual(values[0], "Student One")
         self.assertEqual(values[1], "9111111111")
         self.assertEqual(values[2], "11th Batch")
@@ -3685,7 +4047,7 @@ class AcademicSessionIsolationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.streaming)
         self.assertEqual(response["X-Export-Mode"], "streamed")
-        self.assertIn("Admission Number,Name,Batch,Total Fees,Paid Amount,Due Amount", content)
+        self.assertIn("Admission Number,Name,Division,Total Fees,Paid Amount,Due Amount", content)
         self.assertIn("SMIS-2026-27-0001,Student One,11th Batch,1000,250,750", content)
         self.assertEqual(per_student_fee_summary.call_count, 0)
         self.assertLess(len(queries), 25)
@@ -4034,7 +4396,7 @@ class AcademicSessionIsolationTests(TestCase):
         self.assertEqual(response.context["top_batch"]["label"], "12th Batch")
         self.assertEqual(response.context["top_month"]["label"], "Apr 2027")
         self.assertIn("Science has the highest admissions with 1 record(s).", response.context["insight_messages"])
-        self.assertIn("12th Batch is the strongest batch with 1 admission(s).", response.context["insight_messages"])
+        self.assertIn("12th Batch is the strongest division with 1 admission(s).", response.context["insight_messages"])
         self.assertIn("Apr 2027 is the highest admission month with 1 admission(s).", response.context["insight_messages"])
         self.assertContains(response, "Academic Session Status")
         self.assertContains(response, "Student Lifecycle Status")
@@ -4144,7 +4506,7 @@ class AcademicSessionIsolationTests(TestCase):
         self.assertEqual(response.context["review_count"], 1)
         self.assertContains(response, "Admission Review Queue")
         self.assertContains(response, "Missing phone number")
-        self.assertContains(response, "Class or batch not assigned")
+        self.assertContains(response, "Class or division not assigned")
         self.assertContains(response, "Academic session is not active")
         self.assertContains(response, "Student profile is not active")
 
@@ -4218,7 +4580,7 @@ class AcademicSessionIsolationTests(TestCase):
         self.assertEqual(response.context["top_reason"]["label"], "Shifted to another city")
         self.assertIn("Shifted to another city is the top exit reason with 1 record(s).", response.context["insight_messages"])
         self.assertIn("Science has the highest exits with 1 record(s).", response.context["insight_messages"])
-        self.assertIn("11th Batch has the highest batch exits with 1 record(s).", response.context["insight_messages"])
+        self.assertIn("11th Batch has the highest division exits with 1 record(s).", response.context["insight_messages"])
         self.assertIn("750.00 pending amount requires fee follow-up.", response.context["insight_messages"])
         self.assertIn("0 student record(s) are ready to archive.", response.context["insight_messages"])
         self.assertContains(response, "SMIS-2026-27-0001")
@@ -4649,7 +5011,7 @@ class AcademicSessionIsolationTests(TestCase):
         self.assertFalse(response.context["is_school_institute"])
         self.assertContains(response, "Student Full Name")
         self.assertContains(response, "Class")
-        self.assertContains(response, "Batch / Division")
+        self.assertContains(response, "Division")
         self.assertContains(response, "Upload Document")
         self.assertContains(response, "Document Type")
         self.assertContains(response, "Document Title")
@@ -5110,7 +5472,7 @@ class AcademicSessionIsolationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.context["selected_batch"])
         self.assertEqual(response.context["attendance_rows"], [])
-        self.assertContains(response, "Select a batch to load students for attendance.")
+        self.assertContains(response, "Select a division to load students for attendance.")
 
     def test_attendance_uses_bulk_create_and_bulk_update(self):
         self.select_year(self.year_2026)
@@ -5528,7 +5890,7 @@ class AcademicSessionIsolationTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Select a valid target batch")
+        self.assertContains(response, "Select a valid target division")
         self.assertFalse(
             StudentAcademicSession.objects.filter(
                 student=self.student,

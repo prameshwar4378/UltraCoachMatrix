@@ -31,6 +31,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css" />
     <link rel="stylesheet" href="{% static 'css/student-autocomplete.css' %}">
+    <link rel="stylesheet" href="{% static 'css/ucm-form-modal.css' %}?v=20261213-14">
 
 </head>
 <style>
@@ -14184,7 +14185,7 @@
                 <form method="post" action="{% url 'institute_admin:academic_year_switch' %}" class="d-flex align-items-center gap-2" style="margin:0;">
                     {% csrf_token %}
                     <label class="d-none d-lg-inline" style="font-size:.78rem; font-weight:800; color:#475569; margin:0;">Session</label>
-                    <select name="academic_year" onchange="this.form.submit()" style="height:38px; min-width:132px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; color:#0f172a; font-weight:800; padding:0 10px;">
+                    <select name="academic_year" class="form-select" data-searchable="false" onchange="this.form.submit()" style="height:38px; min-width:132px; border:1px solid #cbd5e1; border-radius:10px; background-color:#fff; color:#0f172a; font-weight:800; font-size:.875rem; padding:0 34px 0 12px;">
                         {% for academic_year in academic_years %}
                             <option value="{{ academic_year.name }}" {% if selected_academic_year and selected_academic_year.pk == academic_year.pk %}selected{% endif %}>{{ academic_year.name }}</option>
                         {% endfor %}
@@ -14342,7 +14343,7 @@
 
 
 <!-- Modal -->
-<div class="modal fade" id="logout_model" tabindex="-1" role="dialog" aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
+<div class="modal fade" id="logout_model" tabindex="-1" role="dialog" aria-labelledby="exampleModalCenterTitle" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
     <div class="modal-dialog modal-dialog-centered" role="document">
       <div class="modal-content">
         <div class="modal-header bg-danger">
@@ -14388,7 +14389,14 @@
 
 
 {% include "includes/subscription_expiry_warning.html" %}
+
+<!-- Global Persistent Form Modal Shell (Manual Close Only) -->
+<div id="ucmFormModal" class="ucm-modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div id="ucmFormModalDialog" class="ucm-modal-dialog is-md"></div>
+</div>
+<script src="{% static 'js/ucm-form-modal.js' %}?v=20261213-14"></script>
 <script src="/static/js/form-submit-lock.js"></script>
+<script src="{% static 'js/ucm-export-handler.js' %}?v=20261213-11"></script>
 </body>
 <script>
     /**
@@ -18070,35 +18078,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/js/selectize.min.js" integrity="sha512-IOebNkvA/HZjMM7MxL0NYeLYEalloZ8ckak+NDtOViP7oiYzG5vn6WVXyrJDiJPhl4yRdmNAG49iuLmhkUdVsQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+<script src="{% static 'js/ucm-select.js' %}?v=20261213-13"></script>
 <script src="{% static 'js/student-autocomplete.js' %}"></script>
 
 
 
 
-<script>
-    window.initSearchableDropdowns = function(root) {
-        if (typeof Choices === "undefined") return;
-
-        (root || document).querySelectorAll("select").forEach(function(select) {
-            if (select.dataset.searchReady === "true") return;
-
-            new Choices(select, {
-                searchEnabled: true,
-                shouldSort: false,
-                itemSelectText: "",
-                allowHTML: false,
-                placeholder: true,
-                searchPlaceholderValue: "Search..."
-            });
-
-            select.dataset.searchReady = "true";
-        });
-    };
-
-    document.addEventListener("DOMContentLoaded", function() {
-        window.initSearchableDropdowns(document);
-    });
-</script>
 
 <script>
     document.addEventListener("DOMContentLoaded", function() {
@@ -18319,7 +18304,14 @@
 
             var copy = document.createElement('div');
             copy.className = 'toast-copy';
-            copy.innerHTML = '<div class="toast-title">' + getTitle(type) + '</div><div class="toast-message">' + message + '</div>';
+            var titleEl = document.createElement('div');
+            titleEl.className = 'toast-title';
+            titleEl.textContent = getTitle(type);
+            var msgEl = document.createElement('div');
+            msgEl.className = 'toast-message';
+            msgEl.textContent = message;
+            copy.appendChild(titleEl);
+            copy.appendChild(msgEl);
 
             var closeButton = document.createElement('button');
             closeButton.className = 'toast-close';
@@ -18361,6 +18353,8 @@
                 if (toast.parentNode) toast.parentNode.removeChild(toast);
             });
         }
+
+        window.ucmShowToast = showToast;
 
         var messages = [
             {% for msg in messages %}

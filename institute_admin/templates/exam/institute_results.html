@@ -8,8 +8,8 @@
     .results-toolbar, .results-panel, .result-stat { background:#fff; border:1px solid var(--line); border-radius:10px; }
     .results-toolbar { padding:18px; margin-bottom:18px; }
     .results-title-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-    .feature-info-btn { width:38px; height:38px; border-radius:50%; border:0; background:linear-gradient(135deg,#073D66,#1669A8); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:1rem; box-shadow:0 12px 24px rgba(7,61,102,.26); transition:transform .18s ease, box-shadow .18s ease; }
-    .feature-info-btn:hover, .feature-info-btn:focus { color:#fff; transform:translateY(-2px); box-shadow:0 16px 30px rgba(7,61,102,.32); }
+    .feature-info-btn { width: 24px; height: 24px; border-radius:50%; border: 0; padding: 0; line-height: 1; flex: 0 0 auto; background:linear-gradient(135deg, #7c3aed, #5b21b6); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size: .74rem; box-shadow: 0 4px 10px rgba(91,33,182, .22); transition:transform .18s ease, box-shadow .18s ease; }
+    .feature-info-btn:hover, .feature-info-btn:focus { color:#fff; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(91,33,182, .28); }
     .filter-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
     .filter-field label { display:block; margin-bottom:5px; color:#475569; font-size:.78rem; font-weight:800; text-transform:uppercase; }
     .filter-field input, .filter-field select { width:100%; min-height:40px; border:1px solid #cbd5e1; border-radius:6px; padding:8px 10px; background:#fff; }
@@ -40,20 +40,20 @@
     .performance.improve { background:#fee2e2; color:var(--red); }
     .results-empty { padding:42px 20px; text-align:center; color:var(--muted); }
     .feature-info-modal, .feature-info-modal .modal-content, .feature-info-modal .modal-title, .feature-info-modal .nav-link, .feature-info-modal p, .feature-info-modal li { font-family:"Poppins",sans-serif; }
-    .feature-info-modal .modal-content { border:0; border-radius:24px; overflow:hidden; box-shadow:0 26px 70px rgba(7,61,102,.24); }
-    .feature-info-modal .modal-header { background:linear-gradient(135deg,#073D66,#1669A8); color:#fff; border-bottom:0; padding:22px 24px; }
-    .feature-info-modal .modal-title { font-weight:800; letter-spacing:0; }
+    .feature-info-modal .modal-content { border:0; border-radius:24px; overflow:hidden; box-shadow:0 26px 70px rgba(91,33,182,.24); }
+    .feature-info-modal .modal-header { background:linear-gradient(135deg, #7c3aed, #5b21b6); color:#fff; border-bottom:0; padding: 16px 22px; }
+    .feature-info-modal .modal-title { font-weight:800; letter-spacing:0; color: #ffffff; }
     .feature-info-modal .modal-body { background:#f8fbff; padding:24px; }
     .feature-info-modal .nav-pills { gap:8px; margin-bottom:18px; }
-    .feature-info-modal .nav-pills .nav-link { border-radius:999px; color:#073D66; background:#eaf3fb; font-weight:800; padding:8px 14px; }
-    .feature-info-modal .nav-pills .nav-link.active { background:linear-gradient(135deg,#073D66,#1669A8); color:#fff; }
-    .feature-info-panel { background:#fff; border:1px solid rgba(22,105,168,.16); border-radius:18px; padding:20px; }
+    .feature-info-modal .nav-pills .nav-link { border-radius:999px; color:#5b21b6; background:#f3e8ff; font-weight:800; padding:8px 14px; }
+    .feature-info-modal .nav-pills .nav-link.active { background:linear-gradient(135deg, #7c3aed, #5b21b6); color:#fff; }
+    .feature-info-panel { background:#fff; border:1px solid rgba(124,58,237,.16); border-radius:18px; padding:20px; }
     .feature-info-panel p { color:#334155; line-height:1.65; margin-bottom:14px; }
     .feature-info-panel ul { margin:0; padding-left:20px; color:#1e293b; }
     .feature-info-panel li { margin-bottom:10px; line-height:1.55; }
-    .feature-info-note { margin-top:16px; border-radius:16px; border:1px solid rgba(22,105,168,.18); background:#eef7ff; color:#073D66; padding:14px 16px; font-weight:700; line-height:1.55; }
-    .feature-info-modal .modal-footer { border-top:1px solid rgba(22,105,168,.12); background:#fff; }
-    .feature-info-close { border:0; border-radius:12px; background:linear-gradient(135deg,#073D66,#1669A8); color:#fff; font-weight:800; padding:10px 18px; }
+    .feature-info-note { margin-top:16px; border-radius:16px; border:1px solid rgba(124,58,237,.18); background:#f5f3ff; color:#5b21b6; padding:14px 16px; font-weight:700; line-height:1.55; }
+    .feature-info-modal .modal-footer { border-top:1px solid rgba(124,58,237,.12); background:#fff; }
+    .feature-info-close { border:0; border-radius:12px; background:linear-gradient(135deg, #7c3aed, #5b21b6); color:#fff; font-weight:800; padding:10px 18px; }
     .feature-info-close:hover, .feature-info-close:focus { color:#fff; opacity:.94; }
     @media(max-width:1100px) { .filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .result-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } }
     @media(max-width:650px) { .filter-grid, .result-stats { grid-template-columns:1fr; } }
@@ -82,18 +82,18 @@
     <form class="results-toolbar" method="get">
         <div class="filter-grid">
             <div class="filter-field">
-                <label for="resultBatch">Batch</label>
+                <label for="resultBatch">Division</label>
                 <select id="resultBatch" name="batch" data-searchable="false">
-                    <option value="">All batches</option>
+                    <option value="">All divisions</option>
                     {% for batch in batches %}
-                        <option value="{{ batch.pk }}" {% if filters.batch == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
+                        <option value="{{ batch.pk }}" {% if filters.batch == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.label_with_class }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="filter-field">
-                <label for="resultCourse">Course</label>
+                <label for="resultCourse">Class</label>
                 <select id="resultCourse" name="course" data-searchable="false">
-                    <option value="">All courses</option>
+                    <option value="">All classes</option>
                     {% for course in courses %}
                         <option value="{{ course.pk }}" {% if filters.course == course.pk|stringformat:"s" %}selected{% endif %}>{{ course.name }}</option>
                     {% endfor %}
@@ -178,7 +178,7 @@
                             <th>Rank</th>
                             <th>Exam</th>
                             <th>Student</th>
-                            <th>Batch</th>
+                            <th>Division</th>
                             <th>Score</th>
                             <th>Percentage</th>
                             <th>Correct</th>
@@ -222,7 +222,7 @@
     </section>
 </main>
 
-<div class="modal fade feature-info-modal" id="examResultsFeatureInfoModal" tabindex="-1" aria-labelledby="examResultsFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="examResultsFeatureInfoModal" tabindex="-1" aria-labelledby="examResultsFeatureInfoModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -248,7 +248,7 @@
                     <div class="tab-pane fade show active feature-info-panel" id="exam-results-info-english" role="tabpanel" aria-labelledby="exam-results-info-english-tab">
                         <p>Exam Results shows submitted online exam attempts with score, percentage, rank, and performance status.</p>
                         <ul>
-                            <li><strong>Filters</strong> help review results by batch/division, course, subject, exam, student, performance, percentage, and submission date.</li>
+                            <li><strong>Filters</strong> help review results by division, class, subject, exam, student, performance, percentage, and submission date.</li>
                             <li><strong>Ranks</strong> are calculated separately within each exam. Students with equal scores receive the same rank.</li>
                             <li><strong>Performance</strong> separates passed students from students who need improvement based on the configured result rule.</li>
                             <li><strong>Correct, Wrong, and Unattempted</strong> counts help teachers understand question-level attempt quality.</li>
@@ -260,7 +260,7 @@
                     <div class="tab-pane fade feature-info-panel" id="exam-results-info-marathi" role="tabpanel" aria-labelledby="exam-results-info-marathi-tab">
                         <p>Exam Results मध्ये submitted online exam attempts चे score, percentage, rank आणि performance status दिसते.</p>
                         <ul>
-                            <li><strong>Filters</strong> वापरून batch/division, course, subject, exam, student, performance, percentage आणि submission date नुसार results पाहता येतात.</li>
+                            <li><strong>Filters</strong> वापरून division, class, subject, exam, student, performance, percentage आणि submission date नुसार results पाहता येतात.</li>
                             <li><strong>Ranks</strong> प्रत्येक exam मध्ये स्वतंत्रपणे calculate होतात. Equal score असलेल्या students ला same rank मिळतो.</li>
                             <li><strong>Performance</strong> configured result rule नुसार passed students आणि improvement लागणारे students वेगळे दाखवते.</li>
                             <li><strong>Correct, Wrong आणि Unattempted</strong> counts teachers ना attempt quality समजण्यासाठी मदत करतात.</li>
@@ -272,7 +272,7 @@
                     <div class="tab-pane fade feature-info-panel" id="exam-results-info-hindi" role="tabpanel" aria-labelledby="exam-results-info-hindi-tab">
                         <p>Exam Results में submitted online exam attempts का score, percentage, rank और performance status दिखता है.</p>
                         <ul>
-                            <li><strong>Filters</strong> से batch/division, course, subject, exam, student, performance, percentage और submission date के अनुसार results देखे जा सकते हैं.</li>
+                            <li><strong>Filters</strong> से division, class, subject, exam, student, performance, percentage और submission date के अनुसार results देखे जा सकते हैं.</li>
                             <li><strong>Ranks</strong> हर exam के अंदर अलग से calculate होते हैं. Equal score वाले students को same rank मिलता है.</li>
                             <li><strong>Performance</strong> configured result rule के अनुसार passed students और improvement वाले students अलग दिखाता है.</li>
                             <li><strong>Correct, Wrong और Unattempted</strong> counts teachers को attempt quality समझने में मदद करते हैं.</li>

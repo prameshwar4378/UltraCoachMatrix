@@ -4,14 +4,14 @@
 
 {% block content %}
 <style>
-    .attendance-page { --primary:#2563eb; --dark:#1e40af; --ink:#0f172a; --muted:#64748b; --line:#dbe4f0; --surface:#fff; --soft:#eff6ff; --green:#16a34a; --red:#dc2626; --amber:#d97706; }
+    .attendance-page, .export-modal { --primary:#2563eb; --dark:#1e40af; --ink:#0f172a; --muted:#64748b; --line:#dbe4f0; --surface:#fff; --soft:#eff6ff; --green:#16a34a; --red:#dc2626; --amber:#d97706; }
     .attendance-hero, .attendance-filter, .attendance-card, .stat-card, .quick-panel { background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 14px 34px rgba(15,23,42,.06); }
     .attendance-hero { padding:24px; margin-bottom:18px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:18px; align-items:center; position:relative; overflow:hidden; }
     .attendance-hero:before { content:""; position:absolute; inset:0 auto 0 0; width:7px; background:linear-gradient(180deg,#60a5fa,var(--primary)); }
     .hero-title { margin:0; color:var(--ink); font-weight:950; font-size:1.85rem; }
     .attendance-title-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-    .feature-info-btn { width:38px; height:38px; border-radius:50%; border:0; background:linear-gradient(135deg,#073D66,#1669A8); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:1rem; box-shadow:0 12px 24px rgba(7,61,102,.26); transition:transform .18s ease, box-shadow .18s ease; }
-    .feature-info-btn:hover, .feature-info-btn:focus { color:#fff; transform:translateY(-2px); box-shadow:0 16px 30px rgba(7,61,102,.32); }
+    .feature-info-btn { width: 24px; height: 24px; border-radius:50%; border: 0; padding: 0; line-height: 1; flex: 0 0 auto; background:linear-gradient(135deg, #2563eb, #1e40af); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size: .74rem; box-shadow: 0 4px 10px rgba(30,64,175, .22); transition:transform .18s ease, box-shadow .18s ease; }
+    .feature-info-btn:hover, .feature-info-btn:focus { color:#fff; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(30,64,175, .28); }
     .hero-subtitle { margin:7px 0 0; color:var(--muted); font-weight:700; }
     .hero-ring { width:128px; height:128px; border-radius:50%; background:conic-gradient(var(--green) calc(var(--rate) * 1%), #e2e8f0 0); display:grid; place-items:center; }
     .hero-ring-inner { width:96px; height:96px; border-radius:50%; background:#fff; display:grid; place-items:center; text-align:center; color:var(--ink); font-weight:950; box-shadow:inset 0 0 0 1px var(--line); }
@@ -61,11 +61,14 @@
     .pill-absent { background:#fee2e2; color:#991b1b; }
     .pill-late { background:#fef3c7; color:#92400e; }
     .save-bar { position:sticky; bottom:14px; z-index:4; display:flex; justify-content:flex-end; padding:14px 18px; background:rgba(255,255,255,.9); border-top:1px solid var(--line); backdrop-filter:blur(10px); }
-    .export-modal .modal-content { border:0; border-radius:14px; overflow:hidden; box-shadow:0 28px 80px rgba(15,23,42,.2); }
-    .export-modal .modal-header { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; }
-    .export-modal .modal-title { color:#fff; }
-    .export-modal .modal-body { background:#f8fafc; color:var(--ink); }
-    .export-modal .modal-footer { background:#fff; border-top:1px solid var(--line); }
+    .export-modal .modal-dialog { max-width:min(820px, calc(100vw - 24px)); margin:14px auto; }
+    .export-modal .modal-content { border:0; border-radius:14px !important; overflow:hidden; box-shadow:0 28px 80px rgba(15,23,42,.24); max-height:calc(100dvh - 28px); display:flex; flex-direction:column; }
+    .export-modal form { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; overflow:hidden; margin:0; }
+    .export-modal .modal-header { background:linear-gradient(135deg, var(--primary, #2563eb), var(--dark, #1e40af)); color:#fff; border-bottom:0; padding:16px 22px; flex:0 0 auto; }
+    .export-modal .modal-title { color:#fff !important; }
+    .export-modal .modal-header .small { color:#dbeafe !important; opacity:1 !important; margin-top:2px; }
+    .export-modal .modal-body { background:#f8fafc; color:var(--ink, #0f172a); overflow-y:auto; flex:1 1 auto; min-height:0; }
+    .export-modal .modal-footer { background:#fff; border-top:1px solid var(--line, #dbe4f0); flex:0 0 auto; padding:12px 22px; }
     .export-modal .form-label { color:var(--ink); font-weight:900; }
     .export-modal .form-control, .export-modal .form-select { background:#fff; color:var(--ink); border:1px solid #cbd5e1; }
     .export-modal .form-control:focus, .export-modal .form-select:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(37,99,235,.16); }
@@ -74,20 +77,20 @@
     .export-download-btn { background:linear-gradient(135deg,#16a34a,#15803d); color:#fff; border:0; border-radius:8px; padding:10px 16px; font-weight:900; display:inline-flex; align-items:center; gap:8px; }
     .export-download-btn:hover { color:#fff; transform:translateY(-1px); }
     .feature-info-modal, .feature-info-modal .modal-content, .feature-info-modal .modal-title, .feature-info-modal .nav-link, .feature-info-modal p, .feature-info-modal li { font-family:"Poppins",sans-serif; }
-    .feature-info-modal .modal-content { border:0; border-radius:24px; overflow:hidden; box-shadow:0 26px 70px rgba(7,61,102,.24); }
-    .feature-info-modal .modal-header { background:linear-gradient(135deg,#073D66,#1669A8); color:#fff; border-bottom:0; padding:22px 24px; }
-    .feature-info-modal .modal-title { font-weight:800; letter-spacing:0; }
+    .feature-info-modal .modal-content { border:0; border-radius:24px; overflow:hidden; box-shadow:0 26px 70px rgba(30,64,175,.24); }
+    .feature-info-modal .modal-header { background:linear-gradient(135deg, #2563eb, #1e40af); color:#fff; border-bottom:0; padding: 16px 22px; }
+    .feature-info-modal .modal-title { font-weight:800; letter-spacing:0; color: #ffffff; }
     .feature-info-modal .modal-body { background:#f8fbff; padding:24px; }
     .feature-info-modal .nav-pills { gap:8px; margin-bottom:18px; }
-    .feature-info-modal .nav-pills .nav-link { border-radius:999px; color:#073D66; background:#eaf3fb; font-weight:800; padding:8px 14px; }
-    .feature-info-modal .nav-pills .nav-link.active { background:linear-gradient(135deg,#073D66,#1669A8); color:#fff; }
-    .feature-info-panel { background:#fff; border:1px solid rgba(22,105,168,.16); border-radius:18px; padding:20px; }
+    .feature-info-modal .nav-pills .nav-link { border-radius:999px; color:#1e40af; background:#eff6ff; font-weight:800; padding:8px 14px; }
+    .feature-info-modal .nav-pills .nav-link.active { background:linear-gradient(135deg, #2563eb, #1e40af); color:#fff; }
+    .feature-info-panel { background:#fff; border:1px solid rgba(37,99,235,.16); border-radius:18px; padding:20px; }
     .feature-info-panel p { color:#334155; line-height:1.65; margin-bottom:14px; }
     .feature-info-panel ul { margin:0; padding-left:20px; color:#1e293b; }
     .feature-info-panel li { margin-bottom:10px; line-height:1.55; }
-    .feature-info-note { margin-top:16px; border-radius:16px; border:1px solid rgba(22,105,168,.18); background:#eef7ff; color:#073D66; padding:14px 16px; font-weight:700; line-height:1.55; }
-    .feature-info-modal .modal-footer { border-top:1px solid rgba(22,105,168,.12); background:#fff; }
-    .feature-info-close { border:0; border-radius:12px; background:linear-gradient(135deg,#073D66,#1669A8); color:#fff; font-weight:800; padding:10px 18px; }
+    .feature-info-note { margin-top:16px; border-radius:16px; border:1px solid rgba(37,99,235,.18); background:#eff6ff; color:#1e40af; padding:14px 16px; font-weight:700; line-height:1.55; }
+    .feature-info-modal .modal-footer { border-top:1px solid rgba(37,99,235,.12); background:#fff; }
+    .feature-info-close { border:0; border-radius:12px; background:linear-gradient(135deg, #2563eb, #1e40af); color:#fff; font-weight:800; padding:10px 18px; }
     .feature-info-close:hover, .feature-info-close:focus { color:#fff; opacity:.94; }
     .export-option-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
     .format-choice { position:relative; }
@@ -126,7 +129,7 @@
                     <i class="bi bi-info-lg"></i>
                 </button>
             </div>
-            <p class="hero-subtitle">Pick a batch, mark students quickly, and save the whole day in one action.</p>
+            <p class="hero-subtitle">Pick a division, mark students quickly, and save the whole day in one action.</p>
             <div class="mt-3">
                 <button type="button" class="btn-export" data-bs-toggle="modal" data-bs-target="#attendanceExportModal">
                     <i class="bi bi-download"></i> Export Records
@@ -150,7 +153,7 @@
     {% endif %}
 
     <div class="stat-grid">
-        <div class="stat-card" style="--stat-color:#2563eb; --stat-soft:#dbeafe;"><div class="stat-icon"><i class="bi bi-people"></i></div><div class="stat-value">{{ total_students }}</div><div class="stat-label">Students in Batch</div></div>
+        <div class="stat-card" style="--stat-color:#2563eb; --stat-soft:#dbeafe;"><div class="stat-icon"><i class="bi bi-people"></i></div><div class="stat-value">{{ total_students }}</div><div class="stat-label">Students in Division</div></div>
         <div class="stat-card" style="--stat-color:#16a34a; --stat-soft:#dcfce7;"><div class="stat-icon"><i class="bi bi-check-circle"></i></div><div class="stat-value">{{ present_today }}</div><div class="stat-label">Present on Selected Date</div></div>
         <div class="stat-card" style="--stat-color:#dc2626; --stat-soft:#fee2e2;"><div class="stat-icon"><i class="bi bi-x-circle"></i></div><div class="stat-value">{{ absent_today }}</div><div class="stat-label">Absent on Selected Date</div></div>
         <div class="stat-card" style="--stat-color:#d97706; --stat-soft:#fef3c7;"><div class="stat-icon"><i class="bi bi-clock-history"></i></div><div class="stat-value">{{ late_today }}</div><div class="stat-label">Late on Selected Date</div></div>
@@ -159,13 +162,13 @@
     <div class="attendance-filter">
         <form method="get" class="row g-3 align-items-end">
             <div class="col-lg-5 col-md-6">
-                <label class="form-label">Batch</label>
+                <label class="form-label">Division</label>
                 <select name="batch" class="form-select" onchange="this.form.submit()">
-                    <option value="" {% if not selected_batch %}selected{% endif %}>Select a batch</option>
+                    <option value="" {% if not selected_batch %}selected{% endif %}>Select a division</option>
                     {% for batch in batches %}
-                        <option value="{{ batch.pk }}" {% if selected_batch and selected_batch.pk == batch.pk %}selected{% endif %}>{{ batch.name }}</option>
+                        <option value="{{ batch.pk }}" {% if selected_batch and selected_batch.pk == batch.pk %}selected{% endif %}>{{ batch.label_with_class }}</option>
                     {% empty %}
-                        <option value="">No active batches</option>
+                        <option value="">No active divisions</option>
                     {% endfor %}
                 </select>
             </div>
@@ -247,7 +250,7 @@
                                 </td>
                             </tr>
                             {% empty %}
-                            <tr><td colspan="3"><div class="empty-state">Select a batch to load students for attendance.</div></td></tr>
+                            <tr><td colspan="3"><div class="empty-state">Select a division to load students for attendance.</div></td></tr>
                             {% endfor %}
                         </tbody>
                     </table>
@@ -300,7 +303,7 @@
     </form>
 </main>
 
-<div class="modal fade feature-info-modal" id="attendanceFeatureInfoModal" tabindex="-1" aria-labelledby="attendanceFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="attendanceFeatureInfoModal" tabindex="-1" aria-labelledby="attendanceFeatureInfoModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -324,39 +327,39 @@
 
                 <div class="tab-content">
                     <div class="tab-pane fade show active feature-info-panel" id="attendance-info-english" role="tabpanel" aria-labelledby="attendance-info-english-tab">
-                        <p>Attendance Control Desk is used to mark and review daily attendance for students in a selected batch/division and date.</p>
+                        <p>Attendance Control Desk is used to mark and review daily attendance for students in a selected division and date.</p>
                         <ul>
-                            <li><strong>Select Batch and Date</strong> first. Attendance is saved only for that selected batch/division and day.</li>
+                            <li><strong>Select Division and Date</strong> first. Attendance is saved only for that selected division and day.</li>
                             <li><strong>Present, Absent, and Late</strong> should be marked carefully because these values affect student reports and attendance percentage.</li>
                             <li><strong>Quick Mark</strong> helps mark all visible students at once, but review exceptions before saving.</li>
                             <li><strong>Notes</strong> should be used only for important reasons, such as late reason, approved leave, or correction detail.</li>
                             <li><strong>Export Records</strong> creates attendance reports for parent meetings, office review, and monthly reporting.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: always confirm the date, batch/division, and student list before clicking Save Attendance.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: always confirm the date, division, and student list before clicking Save Attendance.</div>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="attendance-info-marathi" role="tabpanel" aria-labelledby="attendance-info-marathi-tab">
-                        <p>Attendance Control Desk selected batch/division आणि date साठी students ची daily attendance mark आणि review करण्यासाठी वापरले जाते.</p>
+                        <p>Attendance Control Desk selected division आणि date साठी students ची daily attendance mark आणि review करण्यासाठी वापरले जाते.</p>
                         <ul>
-                            <li><strong>Batch आणि Date</strong> आधी select करा. Attendance फक्त selected batch/division आणि त्या day साठी save होते.</li>
+                            <li><strong>Division आणि Date</strong> आधी select करा. Attendance फक्त selected division आणि त्या day साठी save होते.</li>
                             <li><strong>Present, Absent आणि Late</strong> काळजीपूर्वक mark करा, कारण याचा student reports आणि attendance percentage वर परिणाम होतो.</li>
                             <li><strong>Quick Mark</strong> visible students एकाच वेळी mark करण्यासाठी मदत करते, पण save करण्यापूर्वी exceptions तपासा.</li>
                             <li><strong>Notes</strong> फक्त important reasons साठी वापरा, जसे late reason, approved leave किंवा correction detail.</li>
                             <li><strong>Export Records</strong> parent meetings, office review आणि monthly reporting साठी attendance reports तयार करते.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: Save Attendance क्लिक करण्यापूर्वी date, batch/division आणि student list नेहमी confirm करा.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: Save Attendance क्लिक करण्यापूर्वी date, division आणि student list नेहमी confirm करा.</div>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="attendance-info-hindi" role="tabpanel" aria-labelledby="attendance-info-hindi-tab">
-                        <p>Attendance Control Desk selected batch/division और date के लिए students की daily attendance mark और review करने के लिए उपयोग होता है.</p>
+                        <p>Attendance Control Desk selected division और date के लिए students की daily attendance mark और review करने के लिए उपयोग होता है.</p>
                         <ul>
-                            <li><strong>Batch और Date</strong> पहले select करें. Attendance केवल selected batch/division और उसी day के लिए save होती है.</li>
+                            <li><strong>Division और Date</strong> पहले select करें. Attendance केवल selected division और उसी day के लिए save होती है.</li>
                             <li><strong>Present, Absent और Late</strong> सावधानी से mark करें, क्योंकि ये student reports और attendance percentage को affect करते हैं.</li>
                             <li><strong>Quick Mark</strong> visible students को एक साथ mark करने में मदद करता है, लेकिन save करने से पहले exceptions review करें.</li>
                             <li><strong>Notes</strong> केवल important reasons के लिए उपयोग करें, जैसे late reason, approved leave या correction detail.</li>
                             <li><strong>Export Records</strong> parent meetings, office review और monthly reporting के लिए attendance reports बनाता है.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: Save Attendance क्लिक करने से पहले date, batch/division और student list हमेशा confirm करें.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: Save Attendance क्लिक करने से पहले date, division और student list हमेशा confirm करें.</div>
                     </div>
                 </div>
             </div>
@@ -369,7 +372,7 @@
     </div>
 </div>
 
-<div class="modal fade export-modal" id="attendanceExportModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade export-modal" id="attendanceExportModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -379,7 +382,7 @@
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form method="get" action="{% url 'institute_admin:attendance_export' %}" target="_blank">
+            <form method="get" action="{% url 'institute_admin:attendance_export' %}" data-submit-lock="off" data-ucm-export-form="true">
                 <div class="modal-body p-4">
                     <div class="mb-4">
                         <label class="form-label fw-bold">File Format</label>
@@ -403,11 +406,11 @@
 
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label fw-bold">Batch</label>
+                            <label class="form-label fw-bold">Division</label>
                             <select name="batch" id="attendanceExportBatch" class="form-select">
-                                <option value="">All Batches</option>
+                                <option value="">All Divisions</option>
                                 {% for batch in batches %}
-                                    <option value="{{ batch.pk }}" {% if selected_batch and selected_batch.pk == batch.pk %}selected{% endif %}>{{ batch.name }}</option>
+                                    <option value="{{ batch.pk }}" {% if selected_batch and selected_batch.pk == batch.pk %}selected{% endif %}>{{ batch.label_with_class }}</option>
                                 {% endfor %}
                             </select>
                         </div>

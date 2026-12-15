@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'student_parent',
     'Website',
     'UCMPartner.apps.UcmpartnerConfig',
+    'api_v1',
 ]
 
 REST_FRAMEWORK = {

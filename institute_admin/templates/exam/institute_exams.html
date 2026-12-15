@@ -83,17 +83,17 @@
     }
 
     .feature-info-btn {
-        width: 38px;
-        height: 38px;
+        width: 24px;
+        height: 24px;
         border-radius: 50%;
-        border: 0;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        border: 0; padding: 0; line-height: 1; flex: 0 0 auto;
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1rem;
-        box-shadow: 0 12px 24px rgba(7, 61, 102, 0.26);
+        font-size: .74rem;
+        box-shadow: 0 4px 10px rgba(49, 46, 129, .22);
         position: relative;
         z-index: 1;
         transition: transform .18s ease, box-shadow .18s ease;
@@ -102,8 +102,8 @@
     .feature-info-btn:hover,
     .feature-info-btn:focus {
         color: #fff;
-        transform: translateY(-2px);
-        box-shadow: 0 16px 30px rgba(7, 61, 102, 0.32);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(49, 46, 129, .28);
     }
 
     .page-subtitle {
@@ -350,20 +350,19 @@
         border: 0;
         border-radius: 24px;
         overflow: hidden;
-        box-shadow: 0 26px 70px rgba(7, 61, 102, 0.24);
+        box-shadow: 0 26px 70px rgba(49, 46, 129, 0.24);
     }
 
     .feature-info-modal .modal-header {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         border-bottom: 0;
-        padding: 22px 24px;
+        padding: 16px 22px;
     }
 
     .feature-info-modal .modal-title {
         font-weight: 800;
-        letter-spacing: 0;
-    }
+        letter-spacing: 0; color: #ffffff; }
 
     .feature-info-modal .modal-body {
         background: #f8fbff;
@@ -377,20 +376,20 @@
 
     .feature-info-modal .nav-pills .nav-link {
         border-radius: 999px;
-        color: #073D66;
-        background: #eaf3fb;
+        color: #312e81;
+        background: #eef2ff;
         font-weight: 800;
         padding: 8px 14px;
     }
 
     .feature-info-modal .nav-pills .nav-link.active {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
     }
 
     .feature-info-panel {
         background: #fff;
-        border: 1px solid rgba(22, 105, 168, 0.16);
+        border: 1px solid rgba(79, 70, 229, 0.16);
         border-radius: 18px;
         padding: 20px;
     }
@@ -415,23 +414,23 @@
     .feature-info-note {
         margin-top: 16px;
         border-radius: 16px;
-        border: 1px solid rgba(22, 105, 168, 0.18);
-        background: #eef7ff;
-        color: #073D66;
+        border: 1px solid rgba(79, 70, 229, 0.18);
+        background: #f5f7ff;
+        color: #312e81;
         padding: 14px 16px;
         font-weight: 700;
         line-height: 1.55;
     }
 
     .feature-info-modal .modal-footer {
-        border-top: 1px solid rgba(22, 105, 168, 0.12);
+        border-top: 1px solid rgba(79, 70, 229, 0.12);
         background: #fff;
     }
 
     .feature-info-close {
         border: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         font-weight: 800;
         padding: 10px 18px;
@@ -491,10 +490,13 @@
             <p class="page-subtitle mb-0"><strong>Academic Year:</strong> {{ selected_academic_year.name|default:"-" }}</p>
         </div>
 
-        <a href="javascript:void(0);"
+        <a href="{% url 'institute_admin:institute_exam_create' %}"
            data-url="{% url 'institute_admin:institute_exam_create' %}"
+           data-ucm-modal="true"
+           data-modal-size="lg"
+           data-modal-title="Create Exam"
            class="btn btn-gradient"
-           onclick="openExamWindow(this)">
+           onclick="return openExamWindow(this)">
             <i class="bi bi-plus-circle"></i> New Exam
         </a>
     </div>
@@ -529,11 +531,11 @@
 
         <form method="get" class="row g-3">
             <div class="col-lg-3 col-md-6">
-                <label class="form-label">Batch</label>
+                <label class="form-label">Division</label>
                 <select name="batch" class="form-select">
-                    <option value="">All Batches</option>
+                    <option value="">All Divisions</option>
                     {% for batch in batches %}
-                        <option value="{{ batch.pk }}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
+                        <option value="{{ batch.pk }}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.label_with_class }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -549,7 +551,7 @@
 
             <div class="col-lg-4 col-md-12">
                 <label class="form-label">Search</label>
-                <input type="text" name="search" class="form-control" placeholder="Search exam, batch or subject..." value="{{ search_query }}">
+                <input type="text" name="search" class="form-control" placeholder="Search exam, division or subject..." value="{{ search_query }}">
             </div>
 
             <div class="col-lg-2 col-md-12 d-flex align-items-end gap-2">
@@ -575,7 +577,7 @@
                 <thead>
                     <tr>
                         <th>Exam</th>
-                        <th>Batch</th>
+                        <th>Division</th>
                         <th>Subject</th>
                         <th>Date</th>
                         <th>Duration</th>
@@ -613,10 +615,13 @@
                         </td>
                         <td class="text-end">
                             <div class="btn-group">
-                                <a href="javascript:void(0);"
+                                <a href="{% url 'institute_admin:institute_exam_update' exam.pk %}"
                                    data-url="{% url 'institute_admin:institute_exam_update' exam.pk %}"
+                                   data-ucm-modal="true"
+                                   data-modal-size="lg"
+                                   data-modal-title="Edit Exam"
                                    class="btn btn-sm btn-outline-warning action-btn"
-                                   onclick="openExamWindow(this)"
+                                   onclick="return openExamWindow(this)"
                                    title="Edit">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
@@ -647,7 +652,7 @@
     </div>
 </main>
 
-<div class="modal fade feature-info-modal" id="examFeatureInfoModal" tabindex="-1" aria-labelledby="examFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="examFeatureInfoModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="examFeatureInfoModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -671,39 +676,39 @@
 
                 <div class="tab-content">
                     <div class="tab-pane fade show active feature-info-panel" id="exam-info-english" role="tabpanel" aria-labelledby="exam-info-english-tab">
-                        <p>Exam Management is used to create MCQ exams for a selected academic year, assign them to the correct batch/division and subject, and track student submissions.</p>
+                        <p>Exam Management is used to create MCQ exams for a selected academic year, assign them to the correct division and subject, and track student submissions.</p>
                         <ul>
-                            <li><strong>New Exam</strong> sets the exam title, batch/division, subject, date, duration, and publish status.</li>
+                            <li><strong>New Exam</strong> sets the exam title, division, subject, date, duration, and publish status.</li>
                             <li><strong>Draft</strong> exams are for preparation. <strong>Published</strong> exams are ready for students to attempt.</li>
                             <li><strong>Questions</strong> must be added separately before students can properly attempt the exam.</li>
                             <li><strong>Submissions</strong> show student attempts and help staff review exam participation and results.</li>
-                            <li><strong>Filters</strong> help find exams by batch/division, status, title, or subject.</li>
+                            <li><strong>Filters</strong> help find exams by division, status, title, or subject.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: verify academic year, batch/division, subject, exam date, duration, marks, and questions before publishing.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: verify academic year, division, subject, exam date, duration, marks, and questions before publishing.</div>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="exam-info-marathi" role="tabpanel" aria-labelledby="exam-info-marathi-tab">
-                        <p>Exam Management selected academic year साठी MCQ exams create करण्यासाठी, योग्य batch/division आणि subject ला assign करण्यासाठी आणि student submissions track करण्यासाठी वापरले जाते.</p>
+                        <p>Exam Management selected academic year साठी MCQ exams create करण्यासाठी, योग्य division आणि subject ला assign करण्यासाठी आणि student submissions track करण्यासाठी वापरले जाते.</p>
                         <ul>
-                            <li><strong>New Exam</strong> मध्ये exam title, batch/division, subject, date, duration आणि publish status set केला जातो.</li>
+                            <li><strong>New Exam</strong> मध्ये exam title, division, subject, date, duration आणि publish status set केला जातो.</li>
                             <li><strong>Draft</strong> exams preparation साठी असतात. <strong>Published</strong> exams students attempt करण्यासाठी ready असतात.</li>
                             <li><strong>Questions</strong> students नी exam properly attempt करण्यापूर्वी separately add करणे आवश्यक आहे.</li>
                             <li><strong>Submissions</strong> student attempts दाखवतात आणि exam participation/results review करण्यासाठी मदत करतात.</li>
-                            <li><strong>Filters</strong> वापरून batch/division, status, title किंवा subject नुसार exams शोधता येतात.</li>
+                            <li><strong>Filters</strong> वापरून division, status, title किंवा subject नुसार exams शोधता येतात.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: publish करण्यापूर्वी academic year, batch/division, subject, exam date, duration, marks आणि questions verify करा.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: publish करण्यापूर्वी academic year, division, subject, exam date, duration, marks आणि questions verify करा.</div>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="exam-info-hindi" role="tabpanel" aria-labelledby="exam-info-hindi-tab">
-                        <p>Exam Management selected academic year के लिए MCQ exams create करने, उन्हें सही batch/division और subject से assign करने, और student submissions track करने के लिए उपयोग होता है.</p>
+                        <p>Exam Management selected academic year के लिए MCQ exams create करने, उन्हें सही division और subject से assign करने, और student submissions track करने के लिए उपयोग होता है.</p>
                         <ul>
-                            <li><strong>New Exam</strong> में exam title, batch/division, subject, date, duration और publish status set किया जाता है.</li>
+                            <li><strong>New Exam</strong> में exam title, division, subject, date, duration और publish status set किया जाता है.</li>
                             <li><strong>Draft</strong> exams preparation के लिए होते हैं. <strong>Published</strong> exams students के attempt करने के लिए ready होते हैं.</li>
                             <li><strong>Questions</strong> students के exam attempt करने से पहले अलग से add करना जरूरी है.</li>
                             <li><strong>Submissions</strong> student attempts दिखाते हैं और exam participation/results review करने में मदद करते हैं.</li>
-                            <li><strong>Filters</strong> से batch/division, status, title या subject के अनुसार exams खोजे जा सकते हैं.</li>
+                            <li><strong>Filters</strong> से division, status, title या subject के अनुसार exams खोजे जा सकते हैं.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: publish करने से पहले academic year, batch/division, subject, exam date, duration, marks और questions verify करें.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: publish करने से पहले academic year, division, subject, exam date, duration, marks और questions verify करें.</div>
                     </div>
                 </div>
             </div>
@@ -718,7 +723,14 @@
 
 <script>
     function openExamWindow(element, customWidth = 920, customHeight = 760) {
-        const url = element.dataset.url;
+        const url = (element.dataset && element.dataset.url) || element.getAttribute("href");
+        if (!url) return false;
+        if (window.UcmFormModal) {
+            return window.UcmFormModal.open(url, {
+                size: (element.dataset && element.dataset.modalSize) || "lg",
+                title: (element.dataset && element.dataset.modalTitle) || (element.getAttribute("title") || "")
+            });
+        }
         const left = Math.max(0, (window.screen.width - customWidth) / 2);
         const top = Math.max(0, (window.screen.height - customHeight) / 2);
         const features = [

@@ -32,12 +32,12 @@
 
     <div class="card p-3">
         <table class="table align-middle">
-            <thead><tr><th>Exam</th><th>Batch</th><th>Subject</th><th>Date</th><th>Marks</th><th>Status</th><th>Action</th></tr></thead>
+            <thead><tr><th>Exam</th><th>Division</th><th>Subject</th><th>Date</th><th>Marks</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
             {% for row in rows %}
                 <tr>
                     <td>{{ row.exam.title }}</td>
-                    <td>{{ row.exam.batch.name }}</td>
+                    <td>{{ row.exam.batch.label_with_class }}</td>
                     <td>{{ row.exam.subject.name|default:"General" }}</td>
                     <td>{{ row.exam.exam_date }}</td>
                     <td>{{ row.exam.total_marks }}</td>

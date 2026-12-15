@@ -1,165 +1,176 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <title>{{ title }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
-    <style>
-        :root { --primary-color: #0f766e; --secondary-color: #115e59; --light-bg: #f8fafc; --border-color: #e2e8f0; --text-primary: #1e293b; --text-secondary: #64748b; }
-        body { background: linear-gradient(135deg, #f8fafc, #ccfbf1); min-height: 100vh; padding: 20px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        .form-container { max-width: 760px; margin: 0 auto; background: #fff; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.1); overflow: hidden; }
-        .form-header { background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); color: #fff; padding: 28px 34px; }
-        .form-header h1 { font-size: 1.55rem; font-weight: 800; margin-bottom: 6px; }
-        .form-header p { opacity: .9; margin: 0; }
-        .form-body { padding: 32px; }
-        .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-        .form-field-wide { grid-column: 1 / -1; }
-        .form-label { font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
-        .form-control, .form-select { border: 2px solid var(--border-color); border-radius: 10px; padding: 12px 14px; }
-        textarea.form-control { min-height: 96px; }
-        .form-check-input { width: 1.1em; height: 1.1em; }
-        .setting-toggle {
-            min-height: 76px;
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            padding: 13px 15px;
-            border: 2px solid var(--border-color);
-            border-radius: 12px;
-            background: #fff;
-            transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
-        }
-        .setting-toggle.is-checked {
-            border-color: rgba(15, 118, 110, .45);
-            background: #f0fdfa;
-            box-shadow: inset 0 0 0 1px rgba(15, 118, 110, .08);
-        }
-        .setting-toggle .form-check-input {
-            width: 2.75rem;
-            height: 1.45rem;
-            margin: 0;
-            flex: 0 0 auto;
-            cursor: pointer;
-            border: 2px solid #cbd5e1;
-            border-radius: 999px;
-            background-color: #f8fafc;
-            background-position: left center;
-            background-size: contain;
-        }
-        .setting-toggle .form-check-input:checked {
-            background-color: var(--primary-color);
-            border-color: var(--primary-color);
-        }
-        .setting-toggle .form-check-input:focus {
-            box-shadow: 0 0 0 .22rem rgba(15, 118, 110, .16);
-        }
-        .setting-toggle-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; cursor: pointer; }
-        .setting-toggle-title { font-weight: 800; color: var(--text-primary); line-height: 1.2; }
-        .setting-toggle-hint { color: var(--text-secondary); font-size: .84rem; line-height: 1.25; }
-        .setting-toggle.is-checked .setting-toggle-title,
-        .setting-toggle.is-checked .setting-toggle-hint { color: var(--secondary-color); }
-        .errorlist { color: #b91c1c; margin: 8px 0 0; padding-left: 18px; font-size: .9rem; }
-        .form-actions { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 12px; }
-        .btn { padding: 11px 22px; border-radius: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
-        .btn-primary { background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); border: none; }
-        .btn-secondary { background: var(--light-bg); color: var(--text-secondary); border: 2px solid var(--border-color); }
-        @media(max-width: 700px) { body { padding: 10px; } .form-header, .form-body { padding: 22px 18px; } .form-grid { grid-template-columns: 1fr; } .form-actions { flex-direction: column; } .btn { width: 100%; justify-content: center; } }
-    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
+    <link rel="stylesheet" href="{% static 'css/ucm-form-modal.css' %}?v=20261213-13">
 </head>
-<body>
-<div class="form-container">
-    <div class="form-header">
-        <h1><i class="bi {{ icon|default:'bi-pencil-square' }} me-2"></i>{{ title }}</h1>
-        <p>{{ subtitle }}</p>
-    </div>
-    <form method="POST" enctype="multipart/form-data" class="form-body">
-        {% csrf_token %}
-        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
 
-        <div class="form-grid">
-            {% for field in form %}
-                <div class="{% if field.field.widget.input_type == 'textarea' or field.name == 'files' or field.name == 'profile_image' %}form-field-wide{% endif %}">
-                    {% if field.field.widget.input_type == "checkbox" %}
-                        <div class="setting-toggle" data-checkbox-toggle="{{ field.name }}">
-                            {{ field }}
-                            <label class="setting-toggle-body" for="{{ field.id_for_label }}">
-                                <span class="setting-toggle-title">{{ field.label }}</span>
-                                <span class="setting-toggle-hint" data-checkbox-hint="{{ field.name }}"></span>
-                            </label>
-                        </div>
-                    {% else %}
-                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                        {{ field }}
-                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-                    {% endif %}
-                    {{ field.errors }}
+<body class="ucm-modal-page" data-ucm-page-backdrop>
+<div class="ucm-modal-dialog is-lg" data-ucm-page-dialog data-ucm-theme="teal">
+    <div class="ucm-modal-root" data-ucm-modal-root>
+        <div class="ucm-modal-head">
+            <div class="ucm-modal-head-copy">
+                <div class="ucm-modal-title-row">
+                    <span class="ucm-modal-badge" aria-hidden="true">
+                        <i class="bi {{ icon|default:'bi-pencil-square' }}"></i>
+                    </span>
+                    <h3 class="ucm-modal-title">{{ title }}</h3>
                 </div>
-            {% endfor %}
-        </div>
-
-        {% if status_rule_summary %}
-        <div class="alert alert-warning mt-4 mb-0">
-            <div class="fw-bold mb-2"><i class="bi bi-exclamation-triangle me-1"></i> Student status rules after TC</div>
-            <ul class="mb-2 ps-3">
-                {% for rule in status_rule_summary %}
-                <li>{{ rule }}</li>
-                {% endfor %}
-            </ul>
-            {% if status_rule_config %}
-            <div class="small">
-                Current configuration:
-                {% for item in status_rule_config %}
-                    <span class="badge bg-light text-dark border ms-1">{{ item }}</span>
-                {% endfor %}
+                {% if subtitle %}
+                    <p class="ucm-modal-subtitle">{{ subtitle }}</p>
+                {% endif %}
             </div>
-            {% endif %}
+            <button type="button" class="ucm-modal-close" aria-label="Close" title="Close">✕</button>
         </div>
-        {% endif %}
 
-        <div class="form-actions">
-            <button type="button" class="btn btn-secondary" onclick="window.close()"><i class="bi bi-x-circle"></i> Cancel</button>
-            <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> {{ button_text }}</button>
-        </div>
-    </form>
+        <form method="POST" enctype="multipart/form-data" class="ucm-modal-form" id="studentSectionForm" novalidate>
+            {% csrf_token %}
+
+            <div class="ucm-modal-body" data-ucm-modal-scroll>
+                {% if form.non_field_errors %}
+                    <div class="ucm-modal-alert-error">
+                        <i class="bi bi-exclamation-circle-fill"></i>
+                        <span>{{ form.non_field_errors|join:", " }}</span>
+                    </div>
+                {% endif %}
+
+                <div class="ucm-form-grid">
+                    {% for field in form %}
+                        <div class="ucm-field-group {% if field.field.widget.input_type == 'textarea' or field.name == 'files' or field.name == 'profile_image' or field.field.widget.input_type == 'file' or field.field.widget.input_type == 'checkbox' %}ucm-col-full{% endif %}">
+                            {% if field.field.widget.input_type == "checkbox" %}
+                                <label class="ucm-status-card" data-checkbox-toggle="{{ field.name }}" for="{{ field.id_for_label }}">
+                                    <div>
+                                        <div class="ucm-status-title">{{ field.label }}</div>
+                                        <div class="ucm-status-hint" data-checkbox-hint="{{ field.name }}"></div>
+                                    </div>
+                                    <div class="form-check form-switch m-0">
+                                        {{ field }}
+                                    </div>
+                                </label>
+                            {% else %}
+                                <label class="ucm-field-label" for="{{ field.id_for_label }}">
+                                    {{ field.label }}{% if field.field.required %}<span class="ucm-req">*</span>{% endif %}
+                                </label>
+                                {{ field }}
+                                {% if field.help_text %}
+                                    <div class="ucm-field-help">{{ field.help_text }}</div>
+                                {% endif %}
+                            {% endif %}
+                            {{ field.errors }}
+                        </div>
+                    {% endfor %}
+                </div>
+
+                {% if status_rule_summary %}
+                    <div class="ucm-warn-banner mt-3">
+                        <div class="fw-bold mb-1">
+                            <i class="bi bi-exclamation-triangle me-1"></i> Student status rules after TC
+                        </div>
+                        <ul class="mb-2 ps-3">
+                            {% for rule in status_rule_summary %}
+                                <li>{{ rule }}</li>
+                            {% endfor %}
+                        </ul>
+                        {% if status_rule_config %}
+                            <div class="small">
+                                Current configuration:
+                                {% for item in status_rule_config %}
+                                    <span class="badge bg-white text-dark border ms-1">{{ item }}</span>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="ucm-modal-foot">
+                <button type="button" class="ucm-btn-cancel ucm-modal-cancel">Cancel</button>
+                <button type="submit" class="ucm-btn-submit">
+                    <i class="bi bi-check-circle"></i>
+                    {{ button_text }}
+                </button>
+            </div>
+        </form>
+
+        <script data-ucm-modal-script>
+            (function () {
+                const root = document.querySelector("[data-ucm-modal-root]");
+                if (!root) return;
+
+                const checkboxHintMessages = {
+                    qualified_for_promotion: {
+                        checked: "Promotion eligible.",
+                        unchecked: "No promotion."
+                    },
+                    fees_cleared: {
+                        checked: "Fees clear.",
+                        unchecked: "Fees pending."
+                    },
+                    active_login_after_tc: {
+                        checked: "Login allowed.",
+                        unchecked: "Login blocked."
+                    }
+                };
+
+                function updateCheckboxHint(checkbox) {
+                    const hint = root.querySelector('[data-checkbox-hint="' + checkbox.name + '"]');
+                    if (!hint) return;
+                    const messages = checkboxHintMessages[checkbox.name] || {
+                        checked: "Enabled.",
+                        unchecked: "Disabled."
+                    };
+                    hint.textContent = checkbox.checked ? messages.checked : messages.unchecked;
+                }
+
+                root.querySelectorAll("[data-checkbox-toggle] input[type='checkbox']").forEach(function (checkbox) {
+                    checkbox.classList.add("form-check-input");
+                    checkbox.addEventListener("change", function () {
+                        updateCheckboxHint(checkbox);
+                    });
+                    updateCheckboxHint(checkbox);
+                });
+            })();
+        </script>
+    </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+<script src="{% static 'js/ucm-select.js' %}?v=20261213-13"></script>
 <script src="/static/js/form-submit-lock.js"></script>
 <script>
-    const checkboxHintMessages = {
-        qualified_for_promotion: {
-            checked: "Promotion eligible.",
-            unchecked: "No promotion.",
-        },
-        fees_cleared: {
-            checked: "Fees clear.",
-            unchecked: "Fees pending.",
-        },
-        active_login_after_tc: {
-            checked: "Login allowed.",
-            unchecked: "Login blocked.",
-        },
-    };
-
-    function updateCheckboxHint(checkbox) {
-        const hint = document.querySelector(`[data-checkbox-hint="${checkbox.name}"]`);
-        const toggle = checkbox.closest("[data-checkbox-toggle]");
-        if (toggle) {
-            toggle.classList.toggle("is-checked", checkbox.checked);
+    document.addEventListener("DOMContentLoaded", function () {
+        if (!document.getElementById("ucmFormModalDialog")) {
+            document.querySelectorAll(".ucm-modal-close, .ucm-modal-cancel").forEach(function (el) {
+                el.addEventListener("click", function (event) {
+                    if (window.opener && !window.opener.closed) {
+                        event.preventDefault();
+                        window.close();
+                    } else if (window.history.length > 1) {
+                        event.preventDefault();
+                        window.history.back();
+                    }
+                });
+            });
         }
-        if (!hint) return;
-        const messages = checkboxHintMessages[checkbox.name] || {
-            checked: "Selected.",
-            unchecked: "Not selected.",
-        };
-        hint.textContent = checkbox.checked ? messages.checked : messages.unchecked;
-    }
 
-    document.querySelectorAll("[data-checkbox-toggle] input[type='checkbox']").forEach(function(checkbox) {
-        checkbox.addEventListener("change", function() {
-            updateCheckboxHint(checkbox);
-        });
-        updateCheckboxHint(checkbox);
+        var backdrop = document.querySelector("[data-ucm-page-backdrop]");
+        var dialog = document.querySelector("[data-ucm-page-dialog]");
+        if (backdrop && dialog) {
+            backdrop.addEventListener("click", function (event) {
+                if (event.target === backdrop) {
+                    dialog.classList.remove("is-nudged");
+                    void dialog.offsetWidth;
+                    dialog.classList.add("is-nudged");
+                }
+            });
+        }
     });
 </script>
 </body>

@@ -240,12 +240,22 @@ def attendance(request):
         return redirect(f"{reverse('teacher:attendance')}?batch={selected_batch.pk}&date={selected_date.isoformat()}")
 
     if selected_batch:
-        attendance_page = Paginator(student_sessions, 100).get_page(request.GET.get("page"))
+        from .api.services import natural_roll_sort_key, student_display_name
+
+        sorted_sessions = sorted(
+            student_sessions,
+            key=lambda session: natural_roll_sort_key(
+                session.student.roll_number,
+                session.admission_number,
+                student_display_name(session.student),
+            ),
+        )
+        attendance_page = Paginator(sorted_sessions, 100).get_page(request.GET.get("page"))
         display_student_sessions = attendance_page.object_list
         existing_attendance = Attendance.objects.filter(
             batch=selected_batch,
             date=selected_date,
-            academic_session__in=display_student_sessions,
+            academic_session_id__in=[session.pk for session in display_student_sessions],
         ).select_related("academic_session", "student", "marked_by")
         attendance_map = {record.academic_session_id: record for record in existing_attendance}
 
@@ -367,7 +377,7 @@ def build_attendance_excel(records, institute, filters, include_notes=True):
     center = Alignment(horizontal="center", vertical="center")
     left = Alignment(horizontal="left", vertical="center")
 
-    columns = ["Date", "Admission No", "Student Name", "Batch", "Status", "Marked By"]
+    columns = ["Date", "Admission No", "Student Name", "Division", "Status", "Marked By"]
     if include_notes:
         columns.append("Note")
 
@@ -515,7 +525,7 @@ def build_attendance_pdf(records, institute, filters, include_notes=True, title=
         filter_text = " | ".join(part for part in filters if part) or "All records"
         stream += pdf_text(34, 480, f"Filters: {filter_text[:135]}", 8, "F1", "0.39 0.45 0.55")
 
-        headers = ["Date", "Adm No", "Student", "Batch", "Status", "Marked By"]
+        headers = ["Date", "Adm No", "Student", "Division", "Status", "Marked By"]
         widths = [68, 76, 168, 142, 76, 126]
         if include_notes:
             headers.append("Note")
@@ -567,7 +577,7 @@ def attendance_export(request):
     records = list(get_teacher_attendance_export_queryset(request))
     batches = teacher_batches(request)
 
-    batch_label = "All Batches"
+    batch_label = "All Divisions"
     batch_id = request.GET.get("batch", "").strip()
     if batch_id:
         batch = batches.filter(pk=batch_id).first()
@@ -581,7 +591,7 @@ def attendance_export(request):
     status_value = request.GET.get("status", "").strip()
     status_label = dict(Attendance.Status.choices).get(status_value, "All Status")
     filters = [
-        f"Batch: {batch_label}",
+        f"Division: {batch_label}",
         f"Student: {student_label}",
         f"Status: {status_label}",
         f"From: {request.GET.get('date_from') or 'Any'}",
@@ -747,7 +757,7 @@ def homework_create(request):
         {
             "form": form,
             "title": "Create Homework",
-            "subtitle": "Assign work to a batch with separate subject and course details.",
+            "subtitle": "Assign work to a division with separate subject and class details.",
             "button_text": "Save Homework",
             "batch_course_data": get_teacher_batch_course_data(batches),
             "attachments": [],
@@ -779,7 +789,7 @@ def homework_update(request, pk):
         {
             "form": form,
             "title": "Edit Homework",
-            "subtitle": "Update batch, subject, course, instructions and due date.",
+            "subtitle": "Update division, subject, class, instructions and due date.",
             "button_text": "Update Homework",
             "batch_course_data": get_teacher_batch_course_data(batches),
             "attachments": homework_item.attachments.all(),
@@ -1526,8 +1536,8 @@ def teacher_result_filter_labels(selected, batches, courses, subjects, exams):
         "failed": "Needs improvement (below 40%)",
     }
     return [
-        f"Batch: {label(batches, selected['batch'])}",
-        f"Course: {label(courses, selected['course'])}",
+        f"Division: {label(batches, selected['batch'])}",
+        f"Class: {label(courses, selected['course'])}",
         f"Subject: {label(subjects, selected['subject'])}",
         f"Exam: {label(exams, selected['exam'])}",
         f"Student: {selected['student'] or 'All'}",
@@ -1542,7 +1552,7 @@ def build_teacher_results_excel(report):
     sheet = workbook.active
     sheet.title = "Exam Results"
     columns = [
-        "Rank", "Exam", "Exam Date", "Student", "Admission No.", "Batch", "Course",
+        "Rank", "Exam", "Exam Date", "Student", "Admission No.", "Division", "Class",
         "Subject", "Score", "Total Marks", "Percentage", "Correct", "Wrong",
         "Unattempted", "Performance", "Submitted At",
     ]
@@ -1605,7 +1615,7 @@ def build_teacher_results_excel(report):
 
 def build_teacher_results_pdf(report):
     widths = [34, 112, 132, 86, 92, 60, 44, 28, 28, 28, 92]
-    headers = ["Rank", "Exam", "Student", "Adm No", "Batch", "Score", "%", "C", "W", "U", "Status"]
+    headers = ["Rank", "Exam", "Student", "Adm No", "Division", "Score", "%", "C", "W", "U", "Status"]
     chunks = [report["rows"][i:i + 16] for i in range(0, len(report["rows"]), 16)] or [[]]
     pages = []
     for page_number, chunk in enumerate(chunks, start=1):

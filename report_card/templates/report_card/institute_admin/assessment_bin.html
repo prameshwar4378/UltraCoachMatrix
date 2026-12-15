@@ -47,9 +47,9 @@
     <form class="rc-filter" method="get">
         <div class="row g-2 align-items-end">
             <div class="col-lg-2 col-md-6">
-                <label class="form-label fw-bold">Class / batch</label>
+                <label class="form-label fw-bold">Class / division</label>
                 <select class="form-select" name="batch">
-                    <option value="">All batches</option>
+                    <option value="">All divisions</option>
                     {% for batch in batches %}
                         <option value="{{ batch.pk }}" {% if filter_batch == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
                     {% endfor %}
@@ -89,7 +89,7 @@
             <thead>
                 <tr>
                     <th>Assessment</th>
-                    <th>Class / Batch</th>
+                    <th>Class / Division</th>
                     <th>Status Before Delete</th>
                     <th>Deleted</th>
                     <th>Deleted By</th>

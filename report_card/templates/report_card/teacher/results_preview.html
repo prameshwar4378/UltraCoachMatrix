@@ -85,15 +85,15 @@
         </div>
     </div>
     {% if admin_mode %}
-        <div class="modal fade" id="generateConfirmModal" tabindex="-1" aria-labelledby="generateConfirmTitle" aria-hidden="true">
+        <div class="modal fade" id="generateConfirmModal" tabindex="-1" aria-labelledby="generateConfirmTitle" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
             <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <div class="modal-header">
+                <div class="modal-content border-0 shadow-lg" style="border-radius:14px; overflow:hidden;">
+                    <div class="modal-header" style="background:linear-gradient(135deg,#6042c8,#442c9f); color:#ffffff; border:0; padding:16px 22px;">
                         <div>
-                            <h5 class="modal-title fw-bold" id="generateConfirmTitle">Generate Report Card Results?</h5>
-                            <div class="text-muted small">Review these checks before generating official result records.</div>
+                            <h5 class="modal-title fw-bold mb-1" id="generateConfirmTitle" style="color:#ffffff;">Generate Report Card Results?</h5>
+                            <div class="small" style="color:#ede9fe;">Review these checks before generating official result records.</div>
                         </div>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
                         {% if warning_messages %}

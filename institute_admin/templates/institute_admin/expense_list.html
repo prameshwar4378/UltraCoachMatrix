@@ -4,7 +4,9 @@
 
 {% block content %}
 <style>
-    .expenses-page {
+    .expenses-page,
+    #expenseExportModal,
+    #deleteExpenseModal {
         --primary: #dc2626;
         --primary-dark: #7f1d1d;
         --primary-soft: #fee2e2;
@@ -99,25 +101,25 @@
     }
 
     .feature-info-btn {
-        width: 38px;
-        height: 38px;
+        width: 24px;
+        height: 24px;
         border-radius: 50%;
-        border: 0;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        border: 0; padding: 0; line-height: 1; flex: 0 0 auto;
+        background: linear-gradient(135deg, #dc2626, #7f1d1d);
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1rem;
-        box-shadow: 0 12px 24px rgba(7, 61, 102, 0.26);
+        font-size: .74rem;
+        box-shadow: 0 4px 10px rgba(127, 29, 29, .22);
         transition: transform .18s ease, box-shadow .18s ease;
     }
 
     .feature-info-btn:hover,
     .feature-info-btn:focus {
         color: #fff;
-        transform: translateY(-2px);
-        box-shadow: 0 16px 30px rgba(7, 61, 102, 0.32);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(127, 29, 29, .28);
     }
 
     .page-subtitle {
@@ -419,14 +421,15 @@
 
     .modal-header {
         color: #fff;
-        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        background: linear-gradient(135deg, var(--primary, #dc2626), var(--primary-dark, #7f1d1d));
         border-bottom: 0;
-        padding: 20px 24px;
+        padding: 18px 24px;
     }
 
     .modal-title {
         font-weight: 900;
         letter-spacing: -0.02em;
+        color: #fff;
     }
 
     .btn-close {
@@ -476,11 +479,23 @@
         --export-border: #e2e8f0;
         --export-text: #0f172a;
         --export-muted: #64748b;
-        border-radius: 22px;
+        border-radius: 14px !important;
+        max-height: calc(100dvh - 28px);
+        display: flex;
+        flex-direction: column;
         overflow: hidden;
         border: 0;
         box-shadow: 0 28px 80px rgba(15, 23, 42, 0.24);
         background: #ffffff;
+    }
+
+    .expense-export-modal form {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+        margin: 0;
     }
 
     .expense-export-header {
@@ -525,7 +540,10 @@
     }
 
     .expense-export-body {
-        padding: 24px;
+        padding: 20px 24px;
+        overflow-y: auto;
+        flex: 1 1 auto;
+        min-height: 0;
     }
 
     .expense-export-footer {
@@ -630,20 +648,19 @@
         border: 0;
         border-radius: 24px;
         overflow: hidden;
-        box-shadow: 0 26px 70px rgba(7, 61, 102, 0.24);
+        box-shadow: 0 26px 70px rgba(127, 29, 29, 0.24);
     }
 
     .feature-info-modal .modal-header {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #dc2626, #7f1d1d);
         color: #fff;
         border-bottom: 0;
-        padding: 22px 24px;
+        padding: 16px 22px;
     }
 
     .feature-info-modal .modal-title {
         font-weight: 800;
-        letter-spacing: 0;
-    }
+        letter-spacing: 0; color: #ffffff; }
 
     .feature-info-modal .modal-body {
         background: #f8fbff;
@@ -657,20 +674,20 @@
 
     .feature-info-modal .nav-pills .nav-link {
         border-radius: 999px;
-        color: #073D66;
-        background: #eaf3fb;
+        color: #991b1b;
+        background: #fef2f2;
         font-weight: 800;
         padding: 8px 14px;
     }
 
     .feature-info-modal .nav-pills .nav-link.active {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #dc2626, #7f1d1d);
         color: #fff;
     }
 
     .feature-info-panel {
         background: #fff;
-        border: 1px solid rgba(22, 105, 168, 0.16);
+        border: 1px solid rgba(220, 38, 38, 0.16);
         border-radius: 18px;
         padding: 20px;
     }
@@ -695,23 +712,23 @@
     .feature-info-note {
         margin-top: 16px;
         border-radius: 16px;
-        border: 1px solid rgba(22, 105, 168, 0.18);
-        background: #eef7ff;
-        color: #073D66;
+        border: 1px solid rgba(220, 38, 38, 0.18);
+        background: #fef2f2;
+        color: #991b1b;
         padding: 14px 16px;
         font-weight: 700;
         line-height: 1.55;
     }
 
     .feature-info-modal .modal-footer {
-        border-top: 1px solid rgba(22, 105, 168, 0.12);
+        border-top: 1px solid rgba(220, 38, 38, 0.12);
         background: #fff;
     }
 
     .feature-info-close {
         border: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #dc2626, #7f1d1d);
         color: #fff;
         font-weight: 800;
         padding: 10px 18px;
@@ -813,10 +830,13 @@
                 <i class="bi bi-download"></i> Export
             </button>
 
-            <a href="javascript:void(0);"
+            <a href="{% url 'institute_admin:expense_create' %}"
                data-url="{% url 'institute_admin:expense_create' %}"
+               data-ucm-modal="true"
+               data-modal-size="lg"
+               data-modal-title="Add Expense"
                class="btn btn-gradient"
-               onclick="openExpenseWindow(this)">
+               onclick="return openExpenseWindow(this)">
                 <i class="bi bi-plus-circle"></i> Add Expense
             </a>
         </div>
@@ -946,10 +966,13 @@
 
                                 <td class="text-end text-nowrap">
                                     <div class="expense-action-wrap">
-                                        <a href="javascript:void(0);"
+                                        <a href="{% url 'institute_admin:expense_update' expense.pk %}"
                                            data-url="{% url 'institute_admin:expense_update' expense.pk %}"
+                                           data-ucm-modal="true"
+                                           data-modal-size="lg"
+                                           data-modal-title="Edit Expense"
                                            class="btn btn-sm btn-outline-warning action-btn"
-                                           onclick="openExpenseWindow(this)"
+                                           onclick="return openExpenseWindow(this)"
                                            title="Edit">
                                             <i class="bi bi-pencil-square"></i>
                                         </a>
@@ -972,10 +995,13 @@
                                         <i class="bi bi-graph-down-arrow"></i>
                                         <h5>No Expenses Found</h5>
                                         <p>Institute spending records will appear here.</p>
-                                        <a href="javascript:void(0);"
+                                        <a href="{% url 'institute_admin:expense_create' %}"
                                            data-url="{% url 'institute_admin:expense_create' %}"
+                                           data-ucm-modal="true"
+                                           data-modal-size="lg"
+                                           data-modal-title="Add Expense"
                                            class="btn btn-gradient mt-2"
-                                           onclick="openExpenseWindow(this)">
+                                           onclick="return openExpenseWindow(this)">
                                             <i class="bi bi-plus-circle"></i> Add First Expense
                                         </a>
                                     </div>
@@ -1011,7 +1037,7 @@
     </section>
 </main>
 
-<div class="modal fade feature-info-modal" id="expenseFeatureInfoModal" tabindex="-1" aria-labelledby="expenseFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="expenseFeatureInfoModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="expenseFeatureInfoModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -1080,10 +1106,10 @@
     </div>
 </div>
 
-<div class="modal fade" id="expenseExportModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="expenseExportModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg expense-export-dialog">
         <div class="modal-content expense-export-modal">
-            <form method="get" action="{% url 'institute_admin:expense_export' %}" data-submit-lock="off">
+            <form method="get" action="{% url 'institute_admin:expense_export' %}" data-submit-lock="off" data-ucm-export-form="true">
                 <div class="expense-export-header">
                     <h5 class="modal-title">
                         <i class="bi bi-download"></i> Export Expenses
@@ -1146,14 +1172,14 @@
     </div>
 </div>
 
-<div class="modal fade" id="deleteExpenseModal" tabindex="-1" aria-labelledby="deleteExpenseModalLabel" aria-hidden="true">
+<div class="modal fade" id="deleteExpenseModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="deleteExpenseModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="deleteExpenseModalLabel">
                     <i class="bi bi-trash3 me-2"></i> Delete Expense
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" onclick="closeDeleteExpenseModal()"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="closeDeleteExpenseModal()"></button>
             </div>
             <div class="modal-body text-center">
                 <div class="delete-warning-icon">
@@ -1182,7 +1208,14 @@
 
 <script>
 function openExpenseWindow(element, customWidth = 960, customHeight = 780) {
-    const url = element.dataset.url || element.getAttribute("href");
+    const url = (element.dataset && element.dataset.url) || element.getAttribute("href");
+    if (!url) return false;
+    if (window.UcmFormModal) {
+        return window.UcmFormModal.open(url, {
+            size: (element.dataset && element.dataset.modalSize) || "lg",
+            title: (element.dataset && element.dataset.modalTitle) || (element.getAttribute("title") || "")
+        });
+    }
     const left = Math.max(0, (window.screen.width - customWidth) / 2);
     const top = Math.max(0, (window.screen.height - customHeight) / 2);
     window.open(
@@ -1190,6 +1223,7 @@ function openExpenseWindow(element, customWidth = 960, customHeight = 780) {
         "expenseWindow",
         `width=${customWidth},height=${customHeight},left=${left},top=${top},scrollbars=yes,resizable=yes`
     );
+    return false;
 }
 
 function openDeleteExpenseModal(button) {
@@ -1200,7 +1234,7 @@ function openDeleteExpenseModal(button) {
     deleteName.textContent = button.dataset.expenseName || "this expense";
 
     if (window.bootstrap && bootstrap.Modal) {
-        bootstrap.Modal.getOrCreateInstance(modalElement).show();
+        bootstrap.Modal.getOrCreateInstance(modalElement, { backdrop: "static", keyboard: false }).show();
         return;
     }
     modalElement.classList.add("show");

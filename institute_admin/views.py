@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta
 from collections import defaultdict
+from copy import deepcopy
 from decimal import Decimal
 from io import BytesIO
 import csv
@@ -950,7 +951,7 @@ LEAD_EXPORT_FIELD_OPTIONS = [
     ("status", "Status"),
     ("source", "Source"),
     ("interested_class", "Interested Class"),
-    ("interested_batch", "Interested Batch"),
+    ("interested_batch", "Interested Division"),
     ("follow_up_on", "Follow Up Date"),
     ("message", "Message / Notes"),
     ("created_by", "Created By"),
@@ -1926,7 +1927,7 @@ def export_finance_report_excel(report, institute):
         f"From: {filters['start_date_value'] or 'Any'} | "
         f"To: {filters['end_date_value'] or 'Any'} | "
         f"Class: {filters['course'].name if filters['course'] else 'All'} | "
-        f"Batch: {filters['batch'].name if filters['batch'] else 'All'}"
+        f"Division: {filters['batch'].name if filters['batch'] else 'All'}"
     )
     summary.merge_cells(start_row=4, start_column=1, end_row=4, end_column=8)
     summary.cell(row=4, column=1, value=filter_text).font = Font(italic=True, color="64748B")
@@ -2053,7 +2054,7 @@ def profit_loss_report(request):
     academic_year = get_current_academic_year(request, institute)
     selected_academic_year = report["filters"]["academic_year"] or academic_year
     courses = Course.objects.filter(institute=institute, is_active=True)
-    batches = Batch.objects.filter(institute=institute, is_active=True)
+    batches = Batch.objects.filter(institute=institute, is_active=True).prefetch_related("courses")
     if selected_academic_year:
         courses = courses.filter(academic_year=selected_academic_year)
         batches = batches.filter(academic_year=selected_academic_year)
@@ -2188,7 +2189,7 @@ def get_fee_collection_filter_state(request, institute):
         start_date, end_date = end_date, start_date
 
     course_queryset = Course.objects.filter(institute=institute)
-    batch_queryset = Batch.objects.filter(institute=institute)
+    batch_queryset = Batch.objects.filter(institute=institute).prefetch_related("courses")
     category_queryset = FeeCategory.objects.filter(institute=institute)
     if selected_academic_year:
         course_queryset = course_queryset.filter(academic_year=selected_academic_year)
@@ -2675,7 +2676,7 @@ def export_fee_report_excel(report, institute):
         f"From: {filters['start_date_value'] or 'Any'} | "
         f"To: {filters['end_date_value'] or 'Any'} | "
         f"Class: {filters['course'].name if filters['course'] else 'All'} | "
-        f"Batch: {filters['batch'].name if filters['batch'] else 'All'} | "
+        f"Division: {filters['batch'].name if filters['batch'] else 'All'} | "
         f"Status: {filters['status'] or 'All'}"
     )
     summary.merge_cells(start_row=4, start_column=1, end_row=4, end_column=8)
@@ -2702,7 +2703,7 @@ def export_fee_report_excel(report, institute):
         [row["label"], row["students"], float(row["total"]), float(row["paid"]), float(row["pending"])]
         for row in report["class_summary_rows"]
     ]
-    write_finance_table(summary, 10, ["Class / Batch", "Students", "Total Amount", "Paid Amount", "Pending Amount"], class_rows, amount_columns={3, 4, 5})
+    write_finance_table(summary, 10, ["Class / Division", "Students", "Total Amount", "Paid Amount", "Pending Amount"], class_rows, amount_columns={3, 4, 5})
     for col, width in enumerate([30, 14, 18, 18, 18, 18, 18, 18], start=1):
         summary.column_dimensions[get_column_letter(col)].width = width
 
@@ -2741,7 +2742,7 @@ def export_fee_report_excel(report, institute):
     collection_last_row = write_finance_table(
         collections,
         6,
-        ["Date", "Receipt", "Status", "Received By", "Student", "Class", "Batch", "Invoice", "Invoice Status", "Mode", "Amount"],
+        ["Date", "Receipt", "Status", "Received By", "Student", "Class", "Division", "Invoice", "Invoice Status", "Mode", "Amount"],
         collection_rows,
         amount_columns={11},
     )
@@ -2771,7 +2772,7 @@ def export_fee_report_excel(report, institute):
             ("Student Name", selected["student_name"]),
             ("Admission No", selected["admission_number"]),
             ("Roll No", selected["roll_number"] or "-"),
-            ("Class / Batch", f"{selected['class_label']} / {selected['batch_label']}"),
+            ("Class / Division", f"{selected['class_label']} / {selected['batch_label']}"),
             ("Parent Mobile", selected["parent_mobile"] or "-"),
             ("Status", selected["status"].title()),
         ]
@@ -2899,7 +2900,7 @@ def export_fee_collections_excel(report, institute):
     last_row = write_finance_table(
         sheet,
         6,
-        ["Date", "Receipt", "Status", "Received By", "Student", "Class", "Batch", "Invoice", "Invoice Status", "Mode", "Amount"],
+        ["Date", "Receipt", "Status", "Received By", "Student", "Class", "Division", "Invoice", "Invoice Status", "Mode", "Amount"],
         collection_rows,
         amount_columns={11},
     )
@@ -2935,12 +2936,12 @@ def export_fee_collections_excel(report, institute):
     return response
 
 
-def safe_excel_sheet_title(value, fallback="Batch"):
+def safe_excel_sheet_title(value, fallback="Division"):
     title = "".join(character if character not in r'[]:*?/\\' else "-" for character in str(value or fallback)).strip()
     return (title or fallback)[:31]
 
 
-def safe_excel_filename_part(value, fallback="Batch"):
+def safe_excel_filename_part(value, fallback="Division"):
     safe_value = "".join(
         character if character.isalnum() or character in (" ", "-", "_") else "-"
         for character in str(value or fallback)
@@ -2971,7 +2972,7 @@ def write_fee_student_detail_sheet(sheet, title, subtitle, filter_text, student_
     last_row = write_finance_table(
         sheet,
         6,
-        ["Class", "Batch", "Admission No", "Roll No", "Student Name", "Parent Mobile", "Total Fees", "Total Collected", "Total Pending", "Last Payment", "Status"],
+        ["Class", "Division", "Admission No", "Roll No", "Student Name", "Parent Mobile", "Total Fees", "Total Collected", "Total Pending", "Last Payment", "Status"],
         rows,
         amount_columns={7, 8, 9},
     )
@@ -3029,7 +3030,7 @@ def export_fee_student_detail_excel(report, institute):
     filters = report["filters"]
     title = "Student Wise Fee Detail"
     if filters["course"] or filters["batch"]:
-        title = f"{filters['course'].name if filters['course'] else 'All Classes'} - {filters['batch'].name if filters['batch'] else 'All Batches'}"
+        title = f"{filters['course'].name if filters['course'] else 'All Classes'} - {filters['batch'].name if filters['batch'] else 'All Divisions'}"
     write_fee_student_detail_sheet(sheet, title, subtitle, fee_report_filter_text(report), report["student_summary_rows"])
     buffer = BytesIO()
     workbook.save(buffer)
@@ -3040,7 +3041,7 @@ def export_fee_student_detail_excel(report, institute):
     )
     stamp = timezone.localtime().strftime("%Y%m%d_%H%M")
     filters = report["filters"]
-    batch_name = filters["batch"].name if filters["batch"] else "All Batches"
+    batch_name = filters["batch"].name if filters["batch"] else "All Divisions"
     safe_batch_name = safe_excel_filename_part(batch_name)
     response["Content-Disposition"] = f'attachment; filename="{safe_batch_name}-Student-Fees-Details-{stamp}.xlsx"'
     return response
@@ -3072,7 +3073,7 @@ def export_all_batch_fee_details_excel(report, institute):
         write_fee_student_detail_sheet(sheet, title, subtitle, filter_text, student_rows)
     if not workbook.worksheets:
         sheet = workbook.create_sheet("No Data")
-        write_fee_student_detail_sheet(sheet, "No Batch Fee Data", subtitle, filter_text, [])
+        write_fee_student_detail_sheet(sheet, "No Division Fee Data", subtitle, filter_text, [])
 
     buffer = BytesIO()
     workbook.save(buffer)
@@ -3082,7 +3083,7 @@ def export_all_batch_fee_details_excel(report, institute):
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
     stamp = timezone.localtime().strftime("%Y%m%d_%H%M")
-    response["Content-Disposition"] = f'attachment; filename="All-Batches-Student-Fees-Details-{stamp}.xlsx"'
+    response["Content-Disposition"] = f'attachment; filename="All-Divisions-Student-Fees-Details-{stamp}.xlsx"'
     return response
 
 
@@ -3120,7 +3121,7 @@ def export_fee_student_ledger_excel(report, institute):
             ("Student Name", selected["student_name"]),
             ("Admission No", selected["admission_number"]),
             ("Roll No", selected["roll_number"] or "-"),
-            ("Class / Batch", f"{selected['class_label']} / {selected['batch_label']}"),
+            ("Class / Division", f"{selected['class_label']} / {selected['batch_label']}"),
             ("Parent Mobile", selected["parent_mobile"] or "-"),
             ("Status", selected["status"].title()),
         ]
@@ -3268,7 +3269,7 @@ def fee_collection_report(request):
 
     selected_academic_year = report["filters"]["academic_year"] or get_current_academic_year(request, institute)
     courses = Course.objects.filter(institute=institute, is_active=True)
-    batches = Batch.objects.filter(institute=institute, is_active=True)
+    batches = Batch.objects.filter(institute=institute, is_active=True).prefetch_related("courses")
     categories = FeeCategory.objects.filter(institute=institute, is_active=True)
     if selected_academic_year:
         courses = courses.filter(academic_year=selected_academic_year)
@@ -3324,7 +3325,7 @@ REPORT_CRITERIA_LABELS = {
     "end_date": "To",
     "month": "Month",
     "course": "Class",
-    "batch": "Batch",
+    "batch": "Division",
     "student": "Student",
     "category": "Fee category",
     "status": "Status",
@@ -3405,13 +3406,13 @@ def reports_dashboard(request):
                 {
                     "title": "Student Admission Report",
                     "lifecycle_label": "Admissions / Intake",
-                    "description": "Admission growth and admission quality analysis for new student intake by session, class, batch and profile status.",
+                    "description": "Admission growth and admission quality analysis for new student intake by session, class, division and profile status.",
                     "icon": "bi-person-plus",
                     "priority": "Growth",
                     "export_label": "CSV/XLSX",
                     "url": reverse("institute_admin:student_admission_report"),
-                    "filters": ["Admission date", "Session", "Class", "Batch", "Student status", "Gender"],
-                    "outputs": ["Admission trend", "Class strength", "Batch strength", "Quality review", "Student details"],
+                    "filters": ["Admission date", "Session", "Class", "Division", "Student status", "Gender"],
+                    "outputs": ["Admission trend", "Class strength", "Division strength", "Quality review", "Student details"],
                 },
                 {
                     "title": "Inactive / Left Students Report",
@@ -3421,7 +3422,7 @@ def reports_dashboard(request):
                     "priority": "Closure",
                     "export_label": "CSV/XLSX",
                     "url": reverse("institute_admin:inactive_students_report"),
-                    "filters": ["Exit date", "Session", "Class", "Batch", "Exit status", "Balance"],
+                    "filters": ["Exit date", "Session", "Class", "Division", "Exit status", "Balance"],
                     "outputs": ["Exit trend", "Leaving reasons", "Closure health", "Pending recovery", "Follow-up queue"],
                 },
             ],
@@ -3437,7 +3438,7 @@ def reports_dashboard(request):
                     "priority": "Core",
                     "export_label": "CSV/XLSX",
                     "url": reverse("institute_admin:profit_loss_report"),
-                    "filters": ["Academic session", "Start date", "End date", "Month", "Class", "Batch"],
+                    "filters": ["Academic session", "Start date", "End date", "Month", "Class", "Division"],
                     "outputs": ["Profit/loss", "Collection vs expense", "Expense summary", "Monthly trend", "Payment mode split"],
                 },
             ],
@@ -3453,8 +3454,8 @@ def reports_dashboard(request):
                     "priority": "Core",
                     "export_label": "CSV/XLSX",
                     "url": reverse("institute_admin:fee_collection_report"),
-                    "filters": ["Academic session", "Class", "Batch", "Student", "Status", "Payment mode"],
-                    "outputs": ["Batch-wise fee summary", "Student detail Excel", "Pending amount", "Collections", "Student ledger"],
+                    "filters": ["Academic session", "Class", "Division", "Student", "Status", "Payment mode"],
+                    "outputs": ["Division-wise fee summary", "Student detail Excel", "Pending amount", "Collections", "Student ledger"],
                 },
             ],
         },
@@ -3530,7 +3531,7 @@ def get_report_academic_year_selection(request, institute, academic_year_param, 
 
 def get_report_course_batch_selection(institute, selected_academic_year, course_id, batch_id):
     course_queryset = Course.objects.filter(institute=institute, is_active=True)
-    batch_queryset = Batch.objects.filter(institute=institute, is_active=True)
+    batch_queryset = Batch.objects.filter(institute=institute, is_active=True).prefetch_related("courses")
     if selected_academic_year:
         course_queryset = course_queryset.filter(academic_year=selected_academic_year)
         batch_queryset = batch_queryset.filter(academic_year=selected_academic_year)
@@ -3541,7 +3542,7 @@ def get_report_course_batch_selection(institute, selected_academic_year, course_
 
 def get_report_filter_options(institute, academic_year):
     courses = Course.objects.filter(institute=institute, is_active=True)
-    batches = Batch.objects.filter(institute=institute, is_active=True)
+    batches = Batch.objects.filter(institute=institute, is_active=True).prefetch_related("courses")
     if academic_year:
         courses = courses.filter(academic_year=academic_year)
         batches = batches.filter(academic_year=academic_year)
@@ -3732,7 +3733,7 @@ def admission_review_reasons(row):
     if not (row.get("phone") or "").strip():
         reasons.append("Missing phone number")
     if row.get("class_label") == "Unassigned" or row.get("batch_label") == "Unassigned":
-        reasons.append("Class or batch not assigned")
+        reasons.append("Class or division not assigned")
     session = row["session"]
     student = row["student"]
     if session.status != StudentAcademicSession.Status.ACTIVE:
@@ -3749,7 +3750,7 @@ def build_admission_insight_messages(top_class, top_batch, top_month, review_cou
     if top_class:
         messages.append(f"{top_class['label']} has the highest admissions with {top_class['count']} record(s).")
     if top_batch:
-        messages.append(f"{top_batch['label']} is the strongest batch with {top_batch['count']} admission(s).")
+        messages.append(f"{top_batch['label']} is the strongest division with {top_batch['count']} admission(s).")
     if top_month:
         messages.append(f"{top_month['label']} is the highest admission month with {top_month['count']} admission(s).")
     messages.append(f"{review_count} admission record(s) need admin review.")
@@ -3855,7 +3856,7 @@ def admission_report_filter_labels(report):
         f"From: {filters['start_date_value'] or 'Any'}",
         f"To: {filters['end_date_value'] or 'Any'}",
         f"Class: {filters['course'].name if filters['course'] else 'All'}",
-        f"Batch: {filters['batch'].name if filters['batch'] else 'All'}",
+        f"Division: {filters['batch'].name if filters['batch'] else 'All'}",
         f"Session Status: {dict(StudentAcademicSession.Status.choices).get(filters['status'], 'All')}",
         f"Student Lifecycle Status: {dict(StudentProfile.StudentStatus.choices).get(filters['student_status'], 'All')}",
         f"Gender: {dict(StudentProfile.Gender.choices).get(filters['gender'], 'All')}",
@@ -3993,7 +3994,7 @@ STUDENT_ADMISSION_EXPORT_COLUMNS = [
     "Username",
     "Phone",
     "Class",
-    "Batch",
+    "Division",
     "Session",
     "Session Status",
     "Student Status",
@@ -4007,7 +4008,7 @@ def student_admission_summary_rows(report):
         ("Total Admissions", report["admission_count"]),
         ("Active Admissions", report["active_count"]),
         ("Classes", len(report["class_groups"])),
-        ("Batches", len(report["batch_groups"])),
+        ("Divisions", len(report["batch_groups"])),
     ]
 
 
@@ -4348,7 +4349,7 @@ def build_inactive_insight_messages(top_reason, top_exit_class, top_exit_batch, 
     if top_exit_class:
         messages.append(f"{top_exit_class['label']} has the highest exits with {top_exit_class['count']} record(s).")
     if top_exit_batch:
-        messages.append(f"{top_exit_batch['label']} has the highest batch exits with {top_exit_batch['count']} record(s).")
+        messages.append(f"{top_exit_batch['label']} has the highest division exits with {top_exit_batch['count']} record(s).")
     messages.append(f"{total_pending:.2f} pending amount requires fee follow-up.")
     messages.append(f"{ready_to_archive_count} student record(s) are ready to archive.")
     return messages
@@ -4537,7 +4538,7 @@ def inactive_report_filter_labels(report):
         f"From: {filters['start_date_value'] or 'Any'}",
         f"To: {filters['end_date_value'] or 'Any'}",
         f"Class: {filters['course'].name if filters['course'] else 'All'}",
-        f"Batch: {filters['batch'].name if filters['batch'] else 'All'}",
+        f"Division: {filters['batch'].name if filters['batch'] else 'All'}",
         f"Status: {dict(INACTIVE_REPORT_STATUS_CHOICES).get(filters['status'], 'All inactive / left records')}",
         f"Balance: {dict(INACTIVE_REPORT_BALANCE_CHOICES).get(filters['balance'], 'All balances')}",
         f"Search: {filters['search'] or 'All'}",
@@ -4550,7 +4551,7 @@ INACTIVE_STUDENTS_EXPORT_COLUMNS = [
     "Student",
     "Phone",
     "Class",
-    "Batch",
+    "Division",
     "Session",
     "Status",
     "Reason",
@@ -4927,7 +4928,7 @@ def lead_convert(request, pk):
     course = lead.interested_class
     batch = lead.interested_batch
     if not course or not batch:
-        messages.error(request, "Select an interested class and batch before conversion.")
+        messages.error(request, "Select an interested class and division before conversion.")
         return redirect("institute_admin:lead_list")
     if (
         course.institute_id != institute.pk
@@ -4935,7 +4936,7 @@ def lead_convert(request, pk):
         or course.academic_year_id != batch.academic_year_id
         or not batch.courses.filter(pk=course.pk).exists()
     ):
-        messages.error(request, "The selected class and batch are not valid for conversion.")
+        messages.error(request, "The selected class and division are not valid for conversion.")
         return redirect("institute_admin:lead_list")
 
     academic_year = course.academic_year
@@ -5502,7 +5503,7 @@ def course_list(request):
         courses = courses.filter(is_active=False)
 
     base_queryset = Course.objects.filter(institute=institute)
-    batch_queryset = Batch.objects.filter(institute=institute)
+    batch_queryset = Batch.objects.filter(institute=institute).prefetch_related("courses")
     if academic_year:
         batch_queryset = batch_queryset.filter(academic_year=academic_year)
     if academic_year:
@@ -5514,7 +5515,7 @@ def course_list(request):
         "page_obj": page_obj,
         "paginator": paginator,
         "pagination_query": pagination_query,
-        "pagination_label": "courses",
+        "pagination_label": "classes",
         "search_query": search_query,
         "status_filter": status_filter,
         "total_courses": base_queryset.count(),
@@ -5531,7 +5532,7 @@ def course_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
     if not institute:
-        messages.error(request, "Select an institute before creating a course.")
+        messages.error(request, "Select an institute before creating a class.")
         return redirect("institute_admin:course_list")
 
     if request.method == "POST":
@@ -5541,7 +5542,7 @@ def course_create(request):
             course.institute = institute
             course.academic_year = academic_year
             course.save()
-            messages.success(request, "Course created successfully.")
+            messages.success(request, "Class created successfully.")
             return close_popup_response()
     else:
         form = CourseForm(institute=institute, academic_year=academic_year)
@@ -5551,9 +5552,9 @@ def course_create(request):
         "institute_admin/course_form.html",
         {
             "form": form,
-            "title": "Create Course",
-            "subtitle": "Add a course offered by your institute.",
-            "button_text": "Save Course",
+            "title": "Create Class",
+            "subtitle": "Add a class offered by your institute.",
+            "button_text": "Save Class",
         },
     )
 
@@ -5564,10 +5565,10 @@ def course_bulk_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
     if not institute or not academic_year:
-        messages.error(request, "Select an institute and academic session before bulk creating courses.")
+        messages.error(request, "Select an institute and academic session before bulk creating classes.")
         return redirect("institute_admin:course_list")
     if institute.institute_type != Institute.InstituteType.SCHOOL:
-        messages.error(request, "Bulk course creation is available only for school institutes.")
+        messages.error(request, "Bulk class creation is available only for school institutes.")
         return redirect("institute_admin:course_list")
 
     try:
@@ -5621,13 +5622,13 @@ def course_bulk_create(request):
             created_count += 1
 
     if created_count:
-        messages.success(request, f"{created_count} course(s) created successfully.")
+        messages.success(request, f"{created_count} class(es) created successfully.")
     if skipped_count:
-        messages.warning(request, f"{skipped_count} duplicate course row(s) were skipped.")
+        messages.warning(request, f"{skipped_count} duplicate class row(s) were skipped.")
     if invalid_count:
-        messages.error(request, f"{invalid_count} invalid course row(s) were not created.")
+        messages.error(request, f"{invalid_count} invalid class row(s) were not created.")
     if not created_count and not skipped_count and not invalid_count:
-        messages.error(request, "Add at least one course row before creating records.")
+        messages.error(request, "Add at least one class row before creating records.")
     return redirect("institute_admin:course_list")
 
 
@@ -5644,7 +5645,7 @@ def course_update(request, pk):
         form = CourseForm(request.POST, instance=course, institute=course.institute, academic_year=course.academic_year)
         if form.is_valid():
             form.save()
-            messages.success(request, "Course updated successfully.")
+            messages.success(request, "Class updated successfully.")
             return close_popup_response()
     else:
         form = CourseForm(instance=course, institute=course.institute, academic_year=course.academic_year)
@@ -5654,9 +5655,9 @@ def course_update(request, pk):
         "institute_admin/course_form.html",
         {
             "form": form,
-            "title": "Edit Course",
-            "subtitle": "Update course details and active status.",
-            "button_text": "Update Course",
+            "title": "Edit Class",
+            "subtitle": "Update class details and active status.",
+            "button_text": "Update Class",
         },
     )
 
@@ -5672,10 +5673,10 @@ def course_delete(request, pk):
 
     if request.method == "POST":
         if course.batches.exists():
-            messages.error(request, "This course is used in batches. Remove it from those batches before deleting.")
+            messages.error(request, "This class is used in divisions. Remove it from those divisions before deleting.")
         else:
             course.delete()
-            messages.success(request, "Course deleted successfully.")
+            messages.success(request, "Class deleted successfully.")
 
     return redirect("institute_admin:course_list")
 
@@ -5956,7 +5957,7 @@ def batch_list(request):
         "page_obj": page_obj,
         "paginator": paginator,
         "pagination_query": pagination_query,
-        "pagination_label": "batches",
+        "pagination_label": "divisions",
         "courses": course_queryset,
         "search_query": search_query,
         "course_filter": course_filter,
@@ -5969,12 +5970,300 @@ def batch_list(request):
     return render(request, "institute_admin/batch_list.html", context)
 
 
+_WEEKDAY_LABELS = (
+    ("monday", "Mon"),
+    ("tuesday", "Tue"),
+    ("wednesday", "Wed"),
+    ("thursday", "Thu"),
+    ("friday", "Fri"),
+    ("saturday", "Sat"),
+    ("sunday", "Sun"),
+)
+
+
+def _format_batch_schedule_summary(weekly_timetable):
+    if not isinstance(weekly_timetable, dict) or not weekly_timetable:
+        return "Not set"
+    active_days = []
+    time_ranges = set()
+    for day_key, day_short in _WEEKDAY_LABELS:
+        slot = weekly_timetable.get(day_key)
+        if not isinstance(slot, dict):
+            continue
+        start = str(slot.get("start") or "").strip()
+        end = str(slot.get("end") or "").strip()
+        if not (start and end):
+            continue
+        active_days.append(day_short)
+        time_ranges.add(f"{start}-{end}")
+    if not active_days:
+        return "Not set"
+    days_text = ", ".join(active_days)
+    if len(time_ranges) == 1:
+        return f"{days_text} ({next(iter(time_ranges))})"
+    return f"{days_text} ({len(active_days)} day{'s' if len(active_days) != 1 else ''})"
+
+
+def _format_batch_date_range(start_date, end_date):
+    if start_date and end_date:
+        return f"{start_date.strftime('%d %b %Y')} - {end_date.strftime('%d %b %Y')}"
+    if start_date:
+        return f"From {start_date.strftime('%d %b %Y')}"
+    if end_date:
+        return f"Until {end_date.strftime('%d %b %Y')}"
+    return "-"
+
+
+def _batch_duplicate_keys(batches):
+    keys = set()
+    for batch in batches:
+        name_key = (batch.name or "").strip().lower()
+        courses = list(batch.courses.all())
+        if courses:
+            for course in courses:
+                keys.add((course.name.strip().lower(), name_key))
+        else:
+            keys.add((None, name_key))
+    return keys
+
+
+def _build_batch_copy_preview(source_batches, target_courses_by_name, existing_target_keys):
+    rows = []
+    ready_count = 0
+    duplicate_count = 0
+    classes_to_create_names = set()
+
+    for source_batch in source_batches:
+        source_courses = sorted(source_batch.courses.all(), key=lambda c: (c.name.lower(), c.pk))
+        name_key = (source_batch.name or "").strip().lower()
+        class_items = [
+            {
+                "name": course.name,
+                "fee_amount": course.fee_amount,
+                "matched_in_target": course.name.strip().lower() in target_courses_by_name,
+            }
+            for course in source_courses
+        ]
+        has_missing_class = any(not item["matched_in_target"] for item in class_items)
+        if class_items:
+            already_exists = any((item["name"].strip().lower(), name_key) in existing_target_keys for item in class_items)
+        else:
+            already_exists = (None, name_key) in existing_target_keys
+
+        if already_exists:
+            duplicate_count += 1
+        else:
+            ready_count += 1
+            for item in class_items:
+                if not item["matched_in_target"]:
+                    classes_to_create_names.add(item["name"].strip().lower())
+
+        teacher_names = [
+            (teacher.get_full_name() or teacher.username).strip()
+            for teacher in sorted(
+                source_batch.teachers.all(),
+                key=lambda u: ((u.get_full_name() or u.username).lower(), u.pk),
+            )
+        ]
+
+        rows.append(
+            {
+                "batch": source_batch,
+                "class_items": class_items,
+                "primary_class_name": ", ".join(item["name"] for item in class_items) if class_items else "No Class Linked",
+                "teacher_names": teacher_names,
+                "schedule_summary": _format_batch_schedule_summary(source_batch.weekly_timetable),
+                "date_range_label": _format_batch_date_range(source_batch.start_date, source_batch.end_date),
+                "has_missing_class": has_missing_class,
+                "is_legacy_multi_class": len(class_items) > 1,
+                "already_exists": already_exists,
+                "default_selected": not already_exists,
+            }
+        )
+
+    stats = {
+        "total": len(rows),
+        "ready_count": ready_count,
+        "duplicate_count": duplicate_count,
+        "classes_to_create_count": len(classes_to_create_names),
+    }
+    return rows, stats
+
+
+@institute_admin_required
+def batch_copy_from_session(request):
+    institute = get_current_institute(request)
+    target_year = get_current_academic_year(request, institute)
+    if not institute or not target_year:
+        messages.error(request, "Select an institute and active academic session first.")
+        return redirect("institute_admin:batch_list")
+
+    source_years = list(
+        AcademicYear.objects.filter(institute=institute)
+        .exclude(pk=target_year.pk)
+        .annotate(batch_count=Count("batches", distinct=True))
+        .order_by("-start_date", "-pk")
+    )
+    source_year_id = (request.POST.get("source_academic_year") or request.GET.get("source_academic_year") or "").strip()
+    source_year = next((year for year in source_years if str(year.pk) == source_year_id), None)
+
+    is_post = request.method == "POST"
+    copy_teachers = bool(request.POST.get("copy_teachers")) if is_post else request.GET.get("copy_teachers", "1") != "0"
+    copy_timetable = bool(request.POST.get("copy_timetable")) if is_post else request.GET.get("copy_timetable", "1") != "0"
+    copy_dates = bool(request.POST.get("copy_dates")) if is_post else request.GET.get("copy_dates", "0") == "1"
+
+    preview_rows = []
+    preview_stats = {"total": 0, "ready_count": 0, "duplicate_count": 0, "classes_to_create_count": 0}
+    source_batches = []
+    target_courses_by_name = {}
+    existing_target_keys = set()
+
+    if source_year:
+        source_batches = list(
+            Batch.objects.filter(institute=institute, academic_year=source_year)
+            .prefetch_related("courses", "teachers")
+            .order_by("name", "pk")
+        )
+        target_courses_by_name = {
+            course.name.strip().lower(): course
+            for course in Course.objects.filter(institute=institute, academic_year=target_year).order_by("pk")
+        }
+        existing_target_batches = list(
+            Batch.objects.filter(institute=institute, academic_year=target_year).prefetch_related("courses")
+        )
+        existing_target_keys = _batch_duplicate_keys(existing_target_batches)
+        preview_rows, preview_stats = _build_batch_copy_preview(
+            source_batches,
+            target_courses_by_name,
+            existing_target_keys,
+        )
+
+    error_message = ""
+    selected_batch_ids = (
+        [bid for bid in request.POST.getlist("batch_ids") if bid.isdigit()]
+        if is_post
+        else [str(row["batch"].pk) for row in preview_rows if row["default_selected"]]
+    )
+
+    if is_post:
+        if not source_year:
+            error_message = "Select a source academic session to copy divisions from."
+        elif not selected_batch_ids:
+            error_message = "Select at least one division to copy."
+        else:
+            selected_set = {int(bid) for bid in selected_batch_ids}
+            chosen_batches = [batch for batch in source_batches if batch.pk in selected_set]
+            copied_count = 0
+            created_class_count = 0
+            skipped_duplicates = 0
+
+            with transaction.atomic():
+                for source_batch in chosen_batches:
+                    source_courses = sorted(source_batch.courses.all(), key=lambda c: (c.name.lower(), c.pk))
+                    name_key = (source_batch.name or "").strip().lower()
+
+                    if source_courses:
+                        if any((c.name.strip().lower(), name_key) in existing_target_keys for c in source_courses):
+                            skipped_duplicates += 1
+                            continue
+                    elif (None, name_key) in existing_target_keys:
+                        skipped_duplicates += 1
+                        continue
+
+                    resolved_courses = []
+                    for src_course in source_courses:
+                        c_key = src_course.name.strip().lower()
+                        target_course = target_courses_by_name.get(c_key)
+                        if not target_course:
+                            target_course = Course.objects.create(
+                                institute=institute,
+                                academic_year=target_year,
+                                name=src_course.name,
+                                description=src_course.description,
+                                duration=src_course.duration,
+                                fee_amount=src_course.fee_amount,
+                                is_active=src_course.is_active,
+                            )
+                            target_courses_by_name[c_key] = target_course
+                            created_class_count += 1
+                        resolved_courses.append(target_course)
+
+                    new_batch = Batch(
+                        institute=institute,
+                        academic_year=target_year,
+                        name=source_batch.name,
+                        timing=source_batch.timing if copy_timetable else "",
+                        weekly_timetable=deepcopy(source_batch.weekly_timetable) if copy_timetable else {},
+                        start_date=source_batch.start_date if copy_dates else None,
+                        end_date=source_batch.end_date if copy_dates else None,
+                        is_active=source_batch.is_active,
+                    )
+                    new_batch.save()
+                    if resolved_courses:
+                        new_batch.courses.set(resolved_courses)
+                        for course in resolved_courses:
+                            existing_target_keys.add((course.name.strip().lower(), name_key))
+                    else:
+                        existing_target_keys.add((None, name_key))
+
+                    if copy_teachers:
+                        valid_teacher_ids = list(
+                            UserProfile.objects.filter(
+                                institute=institute,
+                                role=UserProfile.Role.TEACHER,
+                                user_id__in=source_batch.teachers.values_list("pk", flat=True),
+                            ).values_list("user_id", flat=True)
+                        )
+                        if valid_teacher_ids:
+                            new_batch.teachers.set(valid_teacher_ids)
+
+                    copied_count += 1
+
+                if copied_count == 0:
+                    transaction.set_rollback(True)
+
+            if copied_count == 0:
+                detail = f" ({skipped_duplicates} already exist in {target_year.name})" if skipped_duplicates else ""
+                error_message = f"No divisions were copied{detail}."
+            else:
+                class_note = (
+                    f" and {created_class_count} linked class{'es' if created_class_count != 1 else ''}"
+                    if created_class_count
+                    else ""
+                )
+                parts = [
+                    f"Copied {copied_count} division{'s' if copied_count != 1 else ''}{class_note} "
+                    f"from {source_year.name} to {target_year.name}."
+                ]
+                if skipped_duplicates:
+                    parts.append(f"Skipped {skipped_duplicates} existing division{'s' if skipped_duplicates != 1 else ''}.")
+                messages.success(request, " ".join(parts))
+                return close_popup_response()
+
+    return render(
+        request,
+        "institute_admin/batch_copy_modal.html",
+        {
+            "target_year": target_year,
+            "source_years": source_years,
+            "source_year": source_year,
+            "preview_rows": preview_rows,
+            "preview_stats": preview_stats,
+            "selected_batch_ids": set(selected_batch_ids),
+            "copy_teachers": copy_teachers,
+            "copy_timetable": copy_timetable,
+            "copy_dates": copy_dates,
+            "error_message": error_message,
+        },
+    )
+
+
 @institute_admin_required
 def batch_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
     if not institute:
-        messages.error(request, "Select an institute before creating a batch.")
+        messages.error(request, "Select an institute before creating a division.")
         return redirect("institute_admin:batch_list")
 
     if request.method == "POST":
@@ -5984,10 +6273,11 @@ def batch_create(request):
             batch.institute = institute
             batch.academic_year = academic_year
             batch.save()
-            batch.courses.set(form.cleaned_data["courses"])
+            selected_course = form.cleaned_data.get("courses")
+            batch.courses.set([selected_course] if selected_course else [])
             teacher_profiles = form.cleaned_data["teachers"]
             batch.teachers.set([profile.user for profile in teacher_profiles])
-            messages.success(request, "Batch created successfully.")
+            messages.success(request, "Division created successfully.")
             return close_popup_response()
     else:
         form = BatchForm(institute=institute, academic_year=academic_year)
@@ -5997,9 +6287,9 @@ def batch_create(request):
         "institute_admin/batch_form.html",
         {
             "form": form,
-            "title": "Create Batch",
-            "subtitle": "Add a batch, select one or more courses, and assign teachers.",
-            "button_text": "Save Batch",
+            "title": "Create Division",
+            "subtitle": "Add a division for a class and assign teachers.",
+            "button_text": "Save Division",
             "show_timetable_builder": True,
         },
     )
@@ -6019,10 +6309,11 @@ def batch_update(request, pk):
         if form.is_valid():
             batch = form.save(commit=False)
             batch.save()
-            batch.courses.set(form.cleaned_data["courses"])
+            selected_course = form.cleaned_data.get("courses")
+            batch.courses.set([selected_course] if selected_course else [])
             teacher_profiles = form.cleaned_data["teachers"]
             batch.teachers.set([profile.user for profile in teacher_profiles])
-            messages.success(request, "Batch updated successfully.")
+            messages.success(request, "Division updated successfully.")
             return close_popup_response()
     else:
         initial_profiles = UserProfile.objects.filter(user__in=batch.teachers.all())
@@ -6033,9 +6324,9 @@ def batch_update(request, pk):
         "institute_admin/batch_form.html",
         {
             "form": form,
-            "title": "Edit Batch",
-            "subtitle": "Update batch details, timing, timetable and assigned teachers.",
-            "button_text": "Update Batch",
+            "title": "Edit Division",
+            "subtitle": "Update division details, timing, timetable and assigned teachers.",
+            "button_text": "Update Division",
             "show_timetable_builder": True,
         },
     )
@@ -6053,9 +6344,9 @@ def batch_delete(request, pk):
     if request.method == "POST":
         try:
             batch.delete()
-            messages.success(request, "Batch deleted successfully.")
+            messages.success(request, "Division deleted successfully.")
         except ProtectedError:
-            messages.error(request, "This batch has related records and cannot be deleted.")
+            messages.error(request, "This division has related records and cannot be deleted.")
 
     return redirect("institute_admin:batch_list")
 
@@ -6200,7 +6491,7 @@ def user_delete(request, pk):
         elif hasattr(profile.user, "student_profile"):
             messages.error(request, "This user is linked with a student profile. Manage it from Student section.")
         elif hasattr(profile.user, "teacher_profile") and profile.user.assigned_batches.exists():
-            messages.error(request, "This teacher is assigned to batches. Remove them from batches before deleting.")
+            messages.error(request, "This teacher is assigned to divisions. Remove them from divisions before deleting.")
         else:
             profile.user.delete()
             messages.success(request, "User account deleted successfully.")
@@ -6471,7 +6762,11 @@ def student_list(request):
         per_page = 20
     if per_page not in student_list_page_size_options:
         per_page = 20
-    batch_queryset = Batch.objects.filter(institute=institute, is_active=True) if institute else Batch.objects.none()
+    batch_queryset = (
+        Batch.objects.filter(institute=institute, is_active=True).prefetch_related("courses")
+        if institute
+        else Batch.objects.none()
+    )
     if academic_year:
         batch_queryset = batch_queryset.filter(academic_year=academic_year)
     selected_batch = batch_queryset.filter(pk=batch_filter).first() if batch_filter else None
@@ -6754,13 +7049,13 @@ def student_promote(request):
         elif source_year == target_year:
             error_message = "Target academic session must be different from source academic session."
         elif not source_course:
-            error_message = "Select a valid source course from the source academic session."
+            error_message = "Select a valid source class from the source academic session."
         elif not target_course:
-            error_message = "Select a valid target course from the target academic session."
+            error_message = "Select a valid target class from the target academic session."
         elif not source_batch:
-            error_message = "Select a valid source batch for the chosen source course."
+            error_message = "Select a valid source division for the chosen source class."
         elif not target_batch:
-            error_message = "Select a valid target batch for the chosen target course."
+            error_message = "Select a valid target division for the chosen target class."
         elif not selected_ids:
             error_message = "Select at least one student to promote."
         if error_message:
@@ -6833,7 +7128,7 @@ def student_promote(request):
                 f"{target_batch.name} / {target_course.name} in {target_year.name}.",
             )
         if skipped_count:
-            messages.warning(request, f"{skipped_count} student(s) were already allocated to the selected target batch and course.")
+            messages.warning(request, f"{skipped_count} student(s) were already allocated to the selected target division and class.")
         return redirect("institute_admin:student_list")
 
     choice_data = {}
@@ -6999,7 +7294,7 @@ STUDENT_EXPORT_FIELD_OPTIONS = [
     ("institute_name", "Institute"),
     ("academic_year", "Academic Year"),
     ("mobile", "Mobile"),
-    ("batch", "Batch"),
+    ("batch", "Division"),
     ("total_fees", "Total Fees"),
     ("paid_amount", "Paid Amount"),
     ("due_amount", "Due Amount"),
@@ -7764,7 +8059,11 @@ def student_export(request):
     search_query = request.GET.get("search", "").strip()
     status_filter = request.GET.get("status", "").strip()
     batch_filter = request.GET.get("batch", "").strip()
-    batch_queryset = Batch.objects.filter(institute=institute, is_active=True) if institute else Batch.objects.none()
+    batch_queryset = (
+        Batch.objects.filter(institute=institute, is_active=True).prefetch_related("courses")
+        if institute
+        else Batch.objects.none()
+    )
     if academic_year:
         batch_queryset = batch_queryset.filter(academic_year=academic_year)
     selected_batch = batch_queryset.filter(pk=batch_filter).first() if batch_filter else None
@@ -9235,7 +9534,7 @@ def student_dummy_create(request):
     if not batches:
         messages.error(
             request,
-            "Create at least one active batch in the selected academic year before generating dummy students.",
+            "Create at least one active division in the selected academic year before generating dummy students.",
         )
         return redirect("institute_admin:student_list")
 
@@ -9858,7 +10157,7 @@ def enrollment_list(request):
     if status_filter:
         enrollments = enrollments.filter(status=status_filter)
 
-    batch_queryset = Batch.objects.filter(institute=institute)
+    batch_queryset = Batch.objects.filter(institute=institute).prefetch_related("courses")
     base_queryset = StudentEnrollment.objects.filter(student__institute=institute)
     if academic_year:
         base_queryset = base_queryset.filter(academic_session__academic_year=academic_year)
@@ -9919,7 +10218,7 @@ def enrollment_create(request):
         {
             "form": form,
             "title": "Create Enrollment",
-            "subtitle": "Assign student to a batch and select courses.",
+            "subtitle": "Assign student to a division and select classes.",
             "button_text": "Save Enrollment",
             "batch_course_data": get_batch_course_data(institute, academic_year),
         },
@@ -9975,7 +10274,7 @@ def enrollment_update(request, pk):
         {
             "form": form,
             "title": "Edit Enrollment",
-            "subtitle": "Update batch, courses, status or custom fee.",
+            "subtitle": "Update division, classes, status or custom fee.",
             "button_text": "Update Enrollment",
             "batch_course_data": get_batch_course_data(institute, academic_year),
         },
@@ -10055,7 +10354,11 @@ def homework_list(request):
         homework = homework.filter(course_id=course_filter)
 
     base_queryset = Homework.objects.filter(batch__institute=institute)
-    batch_queryset = Batch.objects.filter(institute=institute, is_active=True) if institute else Batch.objects.none()
+    batch_queryset = (
+        Batch.objects.filter(institute=institute, is_active=True).prefetch_related("courses")
+        if institute
+        else Batch.objects.none()
+    )
     subject_queryset = Subject.objects.filter(institute=institute, is_active=True) if institute else Subject.objects.none()
     course_queryset = Course.objects.filter(institute=institute, is_active=True) if institute else Course.objects.none()
     if academic_year:
@@ -10113,7 +10416,7 @@ def homework_create(request):
         {
             "form": form,
             "title": "Create Homework",
-            "subtitle": "Assign work to a batch with separate subject and course details.",
+            "subtitle": "Assign work to a division with separate subject and class details.",
             "button_text": "Save Homework",
             "batch_course_data": get_batch_course_data(institute, academic_year),
             "attachments": [],
@@ -10154,7 +10457,7 @@ def homework_update(request, pk):
         {
             "form": form,
             "title": "Edit Homework",
-            "subtitle": "Update batch, subject, course, instructions and due date.",
+            "subtitle": "Update division, subject, class, instructions and due date.",
             "button_text": "Update Homework",
             "batch_course_data": get_batch_course_data(homework.batch.institute, homework.batch.academic_year),
             "attachments": homework.attachments.all(),
@@ -10526,7 +10829,7 @@ def build_attendance_excel(records, institute, filters, include_notes=True):
     center = Alignment(horizontal="center", vertical="center")
     left = Alignment(horizontal="left", vertical="center")
 
-    columns = ["Date", "Admission No", "Student Name", "Batch", "Status", "Marked By"]
+    columns = ["Date", "Admission No", "Student Name", "Division", "Status", "Marked By"]
     if include_notes:
         columns.append("Note")
 
@@ -10674,7 +10977,7 @@ def build_attendance_pdf(records, institute, filters, include_notes=True, title=
         filter_text = " | ".join(part for part in filters if part) or "All records"
         stream += pdf_text(34, 480, f"Filters: {filter_text[:135]}", 8, "F1", "0.39 0.45 0.55")
 
-        headers = ["Date", "Adm No", "Student", "Batch", "Status", "Marked By"]
+        headers = ["Date", "Adm No", "Student", "Division", "Status", "Marked By"]
         widths = [68, 76, 168, 142, 76, 126]
         if include_notes:
             headers.append("Note")
@@ -10725,7 +11028,7 @@ def attendance_export(request):
     include_notes = request.GET.get("include_notes", "1") == "1"
     records = list(get_attendance_export_queryset(request, institute, academic_year))
 
-    batch_label = "All Batches"
+    batch_label = "All Divisions"
     batch_id = request.GET.get("batch", "").strip()
     if batch_id:
         batch_queryset = Batch.objects.filter(pk=batch_id)
@@ -10749,7 +11052,7 @@ def attendance_export(request):
     status_value = request.GET.get("status", "").strip()
     status_label = dict(Attendance.Status.choices).get(status_value, "All Status")
     filters = [
-        f"Batch: {batch_label}",
+        f"Division: {batch_label}",
         f"Student: {student_label}",
         f"Status: {status_label}",
         f"From: {request.GET.get('date_from') or 'Any'}",
@@ -10897,7 +11200,7 @@ def teacher_delete(request, pk):
 
     if request.method == "POST":
         if teacher.user.assigned_batches.exists():
-            messages.error(request, "This teacher is assigned to batches. Remove them from batches before deleting.")
+            messages.error(request, "This teacher is assigned to divisions. Remove them from divisions before deleting.")
         else:
             teacher.user.delete()
             messages.success(request, "Teacher deleted successfully.")
@@ -10951,7 +11254,7 @@ def institute_exam_batches(request):
     selected_year = get_current_academic_year(request, institute)
     if not institute or not selected_year:
         return Batch.objects.none()
-    return Batch.objects.filter(institute=institute, academic_year=selected_year)
+    return Batch.objects.filter(institute=institute, academic_year=selected_year).prefetch_related("courses")
 
 
 def institute_exam_queryset(request):
@@ -11761,8 +12064,8 @@ def exam_result_filter_labels(filters, batches, courses, subjects, exams):
         "failed": "Needs improvement (below 40%)",
     }
     return [
-        f"Batch: {selected_label(batches, filters['batch'], 'All')}",
-        f"Course: {selected_label(courses, filters['course'], 'All')}",
+        f"Division: {selected_label(batches, filters['batch'], 'All')}",
+        f"Class: {selected_label(courses, filters['course'], 'All')}",
         f"Subject: {selected_label(subjects, filters['subject'], 'All')}",
         f"Exam: {selected_label(exams, filters['exam'], 'All')}",
         f"Student: {filters['student'] or 'All'}",
@@ -11777,8 +12080,8 @@ def build_exam_results_excel(report):
     sheet = workbook.active
     sheet.title = "Exam Results"
     columns = [
-        "Rank", "Exam", "Exam Date", "Student", "Admission No.", "Batch",
-        "Course", "Subject", "Score", "Total Marks", "Percentage",
+        "Rank", "Exam", "Exam Date", "Student", "Admission No.", "Division",
+        "Class", "Subject", "Score", "Total Marks", "Percentage",
         "Correct", "Wrong", "Unattempted", "Performance", "Submitted At",
     ]
     primary, dark, muted, border_color = "7C3AED", "0F172A", "64748B", "CBD5E1"
@@ -11879,7 +12182,7 @@ def build_exam_results_pdf(report):
         for index in range(0, len(report["rows"]), rows_per_page)
     ] or [[]]
     pages = []
-    headers = ["Rank", "Exam", "Student", "Adm No", "Batch", "Score", "%", "C", "W", "U", "Status"]
+    headers = ["Rank", "Exam", "Student", "Adm No", "Division", "Score", "%", "C", "W", "U", "Status"]
     widths = [34, 112, 132, 86, 92, 60, 44, 28, 28, 28, 92]
 
     for page_number, chunk in enumerate(chunks, start=1):

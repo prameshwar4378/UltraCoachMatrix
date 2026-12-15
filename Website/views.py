@@ -339,7 +339,7 @@ def support(request):
             },
             {
                 "heading": "Setup help",
-                "body": "The team can guide you through courses, batches, students, teachers, fee plans, attendance and exam setup."
+                "body": "The team can guide you through classes, divisions, students, teachers, fee plans, attendance and exam setup."
             },
         ],
     })

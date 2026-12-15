@@ -63,25 +63,25 @@
     }
 
     .feature-info-btn {
-        width: 38px;
-        height: 38px;
+        width: 24px;
+        height: 24px;
         border-radius: 50%;
-        border: 0;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        border: 0; padding: 0; line-height: 1; flex: 0 0 auto;
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1rem;
-        box-shadow: 0 12px 24px rgba(7, 61, 102, 0.26);
+        font-size: .74rem;
+        box-shadow: 0 4px 10px rgba(49, 46, 129, .22);
         transition: transform .18s ease, box-shadow .18s ease;
     }
 
     .feature-info-btn:hover,
     .feature-info-btn:focus {
         color: #fff;
-        transform: translateY(-2px);
-        box-shadow: 0 16px 30px rgba(7, 61, 102, 0.32);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(49, 46, 129, .28);
     }
 
     .page-subtitle {
@@ -245,20 +245,19 @@
         border: 0;
         border-radius: 24px;
         overflow: hidden;
-        box-shadow: 0 26px 70px rgba(7, 61, 102, 0.24);
+        box-shadow: 0 26px 70px rgba(49, 46, 129, 0.24);
     }
 
     .feature-info-modal .modal-header {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         border-bottom: 0;
-        padding: 22px 24px;
+        padding: 16px 22px;
     }
 
     .feature-info-modal .modal-title {
         font-weight: 800;
-        letter-spacing: 0;
-    }
+        letter-spacing: 0; color: #ffffff; }
 
     .feature-info-modal .modal-body {
         background: #f8fbff;
@@ -272,20 +271,20 @@
 
     .feature-info-modal .nav-pills .nav-link {
         border-radius: 999px;
-        color: #073D66;
-        background: #eaf3fb;
+        color: #312e81;
+        background: #eef2ff;
         font-weight: 800;
         padding: 8px 14px;
     }
 
     .feature-info-modal .nav-pills .nav-link.active {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
     }
 
     .feature-info-panel {
         background: #fff;
-        border: 1px solid rgba(22, 105, 168, 0.16);
+        border: 1px solid rgba(79, 70, 229, 0.16);
         border-radius: 18px;
         padding: 20px;
     }
@@ -310,23 +309,23 @@
     .feature-info-note {
         margin-top: 16px;
         border-radius: 16px;
-        border: 1px solid rgba(22, 105, 168, 0.18);
-        background: #eef7ff;
-        color: #073D66;
+        border: 1px solid rgba(79, 70, 229, 0.18);
+        background: #f5f7ff;
+        color: #312e81;
         padding: 14px 16px;
         font-weight: 700;
         line-height: 1.55;
     }
 
     .feature-info-modal .modal-footer {
-        border-top: 1px solid rgba(22, 105, 168, 0.12);
+        border-top: 1px solid rgba(79, 70, 229, 0.12);
         background: #fff;
     }
 
     .feature-info-close {
         border: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         font-weight: 800;
         padding: 10px 18px;
@@ -386,10 +385,13 @@
                 <i class="bi bi-file-earmark-arrow-up"></i> Import Bulk Questions
             </button>
 
-            <a href="javascript:void(0);"
+            <a href="{% url 'institute_admin:institute_exam_question_create' exam.pk %}"
                data-url="{% url 'institute_admin:institute_exam_question_create' exam.pk %}"
+               data-ucm-modal="true"
+               data-modal-size="xl"
+               data-modal-title="Add Question"
                class="btn btn-gradient"
-               onclick="openQuestionWindow(this)">
+               onclick="return openQuestionWindow(this)">
                 <i class="bi bi-plus-circle"></i> Add Question
             </a>
 
@@ -403,7 +405,7 @@
         <div class="stat-card">
             <div class="stat-icon"><i class="bi bi-people"></i></div>
             <div class="stat-number">{{ exam.batch.name }}</div>
-            <div class="stat-label">Batch</div>
+            <div class="stat-label">Division</div>
         </div>
 
         <div class="stat-card">
@@ -430,10 +432,13 @@
                     </div>
                 </div>
 
-                <a href="javascript:void(0);"
+                <a href="{% url 'institute_admin:institute_exam_question_update' exam.pk question.pk %}"
                    data-url="{% url 'institute_admin:institute_exam_question_update' exam.pk question.pk %}"
+                   data-ucm-modal="true"
+                   data-modal-size="xl"
+                   data-modal-title="Edit Question"
                    class="btn btn-outline-primary btn-sm action-btn"
-                   onclick="openQuestionWindow(this)">
+                   onclick="return openQuestionWindow(this)">
                     <i class="bi bi-pencil-square me-1"></i> Edit
                 </a>
             </div>
@@ -470,10 +475,13 @@
             <h5 class="fw-bold mt-3">No Questions Added Yet</h5>
             <p class="text-muted">Start building this exam by adding your first question.</p>
 
-            <a href="javascript:void(0);"
+            <a href="{% url 'institute_admin:institute_exam_question_create' exam.pk %}"
                data-url="{% url 'institute_admin:institute_exam_question_create' exam.pk %}"
+               data-ucm-modal="true"
+               data-modal-size="xl"
+               data-modal-title="Add Question"
                class="btn btn-gradient"
-               onclick="openQuestionWindow(this)">
+               onclick="return openQuestionWindow(this)">
                 <i class="bi bi-plus-circle"></i> Add First Question
             </a>
         </div>
@@ -481,7 +489,7 @@
 
 </main>
 
-<div class="modal fade feature-info-modal" id="examQuestionFeatureInfoModal" tabindex="-1" aria-labelledby="examQuestionFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="examQuestionFeatureInfoModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="examQuestionFeatureInfoModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -550,15 +558,15 @@
     </div>
 </div>
 
-<div class="modal fade" id="bulkQuestionImportModal" tabindex="-1" role="dialog" aria-labelledby="bulkQuestionImportModalLabel" aria-hidden="true">
+<div class="modal fade" id="bulkQuestionImportModal" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false" tabindex="-1" role="dialog" aria-labelledby="bulkQuestionImportModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content border-0 rounded-4 shadow">
-            <div class="modal-header border-0 pb-0">
+        <div class="modal-content border-0 rounded-4 shadow" style="overflow: hidden;">
+            <div class="modal-header border-0" style="background: linear-gradient(135deg, #4f46e5, #312e81); color: #ffffff; padding: 16px 22px;">
                 <div>
-                    <h5 class="modal-title fw-bold" id="bulkQuestionImportModalLabel">Import Bulk Questions</h5>
-                    <p class="text-muted mb-0">Upload MCQs with four options and one correct answer.</p>
+                    <h5 class="modal-title fw-bold mb-1" id="bulkQuestionImportModalLabel" style="color: #ffffff;">Import Bulk Questions</h5>
+                    <p class="mb-0 small" style="color: #e0e7ff;">Upload MCQs with four options and one correct answer.</p>
                 </div>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close" style="color: #ffffff; opacity: 0.9; text-shadow: none; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28); width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; padding: 0;">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
@@ -609,7 +617,14 @@
 
 <script>
     function openQuestionWindow(element, customWidth = 960, customHeight = 760) {
-        const url = element.dataset.url;
+        const url = (element.dataset && element.dataset.url) || element.getAttribute("href");
+        if (!url) return false;
+        if (window.UcmFormModal) {
+            return window.UcmFormModal.open(url, {
+                size: (element.dataset && element.dataset.modalSize) || "xl",
+                title: (element.dataset && element.dataset.modalTitle) || (element.getAttribute("title") || "")
+            });
+        }
         const left = Math.max(0, (window.screen.width - customWidth) / 2);
         const top = Math.max(0, (window.screen.height - customHeight) / 2);
 

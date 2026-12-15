@@ -41,6 +41,10 @@ class TeacherHomeworkForm(forms.ModelForm):
     class Meta:
         model = Homework
         fields = ("batch", "subject", "course", "title", "instructions", "due_date")
+        labels = {
+            "batch": "Division",
+            "course": "Class",
+        }
         widgets = {
             "due_date": forms.DateInput(attrs={"type": "date"}),
             "instructions": forms.HiddenInput(),
@@ -48,7 +52,7 @@ class TeacherHomeworkForm(forms.ModelForm):
 
     def __init__(self, *args, batches=None, **kwargs):
         super().__init__(*args, **kwargs)
-        batches = batches or Batch.objects.none()
+        batches = (batches or Batch.objects.none()).prefetch_related("courses")
         courses = Course.objects.filter(batches__in=batches).distinct()
         institute_ids = batches.values_list("institute_id", flat=True).distinct()
         academic_year_ids = batches.values_list("academic_year_id", flat=True).distinct()
@@ -65,8 +69,8 @@ class TeacherHomeworkForm(forms.ModelForm):
         self.fields["subject"].required = False
         self.fields["course"].required = False
         self.fields["subject"].empty_label = "General homework"
-        self.fields["course"].empty_label = "No course"
-        self.fields["batch"].label_from_instance = lambda batch: batch.name
+        self.fields["course"].empty_label = "No class"
+        self.fields["batch"].label_from_instance = lambda batch: batch.label_with_class
         self.fields["subject"].label_from_instance = lambda subject: subject.name
         self.fields["course"].label_from_instance = lambda course: course.name
         for field in self.fields.values():
@@ -81,9 +85,9 @@ class TeacherHomeworkForm(forms.ModelForm):
         subject = cleaned_data.get("subject")
         course = cleaned_data.get("course")
         if batch and subject and subject.academic_year_id != batch.academic_year_id:
-            raise ValidationError("Selected subject must belong to the selected batch academic year.")
+            raise ValidationError("Selected subject must belong to the selected division academic year.")
         if batch and course and not batch.courses.filter(pk=course.pk).exists():
-            raise ValidationError("Selected course must belong to the selected batch.")
+            raise ValidationError("Selected class must belong to the selected division.")
         return cleaned_data
 
     def clean_files(self):
@@ -114,6 +118,9 @@ class TeacherExamForm(forms.ModelForm):
             "is_published",
             "show_result_after_submit",
         )
+        labels = {
+            "batch": "Division",
+        }
         widgets = {
             "batch": YearAwareSelect(),
             "subject": YearAwareSelect(),
@@ -123,8 +130,9 @@ class TeacherExamForm(forms.ModelForm):
 
     def __init__(self, *args, batches=None, **kwargs):
         super().__init__(*args, **kwargs)
-        batches = batches or Batch.objects.none()
+        batches = (batches or Batch.objects.none()).prefetch_related("courses")
         self.fields["batch"].queryset = batches
+        self.fields["batch"].label_from_instance = lambda batch: batch.label_with_class
         institute_ids = batches.values_list("institute_id", flat=True).distinct()
         academic_year_ids = batches.values_list("academic_year_id", flat=True)
         subject_filter = Q(is_active=True)
@@ -136,7 +144,7 @@ class TeacherExamForm(forms.ModelForm):
         ).filter(subject_filter).distinct()
         self.fields["subject"].queryset = subject_queryset
         self.fields["subject"].required = False
-        self.fields["batch"].empty_label = "Select batch"
+        self.fields["batch"].empty_label = "Select division"
         self.fields["subject"].empty_label = "Select subject"
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-control")
@@ -151,7 +159,7 @@ class TeacherExamForm(forms.ModelForm):
         batch = cleaned_data.get("batch")
         subject = cleaned_data.get("subject")
         if batch and subject and subject.academic_year_id != batch.academic_year_id:
-            self.add_error("subject", "Selected subject must belong to the same academic year as this batch.")
+            self.add_error("subject", "Selected subject must belong to the same academic year as this division.")
         return cleaned_data
 
 

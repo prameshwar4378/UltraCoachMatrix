@@ -17,7 +17,7 @@ html, body {
     height: 297mm;
     font-family: Arial, Helvetica, sans-serif;
     color: #111827;
-    font-size: 10.4px;
+    font-size: 11.5px;
     line-height: 1.45;
     background: #e5e7eb;
 }
@@ -116,7 +116,7 @@ html, body {
 
 .meta-row {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 8px 14px;
     margin-bottom: 10px;
 }
@@ -135,7 +135,7 @@ html, body {
 
 .meta-label,
 .compact-label {
-    font-size: 10px;
+    font-size: 10.5px;
     text-transform: uppercase;
     color: #1e3a8a;
     font-weight: 600;
@@ -145,7 +145,7 @@ html, body {
 .meta-value,
 .compact-value {
     margin-top: 2px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 800;
     line-height: 1.45;
     color: #0f172a;
@@ -186,8 +186,7 @@ html, body {
 }
 
 .tc-sequence td {
-    padding: 6px 4px;
-    font-size: 12px;
+    font-size: 16px;
     line-height: 1.7;
 }
 
@@ -287,12 +286,20 @@ html, body {
             <div class="meta-value">{{ snapshot.pen_no|default:student.pen_no|default:"-" }}</div>
         </div>
         <div class="meta-item">
+            <div class="meta-label">GR.No</div>
+            <div class="meta-value">{{ snapshot.gr_number_udise|default:student.gr_number_udise|default:"-" }}</div>
+        </div>
+        <div class="meta-item">
             <div class="meta-label">Adhar Number (UID)</div>
             <div class="meta-value">{{ snapshot.aadhaar_number|default:student.aadhaar_number|default:"-" }}</div>
         </div>
         <div class="meta-item">
             <div class="meta-label">Student Registration Number</div>
             <div class="meta-value">{{ student.user.username|default:"-" }}</div>
+        </div>
+        <div class="meta-item">
+            <div class="meta-label">Appar ID</div>
+            <div class="meta-value">{{ snapshot.appar_id|default:student.appar_id|default:"-" }}</div>
         </div>
     </div>
 
@@ -313,25 +320,17 @@ html, body {
             <td class="label">Cast-Subcast</td>
             <td class="value">: {{ student.cast|default:snapshot.caste_category|default:student.caste_category|default:"-" }}</td>
         </tr>
-        <tr>
-            <td class="label">Nationality</td>
-            <td class="value">: {{ snapshot.nationality|default:student.nationality|default:"-" }}</td>
-        </tr>
-        <tr>
-            <td class="label">Mother Tongue</td>
-            <td class="value">: {{ student.mother_tongue|default:"-" }}</td>
+        <tr >
+            <td class="label">Nationality : <b>{{ snapshot.nationality|default:student.nationality|default:"-" }} </b></td>
+            <td >  Mother Tongue : <b>{{ student.mother_tongue|default:"-" }}</b></td>
         </tr>
         <tr>
             <td class="label">Place of Birth</td>
             <td class="value">: {{ snapshot.place_of_birth|default:student.place_of_birth|default:"-" }}</td>
         </tr>
-        <tr>
+        <tr >
             <td class="label">Date of Birth</td>
-            <td class="value">: <span id="dobNumber">{{ snapshot.date_of_birth|default:student.date_of_birth|default:"-" }}</span></td>
-        </tr>
-        <tr>
-            <td class="label">Date of Birth in Word</td>
-            <td class="value">: <span id="dobWords">-</span></td>
+            <td class="value">: <span id="dobNumber">{{ snapshot.date_of_birth|default:student.date_of_birth|default:"-" }}</span> &nbsp;&nbsp;(In Words: <span id="dobWords">-</span>)</td>
         </tr>
         <tr>
             <td class="label">Previous School</td>
@@ -347,19 +346,15 @@ html, body {
             </td>
         </tr>
         <tr>
-            <td class="label">Progress</td>
-            <td class="value">: {{ tc.progress|default:"-" }}</td>
-        </tr>
-        <tr>
-            <td class="label">Conduct</td>
-            <td class="value">: {{ tc.conduct|default:"-" }}</td>
-        </tr>
+            <td class="label">Progress : <b>{{ tc.progress|default:"-" }}</b></td>
+            <td >Conduct : <b>{{ tc.conduct|default:"-" }}</b></td>
+        </tr> 
         <tr>
             <td class="label">Date of Leaving</td>
             <td class="value">: {{ tc.leaving_date|default:"-" }}</td>
         </tr>
         <tr>
-            <td class="label">Standard in Which Studying and Since When</td>
+            <td class="label">Standard in Which Studying <br> and Since When</td>
             <td class="value">
                 : {{ tc.last_class_attended|default:"-" }}
                 {% with admission_date=snapshot.admission_date|default:student_session.joined_on %}
@@ -392,7 +387,7 @@ html, body {
         <div class="signatures">
             <div class="signature">Office Clerk</div>
             <div class="signature" style="border:white;"> </div>
-            <div class="signature">Principal</div>
+            <div >Principal</div>
         </div>
     </div>
 

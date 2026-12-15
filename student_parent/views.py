@@ -76,7 +76,7 @@ def _student_exam_queryset(student, academic_session):
             is_published=True,
         )
         .select_related("batch", "academic_year", "subject", "created_by")
-        .prefetch_related("questions", "questions__options")
+        .prefetch_related("batch__courses", "questions", "questions__options")
     )
 
 
@@ -228,10 +228,7 @@ def _mobile_exam_item(exam, attempt=None):
         "instructions": strip_tags(exam.instructions or "").strip(),
         "allow_rough_work_uploads": exam.allow_rough_work_uploads,
         "show_result_after_submit": exam.show_result_after_submit,
-        "batch": {
-            "id": exam.batch_id,
-            "name": exam.batch.name,
-        },
+        "batch": exam.batch.display_payload(),
         "subject": {
             "id": exam.subject_id,
             "name": exam.subject.name if exam.subject_id else "General",
@@ -682,6 +679,7 @@ def _attendance_payload(student, request):
             "batch__academic_year",
             "marked_by",
         )
+        .prefetch_related("batch__courses")
         .order_by("-date", "batch__name")
     )
     if status_filter in Attendance.Status.values:
@@ -704,16 +702,14 @@ def _attendance_payload(student, request):
     for record in record_list:
         group = batch_groups.setdefault(
             record.batch_id,
-            {
-                "id": record.batch_id,
-                "name": record.batch.name,
-                "academic_year": record.batch.academic_year.name if record.batch.academic_year_id else "",
-                "total_count": 0,
-                "present_count": 0,
-                "absent_count": 0,
-                "late_count": 0,
-                "attendance_rate": 0,
-            },
+            record.batch.display_payload(
+                academic_year=record.batch.academic_year.name if record.batch.academic_year_id else "",
+                total_count=0,
+                present_count=0,
+                absent_count=0,
+                late_count=0,
+                attendance_rate=0,
+            ),
         )
         group["total_count"] += 1
         if record.status == Attendance.Status.PRESENT:
@@ -759,11 +755,9 @@ def _attendance_payload(student, request):
                 "status": record.status,
                 "status_label": record.get_status_display(),
                 "note": record.note,
-                "batch": {
-                    "id": record.batch_id,
-                    "name": record.batch.name,
-                    "academic_year": record.batch.academic_year.name if record.batch.academic_year_id else "",
-                },
+                "batch": record.batch.display_payload(
+                    academic_year=record.batch.academic_year.name if record.batch.academic_year_id else "",
+                ),
                 "academic_session": {
                     "id": record.academic_session_id,
                     "admission_number": record.academic_session.admission_number,
@@ -972,7 +966,7 @@ def _student_homework_queryset(student, request):
         queryset = queryset.filter(course_id=course_id)
     return (
         queryset.select_related("batch", "batch__academic_year", "subject", "course", "created_by")
-        .prefetch_related("attachments")
+        .prefetch_related("attachments", "batch__courses")
         .distinct()
         .order_by("due_date", "-created_at")
     )
@@ -998,11 +992,9 @@ def _homework_payload(homework, request):
         "due_date": _date(homework.due_date),
         "created_at": _datetime(homework.created_at),
         "teacher_name": teacher_name,
-        "batch": {
-            "id": homework.batch_id,
-            "name": homework.batch.name,
-            "academic_year": homework.batch.academic_year.name if homework.batch.academic_year_id else "",
-        },
+        "batch": homework.batch.display_payload(
+            academic_year=homework.batch.academic_year.name if homework.batch.academic_year_id else "",
+        ),
         "subject": {
             "id": homework.subject_id or homework.course_id,
             "name": homework.subject.name if homework.subject_id else homework.course.name if homework.course_id else "General",
@@ -1038,7 +1030,14 @@ def _homework_planner_payload(student, request, *, item_limit=None):
         batch_key = str(batch["id"])
         batch_row = batch_groups.setdefault(
             batch_key,
-            {"id": batch["id"], "name": batch["name"], "academic_year": batch["academic_year"], "homework_count": 0},
+            {
+                "id": batch["id"],
+                "name": batch["name"],
+                "class_name": batch.get("class_name", ""),
+                "display_name": batch.get("display_name") or batch["name"],
+                "academic_year": batch["academic_year"],
+                "homework_count": 0,
+            },
         )
         batch_row["homework_count"] += 1
 
@@ -1345,10 +1344,11 @@ def mobile_homework_document_download(request):
                 f"<a href=\"{_html_escape(attachment['file_url'])}\">{_html_escape(attachment['file_name'])}</a>"
                 for attachment in item["attachments"]
             ) or "-"
+            division_label = item["batch"].get("display_name") or item["batch"]["name"]
             rows.append(
                 "<div class=\"card\">"
                 f"<h3>{_html_escape(item['title'])}</h3>"
-                f"<p><strong>Batch:</strong> {_html_escape(item['batch']['name'])} "
+                f"<p><strong>Division:</strong> {_html_escape(division_label)} "
                 f"({_html_escape(item['batch']['academic_year'])})</p>"
                 f"<p><strong>Due:</strong> {_html_escape(item['due_date'] or '-')}</p>"
                 f"<p><strong>Teacher:</strong> {_html_escape(item['teacher_name'] or '-')}</p>"

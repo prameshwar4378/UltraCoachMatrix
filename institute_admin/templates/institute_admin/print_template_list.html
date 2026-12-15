@@ -4,15 +4,15 @@
 
 {% block content %}
 <style>
-    .template-page { --primary:#0f766e; --dark:#115e59; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --surface:#ffffff; }
+    .template-page, .feature-info-modal { --primary:#0f766e; --dark:#115e59; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --surface:#ffffff; }
     .template-shell, .template-group { background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 14px 34px rgba(15,23,42,.06); }
     .template-shell { padding:22px; margin-bottom:18px; position:relative; overflow:hidden; }
     .template-shell:before { content:""; position:absolute; inset:0 auto 0 0; width:7px; background:linear-gradient(180deg,#14b8a6,#0f766e); }
     .template-title-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
     .template-title { margin:0; color:var(--ink); font-weight:950; font-size:1.8rem; }
     .template-subtitle { margin:6px 0 0; color:var(--muted); font-weight:700; }
-    .feature-info-btn { width:38px; height:38px; border-radius:50%; border:0; background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:1rem; box-shadow:0 12px 24px rgba(15,118,110,.26); transition:transform .18s ease, box-shadow .18s ease; }
-    .feature-info-btn:hover, .feature-info-btn:focus { color:#fff; transform:translateY(-2px); box-shadow:0 16px 30px rgba(15,118,110,.32); }
+    .feature-info-btn { width: 24px; height: 24px; border-radius:50%; border: 0; padding: 0; line-height: 1; flex: 0 0 auto; background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size: .74rem; box-shadow: 0 4px 10px rgba(15,118,110, .22); transition:transform .18s ease, box-shadow .18s ease; }
+    .feature-info-btn:hover, .feature-info-btn:focus { color:#fff; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(15,118,110, .28); }
     .btn-template { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:0; border-radius:8px; padding:10px 16px; font-weight:850; display:inline-flex; align-items:center; gap:8px; text-decoration:none; white-space:nowrap; }
     .btn-template:hover { color:#fff; transform:translateY(-1px); }
     .template-group { margin-bottom:18px; overflow:hidden; }
@@ -35,8 +35,8 @@
     .empty-state { padding:34px 20px; text-align:center; color:var(--muted); font-weight:800; }
     .feature-info-modal, .feature-info-modal .modal-content, .feature-info-modal .modal-title, .feature-info-modal .nav-link, .feature-info-modal p, .feature-info-modal li { font-family:"Poppins", sans-serif; }
     .feature-info-modal .modal-content { border:0; border-radius:24px; overflow:hidden; box-shadow:0 26px 70px rgba(15,118,110,.24); }
-    .feature-info-modal .modal-header { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border-bottom:0; padding:22px 24px; }
-    .feature-info-modal .modal-title { font-weight:850; letter-spacing:0; }
+    .feature-info-modal .modal-header { background:linear-gradient(135deg, var(--primary, #0f766e), var(--dark, #115e59)); color:#fff; border-bottom:0; padding: 16px 22px; }
+    .feature-info-modal .modal-title { font-weight:850; letter-spacing:0; color:#fff; }
     .feature-info-modal .modal-body { background:#f8fbff; padding:24px; }
     .feature-info-modal .nav-pills { gap:8px; margin-bottom:18px; }
     .feature-info-modal .nav-pills .nav-link { border-radius:999px; color:var(--primary); background:#ecfdf5; font-weight:850; padding:8px 14px; }
@@ -79,7 +79,7 @@
             </div>
             <p class="template-subtitle">Preview templates available to {{ institute.name }} and choose the institute default print design.</p>
         </div>
-        <a href="javascript:void(0);" data-url="{% url 'institute_admin:print_template_create' %}" class="btn-template" onclick="openTemplateWindow(this)">
+        <a href="{% url 'institute_admin:print_template_create' %}" data-url="{% url 'institute_admin:print_template_create' %}" data-ucm-modal="true" data-modal-size="lg" data-modal-title="Upload Custom Print Template" class="btn-template" onclick="return openTemplateWindow(this)">
             <i class="bi bi-cloud-arrow-up"></i> Upload Custom Template
         </a>
     </div>
@@ -176,7 +176,7 @@
     {% endfor %}
 </main>
 
-<div class="modal fade feature-info-modal" id="printTemplateFeatureInfoModal" tabindex="-1" aria-labelledby="printTemplateFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="printTemplateFeatureInfoModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="printTemplateFeatureInfoModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -247,8 +247,14 @@
 
 <script>
     function openTemplateWindow(element, customWidth = 860, customHeight = 680) {
-        const url = element.dataset.url;
-        if (!url) return;
+        const url = element.dataset ? element.dataset.url : null;
+        if (!url) return false;
+        if (window.UcmFormModal) {
+            return window.UcmFormModal.open(url, {
+                size: (element.dataset && element.dataset.modalSize) || "lg",
+                title: (element.dataset && element.dataset.modalTitle) || (element.getAttribute("title") || "")
+            });
+        }
         const availableWidth = window.screen.availWidth || window.innerWidth;
         const availableHeight = window.screen.availHeight || window.innerHeight;
         const popupWidth = Math.min(customWidth, Math.max(340, availableWidth - 32));
@@ -269,6 +275,7 @@
         ].join(",");
         const templateWindow = window.open(url, "printTemplateWindow", features);
         if (templateWindow) templateWindow.focus();
+        return false;
     }
 </script>
 {% endblock content %}

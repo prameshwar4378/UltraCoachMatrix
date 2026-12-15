@@ -48,9 +48,13 @@
     <div class="page-toolbar d-flex justify-content-between align-items-center">
         <div>
             <h2 class="page-title">Homework Planner</h2>
-            <p class="page-subtitle">Create work for assigned batches with separate subject and course details.</p>
+            <p class="page-subtitle">Create work for assigned divisions with separate subject and class details.</p>
         </div>
-        <a href="javascript:void(0);" data-url="{% url 'teacher:homework_create' %}" class="btn btn-gradient" onclick="openHomeworkWindow(this)">
+        <a href="javascript:void(0);"
+           data-url="{% url 'teacher:homework_create' %}"
+           data-modal-title="Create Homework"
+           class="btn btn-gradient"
+           onclick="return openHomeworkWindow(this);">
             <i class="bi bi-plus-circle"></i> New Homework
         </a>
     </div>
@@ -74,11 +78,11 @@
     <div class="filter-panel">
         <form method="get" class="row g-3">
             <div class="col-lg-3 col-md-6">
-                <label class="form-label">Batch</label>
+                <label class="form-label">Division</label>
                 <select name="batch" class="form-select">
-                    <option value="">All Batches</option>
+                    <option value="">All Divisions</option>
                     {% for batch in batches %}
-                        <option value="{{ batch.pk }}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
+                        <option value="{{ batch.pk }}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.label_with_class }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -92,9 +96,9 @@
                 </select>
             </div>
             <div class="col-lg-2 col-md-6">
-                <label class="form-label">Course</label>
+                <label class="form-label">Class</label>
                 <select name="course" class="form-select">
-                    <option value="">All Courses</option>
+                    <option value="">All Classes</option>
                     {% for course in courses %}
                         <option value="{{ course.pk }}" {% if course_filter == course.pk|stringformat:"s" %}selected{% endif %}>{{ course.name }}</option>
                     {% endfor %}
@@ -102,7 +106,7 @@
             </div>
             <div class="col-lg-3 col-md-12">
                 <label class="form-label">Search</label>
-                <input type="text" name="search" class="form-control" placeholder="Search homework, batch, subject..." value="{{ search_query }}">
+                <input type="text" name="search" class="form-control" placeholder="Search homework, division, subject..." value="{{ search_query }}">
             </div>
             <div class="col-lg-2 col-md-12 d-flex align-items-end gap-2">
                 <button type="submit" class="btn btn-gradient"><i class="bi bi-search"></i> Filter</button>
@@ -114,16 +118,16 @@
     <div class="table-card">
         <div class="table-header">
             <h5><i class="bi bi-list-task me-1"></i> Homework Records</h5>
-            <span class="text-muted small">Batch and subject wise assignments</span>
+            <span class="text-muted small">Division and subject wise assignments</span>
         </div>
         <div class="table-responsive">
             <table class="table table-modern align-middle">
                 <thead>
                     <tr>
                         <th>Homework</th>
-                        <th>Batch</th>
+                        <th>Division</th>
                         <th>Subject</th>
-                        <th>Course</th>
+                        <th>Class</th>
                         <th>Documents</th>
                         <th>Due Date</th>
                         <th>Created By</th>
@@ -157,7 +161,12 @@
                             {% endif %}
                         </td>
                         <td class="text-end">
-                            <a href="javascript:void(0);" data-url="{% url 'teacher:homework_update' homework.pk %}" class="btn btn-sm btn-outline-warning action-btn" onclick="openHomeworkWindow(this)" title="Edit"><i class="bi bi-pencil-square"></i></a>
+                            <a href="javascript:void(0);"
+                               data-url="{% url 'teacher:homework_update' homework.pk %}"
+                               data-modal-title="Edit Homework"
+                               class="btn btn-sm btn-outline-warning action-btn"
+                               onclick="return openHomeworkWindow(this);"
+                               title="Edit"><i class="bi bi-pencil-square"></i></a>
                             <button type="button" class="btn btn-sm btn-outline-danger action-btn" data-delete-url="{% url 'teacher:homework_delete' homework.pk %}" data-homework-title="{{ homework.title }}" onclick="openDeleteHomeworkModal(this)" title="Delete"><i class="bi bi-trash"></i></button>
                         </td>
                     </tr>
@@ -170,7 +179,7 @@
     </div>
 </main>
 
-<div class="modal fade" id="deleteHomeworkModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="deleteHomeworkModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-danger text-white">
@@ -193,28 +202,29 @@
 </div>
 
 <script>
-    function openHomeworkWindow(element, customWidth = 900, customHeight = 720) {
-        const url = element.dataset.url;
-        const left = Math.max(0, (window.screen.width - customWidth) / 2);
-        const top = Math.max(0, (window.screen.height - customHeight) / 2);
-        const features = [`width=${customWidth}`, `height=${customHeight}`, `left=${left}`, `top=${top}`, 'scrollbars=yes', 'resizable=yes', 'location=no', 'menubar=no', 'toolbar=no', 'status=no'].join(',');
-        const newWindow = window.open(url, "homeworkWindow", features);
-        if (newWindow) {
-            newWindow.focus();
-            const checkWindow = setInterval(function () {
-                if (newWindow.closed) {
-                    clearInterval(checkWindow);
-                    window.location.reload();
-                }
-            }, 500);
+    function openHomeworkWindow(element) {
+        const url = element?.dataset?.url;
+        if (!url) return false;
+
+        if (window.UcmFormModal && typeof window.UcmFormModal.open === "function") {
+            window.UcmFormModal.open(url, {
+                size: "lg",
+                title: element.dataset.modalTitle || "Homework Form"
+            });
+            return false;
         }
+
+        window.location.href = url;
         return false;
     }
 
     function openDeleteHomeworkModal(button) {
         document.getElementById("deleteHomeworkForm").action = button.dataset.deleteUrl;
         document.getElementById("deleteHomeworkTitle").textContent = button.dataset.homeworkTitle || "This homework";
-        const modal = new bootstrap.Modal(document.getElementById("deleteHomeworkModal"));
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById("deleteHomeworkModal"), {
+            backdrop: "static",
+            keyboard: false
+        });
         modal.show();
     }
 </script>

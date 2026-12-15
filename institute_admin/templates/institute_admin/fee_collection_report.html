@@ -287,13 +287,11 @@
     }
 
     .fees-filter .choices__inner {
-        position: relative;
-        z-index: 2;
         min-height: 46px;
         border: 1px solid rgba(148, 163, 184, 0.55);
-        border-radius: 0;
+        border-radius: 14px;
         background: #fff;
-        padding: 7px 12px;
+        padding: 4px 36px 4px 12px;
         color: var(--ink);
         font-weight: 800;
     }
@@ -301,6 +299,7 @@
     .fees-filter .choices__list--dropdown,
     .fees-filter .choices__list[aria-expanded] {
         z-index: 15001;
+        border-radius: 14px;
         border-color: rgba(148, 163, 184, .42);
         box-shadow: 0 22px 55px rgba(15, 23, 42, .16);
     }
@@ -872,11 +871,11 @@
                     </select>
                 </div>
                 <div class="filter-field">
-                    <label for="id_batch">Batch</label>
+                    <label for="id_batch">Division</label>
                     <select id="id_batch" name="batch">
-                        <option value="">All batches</option>
+                        <option value="">All divisions</option>
                         {% for batch in batches %}
-                        <option value="{{ batch.pk }}" {% if filters.batch_id == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
+                        <option value="{{ batch.pk }}" {% if filters.batch_id == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.label_with_class }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -979,7 +978,7 @@
                     <div class="table-wrap">
                         <table class="fees-table">
                             <thead>
-                                <tr><th>Receipt</th><th>Status</th><th>Received Date</th><th>Received By</th><th>Student</th><th>Class</th><th>Batch</th><th>Invoice</th><th>Invoice Status</th><th>Mode</th><th class="text-end">Amount</th></tr>
+                                <tr><th>Receipt</th><th>Status</th><th>Received Date</th><th>Received By</th><th>Student</th><th>Class</th><th>Division</th><th>Invoice</th><th>Invoice Status</th><th>Mode</th><th class="text-end">Amount</th></tr>
                             </thead>
                             <tbody>
                                 {% for payment in receipt_lookup_rows %}
@@ -1025,7 +1024,7 @@
                 {% endif %}
                 <div class="panel-grid">
                     <div class="fees-panel">
-                        <div class="panel-head"><h2>Class / Batch Summary</h2><span>{{ class_summary_rows|length }} group{{ class_summary_rows|length|pluralize }}</span></div>
+                        <div class="panel-head"><h2>Class / Division Summary</h2><span>{{ class_summary_rows|length }} group{{ class_summary_rows|length|pluralize }}</span></div>
                         <div class="summary-list">
                             {% for row in class_summary_rows|slice:":8" %}
                             <div class="summary-row">
@@ -1043,7 +1042,7 @@
                         </div>
                     </div>
                     <div class="fees-panel">
-                        <div class="panel-head"><h2>Highest Pending Batches</h2><span>Batch-wise pending focus</span></div>
+                        <div class="panel-head"><h2>Highest Pending Divisions</h2><span>Division-wise pending focus</span></div>
                         <div class="summary-list">
                             {% for row in class_summary_rows|slice:":8" %}
                             <div class="summary-row">
@@ -1051,7 +1050,7 @@
                                 <b class="amount-negative">Rs. {{ row.pending|floatformat:2 }}</b>
                             </div>
                             {% empty %}
-                            <div class="empty-line">No batch pending data found.</div>
+                            <div class="empty-line">No division pending data found.</div>
                             {% endfor %}
                         </div>
                     </div>
@@ -1061,16 +1060,16 @@
             <section class="tab-pane fade" id="fees-class" role="tabpanel" aria-labelledby="fees-class-tab">
                 <div class="fees-panel">
                     <div class="panel-head">
-                        <h2>Batch Wise Fee Summary</h2>
+                        <h2>Division Wise Fee Summary</h2>
                         <a class="all-batches-export" href="?{{ all_batches_export_query }}">
-                            <i class="bi bi-file-earmark-excel"></i> Download All Batches Report
+                            <i class="bi bi-file-earmark-excel"></i> Download All Divisions Report
                         </a>
-                        <span>{{ class_summary_rows|length }} batch{{ class_summary_rows|length|pluralize:"es" }}</span>
+                        <span>{{ class_summary_rows|length }} division{{ class_summary_rows|length|pluralize }}</span>
                     </div>
                     <div class="table-wrap">
                         <table class="fees-table">
                             <thead>
-                                <tr><th>Class</th><th>Division / Batch</th><th class="text-end">Students</th><th class="text-end">Total Fees</th><th class="text-end">Total Collected</th><th class="text-end">Total Pending</th><th>Analysis</th><th class="text-end">Detail</th></tr>
+                                <tr><th>Class</th><th>Division</th><th class="text-end">Students</th><th class="text-end">Total Fees</th><th class="text-end">Total Collected</th><th class="text-end">Total Pending</th><th>Analysis</th><th class="text-end">Detail</th></tr>
                             </thead>
                             <tbody>
                                 {% for row in class_summary_rows %}
@@ -1092,7 +1091,7 @@
                                     </td>
                                 </tr>
                                 {% empty %}
-                                <tr><td colspan="8" class="empty-line">No batch fee rows found.</td></tr>
+                                <tr><td colspan="8" class="empty-line">No division fee rows found.</td></tr>
                                 {% endfor %}
                             </tbody>
                         </table>
@@ -1114,7 +1113,7 @@
                     <div class="table-wrap">
                         <table class="fees-table">
                             <thead>
-                                <tr><th>Date</th><th>Receipt</th><th>Status</th><th>Received By</th><th>Student</th><th>Class</th><th>Batch</th><th>Invoice</th><th>Mode</th><th class="text-end">Amount</th></tr>
+                                <tr><th>Date</th><th>Receipt</th><th>Status</th><th>Received By</th><th>Student</th><th>Class</th><th>Division</th><th>Invoice</th><th>Mode</th><th class="text-end">Amount</th></tr>
                             </thead>
                             <tbody>
                                 {% for payment in payment_rows %}
@@ -1198,7 +1197,7 @@
             <section class="tab-pane fade" id="fees-charts" role="tabpanel" aria-labelledby="fees-charts-tab">
                 <div class="panel-grid">
                     <div class="chart-panel">
-                        <div class="panel-head"><h2>Class-wise Paid vs Pending</h2><span>Follow-up priority by class/batch</span></div>
+                        <div class="panel-head"><h2>Class-wise Paid vs Pending</h2><span>Follow-up priority by class/division</span></div>
                         <div class="chart-list">
                             {% for row in class_summary_rows %}
                             <div class="chart-row">

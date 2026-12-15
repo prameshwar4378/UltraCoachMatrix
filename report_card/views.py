@@ -1873,7 +1873,7 @@ def allocation_create(request):
             ]
         batch = batches.filter(pk=selected_batch_id).first()
         if not batch:
-            bulk_errors.append("Please select a class / batch.")
+            bulk_errors.append("Please select a class / division.")
         if not posted_rows:
             bulk_errors.append("Please add at least one subject and teacher row.")
 

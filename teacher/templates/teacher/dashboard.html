@@ -349,7 +349,7 @@
       <div class="col-lg-7">
         <p class="mb-2 fw-semibold text-white-50">Teacher Workspace{% if selected_academic_year %} · {{ selected_academic_year }}{% endif %}</p>
         <h1>{{ teacher_name }}</h1>
-        <p class="subtext">Assigned batches, attendance, homework, exams, and results in one place.</p>
+        <p class="subtext">Assigned divisions, attendance, homework, exams, and results in one place.</p>
       </div>
       <div class="col-lg-5">
         <div class="quick-actions justify-content-lg-end">
@@ -357,7 +357,12 @@
             <i class="bi bi-calendar-check"></i>
             Attendance
           </a>
-          <a class="btn btn-outline-light fw-bold" href="{% url 'teacher:homework_create' %}" title="Create homework">
+          <a class="btn btn-outline-light fw-bold"
+             href="{% url 'teacher:homework_create' %}"
+             data-ucm-modal="true"
+             data-modal-size="lg"
+             data-modal-title="Create Homework"
+             title="Create homework">
             <i class="bi bi-journal-plus"></i>
             Homework
           </a>
@@ -379,7 +384,7 @@
       <div class="metric-card">
         <div>
           <div class="metric-top">
-            <span class="metric-label">Batches</span>
+            <span class="metric-label">Divisions</span>
             <span class="metric-icon tone-blue"><i class="bi bi-collection"></i></span>
           </div>
           <div class="metric-value">{{ batch_count }}</div>
@@ -515,7 +520,7 @@
 
   <section class="dashboard-panel mb-4">
     <div class="panel-heading">
-      <h2>Assigned Batches</h2>
+      <h2>Assigned Divisions</h2>
       <span class="mini-badge"><i class="bi bi-person-check"></i>{{ batch_count }} active</span>
     </div>
     {% if assigned_batches %}
@@ -525,7 +530,7 @@
             <h3>{{ batch.name }}</h3>
             <div class="batch-meta">
               <span><i class="bi bi-people"></i>{{ batch.active_students }} students</span>
-              <span><i class="bi bi-book"></i>{{ batch.course_total }} courses</span>
+              <span><i class="bi bi-book"></i>{{ batch.course_total }} classes</span>
               {% if batch.start_date %}
                 <span><i class="bi bi-calendar3"></i>{{ batch.start_date }}</span>
               {% endif %}
@@ -534,7 +539,7 @@
         {% endfor %}
       </div>
     {% else %}
-      <div class="empty-state">No assigned batches found.</div>
+      <div class="empty-state">No assigned divisions found.</div>
     {% endif %}
   </section>
 
@@ -564,7 +569,7 @@
             {% endfor %}
           </div>
         {% else %}
-          <div class="empty-state">No homework due in your assigned batches.</div>
+          <div class="empty-state">No homework due in your assigned divisions.</div>
         {% endif %}
       </div>
     </div>
@@ -596,7 +601,7 @@
             {% endfor %}
           </div>
         {% else %}
-          <div class="empty-state">No upcoming exams for your assigned batches.</div>
+          <div class="empty-state">No upcoming exams for your assigned divisions.</div>
         {% endif %}
       </div>
     </div>

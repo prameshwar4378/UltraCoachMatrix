@@ -726,6 +726,53 @@ class MobileHomeworkPlannerTests(TestCase):
             ).exists()
         )
 
+    def test_student_portal_and_mobile_apis_expose_division_with_class(self):
+        exam = Exam.objects.create(
+            academic_year=self.academic_year,
+            batch=self.batch,
+            course=self.math,
+            title="Division Label Exam",
+            exam_date=date(2026, 6, 12),
+            total_marks=20,
+            is_published=True,
+        )
+        expected_display = self.batch.label_with_class
+        expected_class_name = self.batch.class_names_label
+
+        self.client.login(username="student", password="password")
+        web_response = self.client.get(f"/student/exams/?academic_session_id={self.session.pk}")
+        self.assertContains(web_response, "<th>Division</th>", html=True)
+        self.assertContains(web_response, expected_display)
+
+        homework_data = self.client.get("/api/mobile/homework/", **self.auth_headers()).json()
+        self.assertEqual(homework_data["batch_wise"][0]["name"], "Morning")
+        self.assertEqual(homework_data["batch_wise"][0]["display_name"], expected_display)
+        self.assertEqual(homework_data["batch_wise"][0]["class_name"], expected_class_name)
+
+        attendance_data = self.client.get(
+            "/api/mobile/attendance/?date_from=2026-05-01&date_to=2026-05-31",
+            **self.auth_headers(),
+        ).json()
+        self.assertEqual(attendance_data["batch_wise"][0]["name"], "Morning")
+        self.assertEqual(attendance_data["batch_wise"][0]["display_name"], expected_display)
+
+        exams_data = self.client.get("/api/mobile/exams/", **self.auth_headers()).json()
+        exam_item = next(item for item in exams_data["exams"] if item["id"] == exam.pk)
+        self.assertEqual(exam_item["batch"]["name"], "Morning")
+        self.assertEqual(exam_item["batch"]["display_name"], expected_display)
+
+        fees_data = self.client.get("/api/mobile/fees/", **self.auth_headers()).json()
+        self.assertEqual(fees_data["batch_wise"][0]["name"], "Morning")
+        self.assertEqual(fees_data["batch_wise"][0]["display_name"], expected_display)
+
+        profile_data = self.client.get("/api/mobile/profile/", **self.auth_headers()).json()
+        self.assertEqual(profile_data["enrollments"][0]["batch"]["name"], "Morning")
+        self.assertEqual(profile_data["enrollments"][0]["batch"]["display_name"], expected_display)
+
+        download_response = self.client.get("/api/mobile/homework/document/download/", **self.auth_headers())
+        self.assertEqual(download_response.status_code, 200)
+        self.assertContains(download_response, f"<strong>Division:</strong> {expected_display}")
+
 
 class MobilePushNotificationTests(TestCase):
     def setUp(self):

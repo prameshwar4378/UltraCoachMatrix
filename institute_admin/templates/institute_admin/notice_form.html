@@ -5,196 +5,236 @@
     <meta charset="UTF-8">
     <title>{{ title }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
     <link rel="stylesheet" href="{% static 'css/student-autocomplete.css' %}">
-    <style>
-        :root { --primary:#0f766e; --dark:#115e59; --soft:#f0fdfa; --line:#ccfbf1; --ink:#0f172a; --muted:#64748b; }
-        body { min-height:100vh; margin:0; padding:20px; background:linear-gradient(135deg,#f8fafc,#ecfeff); font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color:var(--ink); }
-        .form-container { max-width:940px; margin:0 auto; background:#fff; border-radius:18px; overflow:hidden; box-shadow:0 22px 70px rgba(15,23,42,.14); }
-        .form-header { padding:28px 34px; color:#fff; background:linear-gradient(135deg,var(--primary),var(--dark)); }
-        .form-header h1 { margin:0 0 6px; font-size:1.9rem; font-weight:950; }
-        .form-header p { margin:0; opacity:.92; font-weight:650; }
-        .form-body { padding:30px; }
-        .form-section { background:var(--soft); border-left:5px solid var(--primary); border-radius:14px; padding:22px; margin-bottom:24px; }
-        .section-title { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
-        .section-title-icon { width:46px; height:46px; border-radius:12px; background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.25rem; flex:0 0 auto; }
-        .section-title h3 { margin:0; font-weight:900; }
-        .section-title p { margin:4px 0 0; color:var(--muted); font-weight:650; }
-        .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
-        .span-2 { grid-column:1 / -1; }
-        .form-label { font-weight:800; margin-bottom:8px; display:flex; align-items:center; gap:8px; }
-        .form-label i { color:var(--primary); }
-        .form-control, .form-select { border:2px solid var(--line); border-radius:10px; padding:11px 13px; background:#fff; }
-        select[multiple] { min-height:126px; }
-        .editor-shell { border:2px solid var(--line); border-radius:12px; background:#fff; overflow:hidden; }
-        .editor-toolbar { display:flex; flex-wrap:wrap; gap:6px; padding:10px; border-bottom:1px solid var(--line); background:#fff; }
-        .tool-btn { width:34px; height:34px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--primary); display:inline-flex; align-items:center; justify-content:center; }
-        .tool-btn:hover { background:var(--soft); }
-        .color-tool { width:34px; height:34px; border:1px solid var(--line); border-radius:8px; padding:4px; background:#fff; }
-        .editor-area { min-height:180px; padding:14px; outline:none; line-height:1.55; background:#fff; }
-        .editor-area:empty:before { content:"Write notice message here..."; color:#94a3b8; }
-        .checks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
-        .check-card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; gap:10px; align-items:center; font-weight:800; }
-        .form-actions { border-top:1px solid #e2e8f0; padding-top:22px; display:flex; justify-content:space-between; gap:18px; align-items:center; }
-        .btn { padding:11px 20px; border-radius:10px; font-weight:800; display:inline-flex; align-items:center; gap:8px; }
-        .btn-primary { background:linear-gradient(135deg,var(--primary),var(--dark)); border:0; }
-        .btn-secondary { background:#fff; color:var(--muted); border:2px solid var(--line); }
-        .errorlist { color:#dc2626; margin:7px 0 0; font-weight:750; }
-        @media(max-width:768px){ body{ padding:10px; } .form-header,.form-body{ padding:22px 16px; } .form-grid,.checks{ grid-template-columns:1fr; } .span-2{ grid-column:auto; } .form-actions{ flex-direction:column; align-items:stretch; } .btn{ width:100%; justify-content:center; } }
-    </style>
+    <link rel="stylesheet" href="{% static 'css/ucm-form-modal.css' %}?v=20261213-13">
 </head>
-<body>
-<div class="form-container">
-    <div class="form-header">
-        <h1><i class="bi bi-megaphone me-2"></i>{{ title }}</h1>
-        <p>{{ subtitle }}</p>
-    </div>
-    <form method="POST" class="form-body" id="noticeForm">
-        {% csrf_token %}
-        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
 
-        <div class="form-section">
-            <div class="section-title">
-                <div class="section-title-icon"><i class="bi bi-card-heading"></i></div>
-                <div>
-                    <h3>Notice Content</h3>
-                    <p>Keep the message clean because the same record can be used by the Android app.</p>
+<body class="ucm-modal-page" data-ucm-page-backdrop>
+<div class="ucm-modal-dialog is-xl" data-ucm-page-dialog data-ucm-theme="teal">
+    <div class="ucm-modal-root" data-ucm-modal-root>
+        <div class="ucm-modal-head">
+            <div class="ucm-modal-head-copy">
+                <div class="ucm-modal-title-row">
+                    <span class="ucm-modal-badge" aria-hidden="true">
+                        {% if "Edit" in title %}
+                            <i class="bi bi-pencil-square"></i>
+                        {% else %}
+                            +
+                        {% endif %}
+                    </span>
+                    <h3 class="ucm-modal-title">{{ title }}</h3>
                 </div>
+                {% if subtitle %}
+                    <p class="ucm-modal-subtitle">{{ subtitle }}</p>
+                {% endif %}
             </div>
-            <div class="form-grid">
-                <div class="span-2">
-                    <label class="form-label"><i class="bi bi-type"></i> Title</label>
-                    {{ form.title }}{{ form.title.errors }}
-                </div>
-                <div>
-                    <label class="form-label"><i class="bi bi-people"></i> Audience</label>
-                    {{ form.audience }}{{ form.audience.errors }}
-                </div>
-                <div>
-                    <label class="form-label"><i class="bi bi-bookmark"></i> Category</label>
-                    {{ form.category }}{{ form.category.errors }}
-                </div>
-                <div>
-                    <label class="form-label"><i class="bi bi-flag"></i> Priority</label>
-                    {{ form.priority }}{{ form.priority.errors }}
-                </div>
-                <div class="span-2">
-                    <label class="form-label"><i class="bi bi-card-text"></i> Message</label>
-                    {{ form.message }}{{ form.message.errors }}
-                    <div class="editor-shell">
-                        <div class="editor-toolbar" aria-label="Notice formatting toolbar">
-                            <button type="button" class="tool-btn" data-command="bold" title="Bold"><i class="bi bi-type-bold"></i></button>
-                            <button type="button" class="tool-btn" data-command="italic" title="Italic"><i class="bi bi-type-italic"></i></button>
-                            <button type="button" class="tool-btn" data-command="underline" title="Underline"><i class="bi bi-type-underline"></i></button>
-                            <button type="button" class="tool-btn" data-command="insertUnorderedList" title="Bullet List"><i class="bi bi-list-ul"></i></button>
-                            <button type="button" class="tool-btn" data-command="insertOrderedList" title="Number List"><i class="bi bi-list-ol"></i></button>
-                            <button type="button" class="tool-btn" data-command="justifyLeft" title="Align Left"><i class="bi bi-text-left"></i></button>
-                            <button type="button" class="tool-btn" data-command="justifyCenter" title="Align Center"><i class="bi bi-text-center"></i></button>
-                            <button type="button" class="tool-btn" data-command="justifyRight" title="Align Right"><i class="bi bi-text-right"></i></button>
-                            <input type="color" class="color-tool" id="textColorTool" value="#0f172a" title="Text Color">
-                            <button type="button" class="tool-btn" data-command="removeFormat" title="Clear Formatting"><i class="bi bi-eraser"></i></button>
+            <a href="{% url 'institute_admin:notice_list' %}" class="ucm-modal-close" aria-label="Close" title="Close">✕</a>
+        </div>
+
+        <form method="POST" class="ucm-modal-form" id="noticeForm" novalidate>
+            {% csrf_token %}
+
+            <div class="ucm-modal-body" data-ucm-modal-scroll>
+                {% if form.non_field_errors %}
+                    <div class="ucm-modal-alert-error">
+                        <i class="bi bi-exclamation-circle-fill"></i>
+                        <span>{{ form.non_field_errors|join:", " }}</span>
+                    </div>
+                {% endif %}
+
+                <div class="d-grid gap-3">
+                    <div class="ucm-section-card">
+                        <div class="ucm-section-head">
+                            <span class="ucm-section-head-icon"><i class="bi bi-card-heading"></i></span>
+                            <div>
+                                <strong>Notice Content</strong>
+                                <small>Created once for web and Android notification feeds.</small>
+                            </div>
                         </div>
-                        <div class="editor-area" id="messageEditor" contenteditable="true"></div>
+                        <div class="ucm-form-grid">
+                            <div class="ucm-field-group ucm-col-full">
+                                <label class="ucm-field-label" for="{{ form.title.id_for_label }}">Title<span class="ucm-req">*</span></label>
+                                {{ form.title }}{{ form.title.errors }}
+                            </div>
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.audience.id_for_label }}">Audience</label>
+                                {{ form.audience }}{{ form.audience.errors }}
+                            </div>
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.category.id_for_label }}">Category</label>
+                                {{ form.category }}{{ form.category.errors }}
+                            </div>
+                            <div class="ucm-field-group ucm-col-full">
+                                <label class="ucm-field-label" for="{{ form.priority.id_for_label }}">Priority</label>
+                                {{ form.priority }}{{ form.priority.errors }}
+                            </div>
+                            <div class="ucm-field-group ucm-col-full">
+                                <label class="ucm-field-label" for="messageEditor">Message</label>
+                                {{ form.message }}{{ form.message.errors }}
+                                <div class="ucm-editor-shell">
+                                    <div class="ucm-editor-toolbar" aria-label="Notice formatting toolbar">
+                                        <button type="button" class="ucm-tool-btn" data-command="bold" title="Bold"><i class="bi bi-type-bold"></i></button>
+                                        <button type="button" class="ucm-tool-btn" data-command="italic" title="Italic"><i class="bi bi-type-italic"></i></button>
+                                        <button type="button" class="ucm-tool-btn" data-command="underline" title="Underline"><i class="bi bi-type-underline"></i></button>
+                                        <button type="button" class="ucm-tool-btn" data-command="insertUnorderedList" title="Bullet List"><i class="bi bi-list-ul"></i></button>
+                                        <button type="button" class="ucm-tool-btn" data-command="insertOrderedList" title="Number List"><i class="bi bi-list-ol"></i></button>
+                                        <button type="button" class="ucm-tool-btn" data-command="justifyLeft" title="Align Left"><i class="bi bi-text-left"></i></button>
+                                        <button type="button" class="ucm-tool-btn" data-command="justifyCenter" title="Align Center"><i class="bi bi-text-center"></i></button>
+                                        <button type="button" class="ucm-tool-btn" data-command="justifyRight" title="Align Right"><i class="bi bi-text-right"></i></button>
+                                        <input type="color" class="ucm-color-tool" id="textColorTool" value="#0f172a" title="Text Color">
+                                        <button type="button" class="ucm-tool-btn" data-command="removeFormat" title="Clear Formatting"><i class="bi bi-eraser"></i></button>
+                                    </div>
+                                    <div class="ucm-editor-area" id="messageEditor" contenteditable="true" data-placeholder="Write notice message here..."></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ucm-section-card">
+                        <div class="ucm-section-head">
+                            <span class="ucm-section-head-icon"><i class="bi bi-bullseye"></i></span>
+                            <div>
+                                <strong>Targeting</strong>
+                                <small>Leave blank to send to the entire selected audience.</small>
+                            </div>
+                        </div>
+                        <div class="ucm-form-grid">
+                            <div class="ucm-field-group" data-ucm-placeholder="--- Select Division ---">
+                                <label class="ucm-field-label" for="{{ form.target_batches.id_for_label }}">Divisions</label>
+                                {{ form.target_batches }}{{ form.target_batches.errors }}
+                            </div>
+                            <div class="ucm-field-group" data-ucm-placeholder="--- Select Class ---">
+                                <label class="ucm-field-label" for="{{ form.target_courses.id_for_label }}">Classes</label>
+                                {{ form.target_courses }}{{ form.target_courses.errors }}
+                            </div>
+                            <div class="ucm-field-group ucm-col-full">
+                                <label class="ucm-field-label" for="{{ form.target_students.id_for_label }}">Specific Students</label>
+                                {{ form.target_students }}{{ form.target_students.errors }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ucm-section-card">
+                        <div class="ucm-section-head">
+                            <span class="ucm-section-head-icon"><i class="bi bi-calendar2-check"></i></span>
+                            <div>
+                                <strong>Publishing</strong>
+                                <small>Optional schedule and expiry window.</small>
+                            </div>
+                        </div>
+                        <div class="ucm-form-grid">
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.publish_at.id_for_label }}">Publish At</label>
+                                {{ form.publish_at }}{{ form.publish_at.errors }}
+                            </div>
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.expires_at.id_for_label }}">Expires At</label>
+                                {{ form.expires_at }}{{ form.expires_at.errors }}
+                            </div>
+                            <div class="ucm-field-group ucm-col-full">
+                                <div class="ucm-student-grid">
+                                    <label class="ucm-check-card" for="{{ form.is_published.id_for_label }}">
+                                        {{ form.is_published }} <span>Published</span>
+                                    </label>
+                                    <label class="ucm-check-card" for="{{ form.push_to_app.id_for_label }}">
+                                        {{ form.push_to_app }} <span>Push to App</span>
+                                    </label>
+                                    <label class="ucm-check-card" for="{{ form.pin_on_top.id_for_label }}">
+                                        {{ form.pin_on_top }} <span>Pin on Top</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <div class="form-section">
-            <div class="section-title">
-                <div class="section-title-icon"><i class="bi bi-bullseye"></i></div>
-                <div>
-                    <h3>Targeting</h3>
-                    <p>Leave these blank to send to the whole selected audience.</p>
-                </div>
+            <div class="ucm-modal-foot">
+                <a href="{% url 'institute_admin:notice_list' %}" class="ucm-btn-cancel ucm-modal-cancel">Cancel</a>
+                <button type="submit" class="ucm-btn-submit">{{ button_text }}</button>
             </div>
-            <div class="form-grid">
-                <div>
-                    <label class="form-label"><i class="bi bi-collection"></i> Batches</label>
-                    {{ form.target_batches }}{{ form.target_batches.errors }}
-                </div>
-                <div>
-                    <label class="form-label"><i class="bi bi-book"></i> Courses</label>
-                    {{ form.target_courses }}{{ form.target_courses.errors }}
-                </div>
-                <div class="span-2">
-                    <label class="form-label"><i class="bi bi-person-lines-fill"></i> Specific Students</label>
-                    {{ form.target_students }}{{ form.target_students.errors }}
-                </div>
-            </div>
-        </div>
+        </form>
 
-        <div class="form-section">
-            <div class="section-title">
-                <div class="section-title-icon"><i class="bi bi-calendar2-check"></i></div>
-                <div>
-                    <h3>Publishing</h3>
-                    <p>Use schedule and expiry when a notice should appear only during a time window.</p>
-                </div>
-            </div>
-            <div class="form-grid">
-                <div>
-                    <label class="form-label"><i class="bi bi-clock"></i> Publish At</label>
-                    {{ form.publish_at }}{{ form.publish_at.errors }}
-                </div>
-                <div>
-                    <label class="form-label"><i class="bi bi-hourglass-bottom"></i> Expires At</label>
-                    {{ form.expires_at }}{{ form.expires_at.errors }}
-                </div>
-                <div class="span-2 checks">
-                    <label class="check-card">{{ form.is_published }} Published</label>
-                    <label class="check-card">{{ form.push_to_app }} Push to App</label>
-                    <label class="check-card">{{ form.pin_on_top }} Pin on Top</label>
-                </div>
-            </div>
-        </div>
+        <script data-ucm-modal-script>
+            (function () {
+                const current = document.currentScript;
+                const root = (current && current.closest("[data-ucm-modal-root]"))
+                    || document.querySelector("#ucmFormModalDialog [data-ucm-modal-root]")
+                    || document.querySelector("[data-ucm-modal-root]")
+                    || document;
 
-        <div class="form-actions">
-            <div class="text-muted"><i class="bi bi-phone me-1"></i> This structure is ready for student/parent app notification feeds.</div>
-            <div class="d-flex gap-3">
-                <button type="button" class="btn btn-secondary" onclick="window.close()"><i class="bi bi-x-circle"></i> Cancel</button>
-                <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> {{ button_text }}</button>
-            </div>
-        </div>
-    </form>
+                const noticeForm = root.querySelector("#noticeForm");
+                if (!noticeForm || noticeForm.dataset.ucmNoticeReady === "true") return;
+                noticeForm.dataset.ucmNoticeReady = "true";
+
+                const messageInput = root.querySelector("#id_message");
+                const messageEditor = root.querySelector("#messageEditor");
+                const textColorTool = root.querySelector("#textColorTool");
+
+                function normalizeDateTimeLocal(input) {
+                    if (!input || !input.value || input.value.indexOf(" ") === -1) return;
+                    input.value = input.value.replace(" ", "T").slice(0, 16);
+                }
+
+                normalizeDateTimeLocal(root.querySelector("#id_publish_at"));
+                normalizeDateTimeLocal(root.querySelector("#id_expires_at"));
+
+                if (messageInput && messageEditor) {
+                    messageEditor.innerHTML = messageInput.value || "";
+                    root.querySelectorAll("[data-command]").forEach(function (button) {
+                        button.addEventListener("click", function () {
+                            messageEditor.focus();
+                            document.execCommand(button.dataset.command, false, null);
+                        });
+                    });
+                    if (textColorTool) {
+                        textColorTool.addEventListener("input", function () {
+                            messageEditor.focus();
+                            document.execCommand("foreColor", false, textColorTool.value);
+                        });
+                    }
+                    noticeForm.addEventListener("submit", function () {
+                        messageInput.value = messageEditor.innerHTML;
+                    });
+                }
+            })();
+        </script>
+    </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+<script src="{% static 'js/ucm-select.js' %}?v=20261213-13"></script>
 <script src="{% static 'js/student-autocomplete.js' %}"></script>
-<script>
-    const noticeForm = document.getElementById("noticeForm");
-    const messageInput = document.getElementById("id_message");
-    const messageEditor = document.getElementById("messageEditor");
-    const textColorTool = document.getElementById("textColorTool");
-
-    function normalizeDateTimeLocal(input) {
-        if (!input || !input.value || input.value.indexOf(" ") === -1) {
-            return;
-        }
-        input.value = input.value.replace(" ", "T").slice(0, 16);
-    }
-
-    normalizeDateTimeLocal(document.getElementById("id_publish_at"));
-    normalizeDateTimeLocal(document.getElementById("id_expires_at"));
-
-    if (messageInput && messageEditor) {
-        messageEditor.innerHTML = messageInput.value || "";
-        document.querySelectorAll("[data-command]").forEach(function (button) {
-            button.addEventListener("click", function () {
-                messageEditor.focus();
-                document.execCommand(button.dataset.command, false, null);
-            });
-        });
-        if (textColorTool) {
-            textColorTool.addEventListener("input", function () {
-                messageEditor.focus();
-                document.execCommand("foreColor", false, textColorTool.value);
-            });
-        }
-        noticeForm.addEventListener("submit", function () {
-            messageInput.value = messageEditor.innerHTML;
-        });
-    }
-</script>
 <script src="/static/js/form-submit-lock.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        if (!document.getElementById("ucmFormModalDialog")) {
+            document.querySelectorAll(".ucm-modal-close, .ucm-modal-cancel").forEach(function (el) {
+                el.addEventListener("click", function (event) {
+                    if (window.opener && !window.opener.closed) {
+                        event.preventDefault();
+                        window.close();
+                    }
+                });
+            });
+        }
+
+        var backdrop = document.querySelector("[data-ucm-page-backdrop]");
+        var dialog = document.querySelector("[data-ucm-page-dialog]");
+        if (backdrop && dialog) {
+            backdrop.addEventListener("click", function (event) {
+                if (event.target === backdrop) {
+                    dialog.classList.remove("is-nudged");
+                    void dialog.offsetWidth;
+                    dialog.classList.add("is-nudged");
+                }
+            });
+        }
+    });
+</script>
 </body>
 </html>

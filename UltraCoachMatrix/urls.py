@@ -106,6 +106,7 @@ urlpatterns = [
     path('', include('accountant.urls')),
     path('', include(super_admin_urls)),
     path('', include(website_urls)),
+    path('api/v1/', include('api_v1.urls')),
     path('admin/', admin.site.urls),
 ]
 

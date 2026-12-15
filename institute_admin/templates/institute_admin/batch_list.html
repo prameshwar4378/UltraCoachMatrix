@@ -1,6 +1,6 @@
 {% extends "institute_admin/base.html" %}
 
-{% block title %}Batch Setup{% endblock title %}
+{% block title %}Division Setup{% endblock title %}
 
 {% block content %}
 <style>
@@ -101,17 +101,17 @@
     }
 
     .feature-info-btn {
-        width: 38px;
-        height: 38px;
+        width: 24px;
+        height: 24px;
         border-radius: 50%;
-        border: 0;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        border: 0; padding: 0; line-height: 1; flex: 0 0 auto;
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1rem;
-        box-shadow: 0 12px 24px rgba(7, 61, 102, 0.26);
+        font-size: .74rem;
+        box-shadow: 0 4px 10px rgba(49, 46, 129, .22);
         position: relative;
         z-index: 1;
         transition: transform .18s ease, box-shadow .18s ease;
@@ -120,14 +120,48 @@
     .feature-info-btn:hover,
     .feature-info-btn:focus {
         color: #fff;
-        transform: translateY(-2px);
-        box-shadow: 0 16px 30px rgba(7, 61, 102, 0.32);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(49, 46, 129, .28);
     }
 
     .page-subtitle {
         color: var(--muted);
         margin: 8px 0 0;
         font-weight: 500;
+    }
+
+    .batch-toolbar-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .btn-copy-session {
+        background: #ffffff;
+        color: var(--primary-dark);
+        border: 1.5px solid rgba(79, 70, 229, 0.35);
+        border-radius: 14px;
+        padding: 11px 16px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+        transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+    }
+
+    .btn-copy-session:hover,
+    .btn-copy-session:focus {
+        color: var(--primary-dark);
+        background: var(--primary-soft);
+        border-color: var(--primary);
+        transform: translateY(-2px);
+        box-shadow: 0 12px 26px rgba(79, 70, 229, 0.16);
     }
 
     .btn-gradient {
@@ -252,12 +286,11 @@
         box-shadow: 0 0 0 .22rem rgba(79, 70, 229, 0.12);
     }
 
-    .form-select {
+    .form-select:not(.choices__input) {
         position: relative;
         z-index: 30;
-        appearance: auto;
-        -webkit-appearance: menulist;
-        background-color: #fff !important;
+        padding-right: 2.5rem;
+        background-color: #fff;
         cursor: pointer;
     }
 
@@ -417,20 +450,19 @@
         border: 0;
         border-radius: 24px;
         overflow: hidden;
-        box-shadow: 0 26px 70px rgba(7, 61, 102, 0.24);
+        box-shadow: 0 26px 70px rgba(49, 46, 129, 0.24);
     }
 
     .feature-info-modal .modal-header {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         border-bottom: 0;
-        padding: 22px 24px;
+        padding: 16px 22px;
     }
 
     .feature-info-modal .modal-title {
         font-weight: 800;
-        letter-spacing: 0;
-    }
+        letter-spacing: 0; color: #ffffff; }
 
     .feature-info-modal .modal-body {
         background: #f8fbff;
@@ -444,20 +476,20 @@
 
     .feature-info-modal .nav-pills .nav-link {
         border-radius: 999px;
-        color: #073D66;
-        background: #eaf3fb;
+        color: #312e81;
+        background: #eef2ff;
         font-weight: 800;
         padding: 8px 14px;
     }
 
     .feature-info-modal .nav-pills .nav-link.active {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
     }
 
     .feature-info-panel {
         background: #fff;
-        border: 1px solid rgba(22, 105, 168, 0.16);
+        border: 1px solid rgba(79, 70, 229, 0.16);
         border-radius: 18px;
         padding: 20px;
     }
@@ -480,14 +512,14 @@
     }
 
     .feature-info-modal .modal-footer {
-        border-top: 1px solid rgba(22, 105, 168, 0.12);
+        border-top: 1px solid rgba(79, 70, 229, 0.12);
         background: #fff;
     }
 
     .feature-info-close {
         border: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         font-weight: 800;
         padding: 10px 18px;
@@ -521,7 +553,10 @@
             gap: 14px;
         }
 
+        .batch-toolbar-actions,
+        .batch-toolbar-actions .btn,
         .btn-gradient,
+        .btn-copy-session,
         .filter-panel .btn {
             width: 100%;
         }
@@ -536,11 +571,11 @@
 
 <main id="main" class="main batch-page">
     <div class="pagetitle">
-        <h1>Batch Setup</h1>
+        <h1>Division Setup</h1>
         <nav>
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="{% url 'school_dashboard' %}">Home</a></li>
-                <li class="breadcrumb-item active">Batches</li>
+                <li class="breadcrumb-item active">Divisions</li>
             </ol>
         </nav>
     </div>
@@ -548,25 +583,37 @@
     <div class="page-toolbar d-flex justify-content-between align-items-center">
         <div>
             <div class="batch-title-row">
-                <h2 class="page-title">Batch Management</h2>
+                <h2 class="page-title">Division Management</h2>
                 <button type="button"
                         class="feature-info-btn"
                         data-bs-toggle="modal"
                         data-bs-target="#batchFeatureInfoModal"
-                        aria-label="Batch Management information"
-                        title="About Batch Management">
+                        aria-label="Division Management information"
+                        title="About Division Management">
                     <i class="bi bi-info-lg"></i>
                 </button>
             </div>
-            <p class="page-subtitle">Create batches, connect them to courses and assign teachers.</p>
+            <p class="page-subtitle">Create divisions, connect them to classes and assign teachers.</p>
         </div>
 
-        <a href="javascript:void(0);"
-           data-url="{% url 'institute_admin:batch_create' %}"
-           class="btn btn-gradient"
-           onclick="openBatchWindow(this)">
-            <i class="bi bi-plus-circle"></i> New Batch
-        </a>
+        <div class="batch-toolbar-actions">
+            <a href="javascript:void(0);"
+               data-url="{% url 'institute_admin:batch_copy_from_session' %}"
+               data-modal-title="Copy Divisions from Session"
+               data-modal-size="xl"
+               class="btn btn-copy-session"
+               onclick="return openBatchWindow(this);">
+                <i class="bi bi-files"></i> Copy from Session
+            </a>
+
+            <a href="javascript:void(0);"
+               data-url="{% url 'institute_admin:batch_create' %}"
+               data-modal-title="Create Division"
+               class="btn btn-gradient"
+               onclick="return openBatchWindow(this);">
+                <i class="bi bi-plus-circle"></i> New Division
+            </a>
+        </div>
     </div>
 
     {% if messages %}
@@ -582,38 +629,38 @@
         <div class="stat-card">
             <div class="stat-icon"><i class="bi bi-collection"></i></div>
             <div class="stat-number">{{ total_batches }}</div>
-            <div class="stat-label">Total Batches</div>
+            <div class="stat-label">Total Divisions</div>
         </div>
 
         <div class="stat-card">
             <div class="stat-icon"><i class="bi bi-check-circle"></i></div>
             <div class="stat-number">{{ active_batches }}</div>
-            <div class="stat-label">Active Batches</div>
+            <div class="stat-label">Active Divisions</div>
         </div>
 
         <div class="stat-card">
             <div class="stat-icon"><i class="bi bi-x-circle"></i></div>
             <div class="stat-number">{{ inactive_batches }}</div>
-            <div class="stat-label">Inactive Batches</div>
+            <div class="stat-label">Inactive Divisions</div>
         </div>
 
         <div class="stat-card">
             <div class="stat-icon"><i class="bi bi-journal-bookmark"></i></div>
             <div class="stat-number">{{ total_courses }}</div>
-            <div class="stat-label">Available Courses</div>
+            <div class="stat-label">Available Classes</div>
         </div>
     </div>
 
     <div class="filter-panel">
         <div class="filter-title">
-            <i class="bi bi-funnel me-1"></i> Filter Batches
+            <i class="bi bi-funnel me-1"></i> Filter Divisions
         </div>
 
         <form method="get" class="row g-3">
             <div class="col-lg-3 col-md-6">
-                <label class="form-label">Course</label>
+                <label class="form-label">Class</label>
                 <select name="course" class="form-select">
-                    <option value="">All Courses</option>
+                    <option value="">All Classes</option>
                     {% for course in courses %}
                         <option value="{{ course.pk }}" {% if course_filter == course.pk|stringformat:"s" %}selected{% endif %}>{{ course.name }}</option>
                     {% endfor %}
@@ -631,7 +678,7 @@
 
             <div class="col-lg-4 col-md-12">
                 <label class="form-label">Search</label>
-                <input type="text" name="search" class="form-control" placeholder="Search batch, course or timing..." value="{{ search_query }}">
+                <input type="text" name="search" class="form-control" placeholder="Search division, class or timing..." value="{{ search_query }}">
             </div>
 
             <div class="col-lg-2 col-md-12 d-flex align-items-end gap-2">
@@ -648,16 +695,16 @@
 
     <div class="table-card">
         <div class="table-header">
-            <h5><i class="bi bi-list-ul me-1"></i> Batch Records</h5>
-            <span class="text-muted small">Showing latest batch records</span>
+            <h5><i class="bi bi-list-ul me-1"></i> Division Records</h5>
+            <span class="text-muted small">Showing latest division records</span>
         </div>
 
         <div class="table-responsive">
             <table class="table table-modern align-middle">
                 <thead>
                     <tr>
-                        <th>Batch</th>
-                        <th>Courses</th>
+                        <th>Division</th>
+                        <th>Class</th>
                         <th>Total Fee</th>
                         <th>Timing</th>
                         <th>Dates</th>
@@ -687,7 +734,7 @@
                             {% for course in batch.courses.all %}
                                 <span class="badge-soft badge-primary-soft">{{ course.name }}</span>
                             {% empty %}
-                                <span class="text-muted">No courses</span>
+                                <span class="text-muted">No class</span>
                             {% endfor %}
                         </td>
 
@@ -727,8 +774,9 @@
                             <div class="btn-group">
                                 <a href="javascript:void(0);"
                                    data-url="{% url 'institute_admin:batch_update' batch.pk %}"
+                                   data-modal-title="Edit Division"
                                    class="btn btn-sm btn-outline-warning action-btn"
-                                   onclick="openBatchWindow(this)"
+                                   onclick="return openBatchWindow(this);"
                                    title="Edit">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
@@ -748,8 +796,8 @@
                         <td colspan="8">
                             <div class="empty-state">
                                 <i class="bi bi-collection"></i>
-                                <h5>No Batches Found</h5>
-                                <p>Create batches after setting up courses.</p>
+                                <h5>No Divisions Found</h5>
+                                <p>Create divisions after setting up classes.</p>
                             </div>
                         </td>
                     </tr>
@@ -761,12 +809,12 @@
     </div>
 </main>
 
-<div class="modal fade feature-info-modal" id="batchFeatureInfoModal" tabindex="-1" aria-labelledby="batchFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="batchFeatureInfoModal" tabindex="-1" aria-labelledby="batchFeatureInfoModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="batchFeatureInfoModalLabel">
-                    <i class="bi bi-info-circle me-2"></i> Batch Management Help
+                    <i class="bi bi-info-circle me-2"></i> Division Management Help
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -785,34 +833,34 @@
 
                 <div class="tab-content">
                     <div class="tab-pane fade show active feature-info-panel" id="batch-info-english" role="tabpanel" aria-labelledby="batch-info-english-tab">
-                        <p>Batch Management is used to create and maintain divisions or sections for your institute. For example, after creating a course/class like 10th, you can create batches such as 10th-A, 10th-B, or 10th-C.</p>
+                        <p>Division Management is used to create and maintain divisions or sections for your institute. For example, after creating a class like 10th, you can create divisions such as 10th-A, 10th-B, or 10th-C.</p>
                         <ul>
-                            <li><strong>Total Batches, Active Batches, Inactive Batches, and Available Courses</strong> show a quick summary of your division setup.</li>
-                            <li><strong>Filter Batches</strong> helps you search by course/class, status, division name, course name, or timing.</li>
-                            <li><strong>New Batch</strong> opens the form where you can create divisions like 10th-A or 10th-B, connect them to courses/classes, assign teachers, and set dates or timing.</li>
-                            <li><strong>Batch Records</strong> displays linked courses/classes, total fee, timing, date range, teachers, and status for each division.</li>
+                            <li><strong>Total Divisions, Active Divisions, Inactive Divisions, and Available Classes</strong> show a quick summary of your division setup.</li>
+                            <li><strong>Filter Divisions</strong> helps you search by class, status, division name, class name, or timing.</li>
+                            <li><strong>New Division</strong> opens the form where you can create divisions like 10th-A or 10th-B, connect them to a class, assign teachers, and set dates or timing.</li>
+                            <li><strong>Division Records</strong> displays the linked class, total fee, timing, date range, teachers, and status for each division.</li>
                             <li><strong>Edit and Delete</strong> actions help you maintain existing division data.</li>
                         </ul>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="batch-info-marathi" role="tabpanel" aria-labelledby="batch-info-marathi-tab">
-                        <p>Batch Management चा वापर आपल्या संस्थेतील divisions किंवा sections तयार आणि व्यवस्थापित करण्यासाठी केला जातो. उदाहरणार्थ, 10th हा course/class तयार केल्यानंतर 10th-A, 10th-B किंवा 10th-C असे batches तयार करता येतात.</p>
+                        <p>Division Management चा वापर आपल्या संस्थेतील divisions किंवा sections तयार आणि व्यवस्थापित करण्यासाठी केला जातो. उदाहरणार्थ, 10th हा class तयार केल्यानंतर 10th-A, 10th-B किंवा 10th-C असे divisions तयार करता येतात.</p>
                         <ul>
-                            <li><strong>Total Batches, Active Batches, Inactive Batches आणि Available Courses</strong> मधून division setup चा झटपट आढावा मिळतो.</li>
-                            <li><strong>Filter Batches</strong> वापरून course/class, status, division name, course name किंवा timing नुसार batches शोधता येतात.</li>
-                            <li><strong>New Batch</strong> मधून 10th-A किंवा 10th-B सारखी divisions तयार करता येतात, courses/classes जोडता येतात, teachers assign करता येतात आणि dates किंवा timing set करता येते.</li>
-                            <li><strong>Batch Records</strong> मध्ये प्रत्येक division साठी linked courses/classes, total fee, timing, date range, teachers आणि status दिसतो.</li>
+                            <li><strong>Total Divisions, Active Divisions, Inactive Divisions आणि Available Classes</strong> मधून division setup चा झटपट आढावा मिळतो.</li>
+                            <li><strong>Filter Divisions</strong> वापरून class, status, division name, class name किंवा timing नुसार divisions शोधता येतात.</li>
+                            <li><strong>New Division</strong> मधून 10th-A किंवा 10th-B सारखी divisions तयार करता येतात, class जोडता येतो, teachers assign करता येतात आणि dates किंवा timing set करता येते.</li>
+                            <li><strong>Division Records</strong> मध्ये प्रत्येक division साठी linked class, total fee, timing, date range, teachers आणि status दिसतो.</li>
                             <li><strong>Edit आणि Delete</strong> actions वापरून existing division data update किंवा remove करता येतो.</li>
                         </ul>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="batch-info-hindi" role="tabpanel" aria-labelledby="batch-info-hindi-tab">
-                        <p>Batch Management का उपयोग आपके institute में divisions या sections बनाने और manage करने के लिए किया जाता है. उदाहरण के लिए, 10th course/class बनाने के बाद आप 10th-A, 10th-B या 10th-C जैसे batches बना सकते हैं.</p>
+                        <p>Division Management का उपयोग आपके institute में divisions या sections बनाने और manage करने के लिए किया जाता है. उदाहरण के लिए, 10th class बनाने के बाद आप 10th-A, 10th-B या 10th-C जैसे divisions बना सकते हैं.</p>
                         <ul>
-                            <li><strong>Total Batches, Active Batches, Inactive Batches और Available Courses</strong> आपके division setup का quick summary दिखाते हैं.</li>
-                            <li><strong>Filter Batches</strong> से आप course/class, status, division name, course name या timing के अनुसार batches खोज सकते हैं.</li>
-                            <li><strong>New Batch</strong> से 10th-A या 10th-B जैसी divisions बनाई जा सकती हैं, courses/classes connect किए जा सकते हैं, teachers assign किए जा सकते हैं और dates या timing set की जा सकती है.</li>
-                            <li><strong>Batch Records</strong> हर division के linked courses/classes, total fee, timing, date range, teachers और status दिखाता है.</li>
+                            <li><strong>Total Divisions, Active Divisions, Inactive Divisions और Available Classes</strong> आपके division setup का quick summary दिखाते हैं.</li>
+                            <li><strong>Filter Divisions</strong> से आप class, status, division name, class name या timing के अनुसार divisions खोज सकते हैं.</li>
+                            <li><strong>New Division</strong> से 10th-A या 10th-B जैसी divisions बनाई जा सकती हैं, class connect किया जा सकता है, teachers assign किए जा सकते हैं और dates या timing set की जा सकती है.</li>
+                            <li><strong>Division Records</strong> हर division के linked class, total fee, timing, date range, teachers और status दिखाता है.</li>
                             <li><strong>Edit और Delete</strong> actions से existing division data को update या remove किया जा सकता है.</li>
                         </ul>
                     </div>
@@ -827,20 +875,20 @@
     </div>
 </div>
 
-<div class="modal fade" id="deleteBatchModal" tabindex="-1" aria-labelledby="deleteBatchModalLabel" aria-hidden="true">
+<div class="modal fade" id="deleteBatchModal" tabindex="-1" aria-labelledby="deleteBatchModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-danger text-white">
                 <h5 class="modal-title" id="deleteBatchModalLabel">
-                    <i class="bi bi-exclamation-triangle me-2"></i> Delete Batch
+                    <i class="bi bi-exclamation-triangle me-2"></i> Delete Division
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
 
             <div class="modal-body p-4">
-                <h6 class="fw-bold mb-2">Are you sure you want to delete this batch?</h6>
+                <h6 class="fw-bold mb-2">Are you sure you want to delete this division?</h6>
                 <p class="mb-0">
-                    Batch <strong id="deleteBatchName"></strong> will be removed.
+                    Division <strong id="deleteBatchName"></strong> will be removed.
                 </p>
             </div>
 
@@ -851,7 +899,7 @@
                 <form method="post" id="deleteBatchForm" class="m-0">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-danger">
-                        <i class="bi bi-trash"></i> Delete Batch
+                        <i class="bi bi-trash"></i> Delete Division
                     </button>
                 </form>
             </div>
@@ -860,44 +908,30 @@
 </div>
 
 <script>
-    function openBatchWindow(element, customWidth = 980, customHeight = 760) {
-        const url = element.dataset.url;
-        const left = Math.max(0, (window.screen.width - customWidth) / 2);
-        const top = Math.max(0, (window.screen.height - customHeight) / 2);
+    function openBatchWindow(element) {
+        const url = element?.dataset?.url;
+        if (!url) return false;
 
-        const features = [
-            `width=${customWidth}`,
-            `height=${customHeight}`,
-            `left=${left}`,
-            `top=${top}`,
-            'scrollbars=yes',
-            'resizable=yes',
-            'location=no',
-            'menubar=no',
-            'toolbar=no',
-            'status=no'
-        ].join(',');
-
-        const newWindow = window.open(url, "batchWindow", features);
-
-        if (newWindow) {
-            newWindow.focus();
-            const checkWindow = setInterval(function () {
-                if (newWindow.closed) {
-                    clearInterval(checkWindow);
-                    window.location.reload();
-                }
-            }, 500);
+        if (window.UcmFormModal && typeof window.UcmFormModal.open === "function") {
+            window.UcmFormModal.open(url, {
+                size: element.dataset.modalSize || "lg",
+                title: element.dataset.modalTitle || "Division Form"
+            });
+            return false;
         }
 
+        window.location.href = url;
         return false;
     }
 
     function openDeleteBatchModal(button) {
         document.getElementById("deleteBatchForm").action = button.dataset.deleteUrl;
-        document.getElementById("deleteBatchName").textContent = button.dataset.batchName || "this batch";
+        document.getElementById("deleteBatchName").textContent = button.dataset.batchName || "this division";
 
-        const modal = new bootstrap.Modal(document.getElementById("deleteBatchModal"));
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById("deleteBatchModal"), {
+            backdrop: "static",
+            keyboard: false
+        });
         modal.show();
     }
 </script>

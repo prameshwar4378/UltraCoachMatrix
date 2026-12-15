@@ -58,9 +58,9 @@
             {% for error in bulk_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
             <div class="allocation-toolbar">
                 <div class="allocation-batch-field">
-                    <label class="form-label fw-bold" for="id_batch">Class / batch</label>
+                    <label class="form-label fw-bold" for="id_batch">Class / division</label>
                     <select class="form-select" id="id_batch" name="batch" required>
-                        <option value="">Select class / batch</option>
+                        <option value="">Select class / division</option>
                         {% for batch in batches %}
                             <option value="{{ batch.pk }}" {% if selected_batch_id == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
                         {% endfor %}

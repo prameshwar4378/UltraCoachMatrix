@@ -1,306 +1,208 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>{{ title }}</title>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <title>{{ title }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<!-- Bootstrap CSS -->
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
-<!-- Bootstrap Icons -->
-<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-
-<!-- Google Font -->
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-
-<style>
-    * {
-        box-sizing: border-box;
-    }
-
-    body {
-        margin: 0;
-        font-family: "Poppins", Arial, sans-serif;
-        background: #fff7f7;
-        color: #0f172a;
-    }
-
-    .expense-form-page {
-        min-height: 100vh;
-        padding: 28px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background:
-            radial-gradient(circle at 12% 12%, rgba(220, 38, 38, 0.14), transparent 28%),
-            radial-gradient(circle at 88% 20%, rgba(239, 68, 68, 0.10), transparent 26%),
-            linear-gradient(180deg, #fff7f7 0%, #ffffff 75%);
-    }
-
-    .expense-form-card {
-        width: 100%;
-        max-width: 780px;
-        background: #ffffff;
-        border: 1px solid #fecaca;
-        border-radius: 26px;
-        box-shadow: 0 26px 70px rgba(127, 29, 29, 0.18);
-        overflow: hidden;
-    }
-
-    .expense-form-header {
-        padding: 24px 28px;
-        color: #ffffff;
-        background:
-            linear-gradient(135deg, rgba(239, 68, 68, 0.96), rgba(153, 27, 27, 0.98));
-        position: relative;
-    }
-
-    .expense-form-header::after {
-        content: "";
-        position: absolute;
-        right: -45px;
-        top: -45px;
-        width: 150px;
-        height: 150px;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, 0.13);
-    }
-
-    .expense-form-header h4 {
-        margin: 0;
-        font-size: 1.25rem;
-        font-weight: 900;
-        letter-spacing: -0.02em;
-        position: relative;
-        z-index: 1;
-    }
-
-    .expense-form-body {
-        padding: 28px;
-    }
-
-    .expense-form-body .form-label {
-        color: #334155;
-        font-size: 0.86rem;
-        font-weight: 800;
-        margin-bottom: 8px;
-    }
-
-    .expense-form-body input,
-    .expense-form-body select,
-    .expense-form-body textarea,
-    .expense-form-body .form-control,
-    .expense-form-body .form-select {
-        width: 100%;
-        min-height: 46px;
-        border-radius: 14px;
-        border: 1px solid #e2e8f0;
-        padding: 11px 14px;
-        font-size: 0.94rem;
-        outline: none;
-        background: #ffffff;
-        transition: 0.2s ease;
-    }
-
-    .expense-form-body textarea {
-        min-height: 110px;
-        resize: vertical;
-    }
-
-    .expense-form-body input:focus,
-    .expense-form-body select:focus,
-    .expense-form-body textarea:focus,
-    .expense-form-body .form-control:focus,
-    .expense-form-body .form-select:focus {
-        border-color: rgba(220, 38, 38, 0.65);
-        box-shadow: 0 0 0 0.22rem rgba(220, 38, 38, 0.12);
-    }
-
-    .form-text {
-        color: #64748b;
-        font-size: 0.78rem;
-        margin-top: 6px;
-    }
-
-    .document-panel {
-        padding: 18px;
-        border: 1px solid #fecaca;
-        border-radius: 20px;
-        background: linear-gradient(180deg, #fff7f7, #ffffff);
-        margin-bottom: 18px;
-    }
-
-    .document-panel h6 {
-        color: #7f1d1d;
-    }
-
-    .document-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 11px 13px;
-        border: 1px solid #fee2e2;
-        border-radius: 15px;
-        background: #ffffff;
-        margin-top: 10px;
-    }
-
-    .document-row a {
-        color: #991b1b;
-        font-weight: 800;
-        text-decoration: none;
-        word-break: break-word;
-        font-size: 0.9rem;
-    }
-
-    .document-row a:hover {
-        text-decoration: underline;
-    }
-
-    .btn-expense-save {
-        border: 0;
-        border-radius: 14px;
-        padding: 12px 20px;
-        color: #ffffff;
-        background: linear-gradient(135deg, #ef4444, #991b1b);
-        font-weight: 850;
-        box-shadow: 0 14px 30px rgba(220, 38, 38, 0.28);
-    }
-
-    .btn-expense-save:hover {
-        color: #ffffff;
-        transform: translateY(-1px);
-        box-shadow: 0 18px 36px rgba(220, 38, 38, 0.34);
-    }
-
-    .btn-light {
-        border-radius: 14px;
-        padding: 12px 18px;
-        font-weight: 750;
-    }
-
-    .alert {
-        border-radius: 14px;
-        font-size: 0.9rem;
-    }
-
-    @media (max-width: 576px) {
-        .expense-form-page {
-            padding: 14px;
-            align-items: flex-start;
-        }
-
-        .expense-form-header,
-        .expense-form-body {
-            padding: 20px;
-        }
-
-        .document-row {
-            align-items: flex-start;
-            flex-direction: column;
-        }
-
-        .d-flex.justify-content-end {
-            flex-direction: column-reverse;
-        }
-
-        .d-flex.justify-content-end .btn {
-            width: 100%;
-        }
-    }
-</style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
+    <link rel="stylesheet" href="{% static 'css/ucm-form-modal.css' %}?v=20261213-13">
 </head>
 
-<body>
-
-<main class="expense-form-page">
-    <div class="expense-form-card">
-
-        <div class="expense-form-header">
-            <h4>
-                <i class="bi bi-graph-down-arrow me-2"></i>{{ title }}
-            </h4>
+<body class="ucm-modal-page" data-ucm-page-backdrop>
+<div class="ucm-modal-dialog is-lg" data-ucm-page-dialog data-ucm-theme="crimson">
+    <div class="ucm-modal-root" data-ucm-modal-root>
+        <div class="ucm-modal-head">
+            <div class="ucm-modal-head-copy">
+                <div class="ucm-modal-title-row">
+                    <span class="ucm-modal-badge" aria-hidden="true">
+                        {% if "Edit" in title %}
+                            <i class="bi bi-pencil-square"></i>
+                        {% else %}
+                            <i class="bi bi-graph-down-arrow"></i>
+                        {% endif %}
+                    </span>
+                    <h3 class="ucm-modal-title">{{ title }}</h3>
+                </div>
+                {% if subtitle %}
+                    <p class="ucm-modal-subtitle">{{ subtitle }}</p>
+                {% endif %}
+            </div>
+            <a href="{% url 'institute_admin:expense_list' %}" class="ucm-modal-close" aria-label="Close" title="Close">✕</a>
         </div>
 
-        <div class="expense-form-body">
-            <form method="post" enctype="multipart/form-data" novalidate data-submit-lock="off">
-                {% csrf_token %}
+        <form method="POST" enctype="multipart/form-data" class="ucm-modal-form" id="expenseForm" novalidate data-submit-lock="off">
+            {% csrf_token %}
 
+            <div class="ucm-modal-body" data-ucm-modal-scroll>
                 {% if form.non_field_errors %}
-                    <div class="alert alert-danger">
-                        {{ form.non_field_errors }}
+                    <div class="ucm-modal-alert-error">
+                        <i class="bi bi-exclamation-circle-fill"></i>
+                        <span>{{ form.non_field_errors|join:", " }}</span>
                     </div>
                 {% endif %}
 
-                {% for field in form %}
-                    <div class="mb-3">
-                        <label class="form-label" for="{{ field.id_for_label }}">
-                            {{ field.label }}
-                        </label>
-
-                        {{ field }}
-
-                        {% if field.help_text %}
-                            <div class="form-text">{{ field.help_text }}</div>
-                        {% endif %}
-
-                        {% for error in field.errors %}
-                            <div class="text-danger small fw-semibold mt-1">
-                                {{ error }}
-                            </div>
-                        {% endfor %}
-                    </div>
-                {% endfor %}
+                <div class="ucm-form-grid">
+                    {% for field in form %}
+                        <div class="ucm-field-group {% if field.field.widget.input_type == 'textarea' or field.field.widget.input_type == 'file' or field.name == 'files' or field.name == 'documents' or field.name == 'note' or field.name == 'description' or field.field.widget.input_type == 'checkbox' %}ucm-col-full{% endif %}">
+                            {% if field.field.widget.input_type == "checkbox" %}
+                                <label class="ucm-status-card" for="{{ field.id_for_label }}">
+                                    <div>
+                                        <div class="ucm-status-title">{{ field.label }}</div>
+                                        {% if field.help_text %}
+                                            <div class="ucm-status-hint">{{ field.help_text }}</div>
+                                        {% endif %}
+                                    </div>
+                                    <div class="form-check form-switch m-0">
+                                        {{ field }}
+                                    </div>
+                                </label>
+                            {% else %}
+                                <label class="ucm-field-label" for="{{ field.id_for_label }}">
+                                    {{ field.label }}{% if field.field.required %}<span class="ucm-req">*</span>{% endif %}
+                                </label>
+                                {{ field }}
+                                {% if field.help_text %}
+                                    <div class="ucm-field-help">{{ field.help_text }}</div>
+                                {% endif %}
+                            {% endif %}
+                            {{ field.errors }}
+                        </div>
+                    {% endfor %}
+                </div>
 
                 {% if expense and expense.documents.all %}
-                    <div class="document-panel">
-                        <div class="d-flex justify-content-between align-items-center gap-2">
+                    <div class="ucm-section-card mt-3" id="expenseExistingDocuments">
+                        <div class="ucm-section-head">
+                            <span class="ucm-section-head-icon"><i class="bi bi-paperclip"></i></span>
                             <div>
-                                <h6 class="fw-bold mb-1">
-                                    <i class="bi bi-paperclip me-1"></i> Uploaded Documents
-                                </h6>
-                                <p class="text-muted small mb-0">
-                                    Existing bills, receipts and supporting files.
-                                </p>
+                                <strong>Uploaded Documents</strong>
+                                <small>Existing bills, receipts and supporting files.</small>
                             </div>
                         </div>
 
-                        {% for document in expense.documents.all %}
-                            <div class="document-row">
-                                <a href="{{ document.file.url }}" target="_blank" rel="noopener">
-                                    <i class="bi bi-file-earmark-text me-1"></i>{{ document.file_name }}
-                                </a>
+                        <div class="ucm-doc-list">
+                            {% for document in expense.documents.all %}
+                                <div class="ucm-doc-row justify-content-between" data-doc-row>
+                                    <a href="{{ document.file.url }}" target="_blank" rel="noopener" class="ucm-existing-doc flex-grow-1">
+                                        <i class="bi bi-file-earmark-text"></i>
+                                        <span>{{ document.file_name }}</span>
+                                    </a>
 
-                                <button type="submit"
-                                        class="btn btn-sm btn-outline-danger"
-                                        formaction="{% url 'institute_admin:expense_document_delete' document.pk %}"
-                                        formmethod="post"
-                                        onclick="return confirm('Delete this expense document?');">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </div>
-                        {% endfor %}
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger ucm-expense-doc-delete-btn"
+                                            formaction="{% url 'institute_admin:expense_document_delete' document.pk %}"
+                                            formmethod="post"
+                                            title="Delete document">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            {% endfor %}
+                        </div>
                     </div>
                 {% endif %}
+            </div>
 
-                <div class="d-flex justify-content-end gap-2 mt-4">
-                    <button type="button" class="btn btn-light border" onclick="window.close();">
-                        <i class="bi bi-x-circle me-1"></i> Cancel
-                    </button>
+            <div class="ucm-modal-foot">
+                <a href="{% url 'institute_admin:expense_list' %}" class="ucm-btn-cancel ucm-modal-cancel">Cancel</a>
+                <button type="submit" class="ucm-btn-submit">
+                    <i class="bi bi-check-circle"></i>
+                    {{ button_text }}
+                </button>
+            </div>
+        </form>
 
-                    <button type="submit" class="btn btn-expense-save">
-                        <i class="bi bi-check-circle me-1"></i> {{ button_text }}
-                    </button>
-                </div>
-            </form>
-        </div>
+        <script data-ucm-modal-script>
+            (function () {
+                const root = document.querySelector("[data-ucm-modal-root]");
+                if (!root) return;
 
+                const form = root.querySelector("#expenseForm");
+                if (!form) return;
+
+                root.querySelectorAll(".ucm-expense-doc-delete-btn").forEach(function (btn) {
+                    btn.addEventListener("click", function (event) {
+                        if (!document.getElementById("ucmFormModalDialog")) {
+                            if (!window.confirm("Delete this expense document?")) {
+                                event.preventDefault();
+                            }
+                            return;
+                        }
+
+                        event.preventDefault();
+                        if (!window.confirm("Delete this expense document?")) {
+                            return;
+                        }
+
+                        const deleteUrl = btn.getAttribute("formaction");
+                        const csrfInput = form.querySelector("input[name='csrfmiddlewaretoken']");
+                        if (!deleteUrl) return;
+
+                        btn.disabled = true;
+                        fetch(deleteUrl, {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/x-www-form-urlencoded",
+                                "X-Requested-With": "XMLHttpRequest"
+                            },
+                            body: new URLSearchParams({
+                                csrfmiddlewaretoken: csrfInput ? csrfInput.value : ""
+                            }).toString(),
+                            credentials: "same-origin"
+                        })
+                            .then(function (response) {
+                                if (!response.ok) {
+                                    throw new Error("Delete failed");
+                                }
+                                const row = btn.closest("[data-doc-row]");
+                                if (row) row.remove();
+                                const container = root.querySelector("#expenseExistingDocuments");
+                                if (container && !container.querySelector("[data-doc-row]")) {
+                                    container.remove();
+                                }
+                            })
+                            .catch(function () {
+                                btn.disabled = false;
+                                alert("Could not delete this document right now.");
+                            });
+                    });
+                });
+            })();
+        </script>
     </div>
-</main>
+</div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+<script src="{% static 'js/ucm-select.js' %}?v=20261213-13"></script>
+<script src="/static/js/form-submit-lock.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        if (!document.getElementById("ucmFormModalDialog")) {
+            document.querySelectorAll(".ucm-modal-close, .ucm-modal-cancel").forEach(function (el) {
+                el.addEventListener("click", function (event) {
+                    if (window.opener && !window.opener.closed) {
+                        event.preventDefault();
+                        window.close();
+                    }
+                });
+            });
+        }
 
+        var backdrop = document.querySelector("[data-ucm-page-backdrop]");
+        var dialog = document.querySelector("[data-ucm-page-dialog]");
+        if (backdrop && dialog) {
+            backdrop.addEventListener("click", function (event) {
+                if (event.target === backdrop) {
+                    dialog.classList.remove("is-nudged");
+                    void dialog.offsetWidth;
+                    dialog.classList.add("is-nudged");
+                }
+            });
+        }
+    });
+</script>
 </body>
 </html>

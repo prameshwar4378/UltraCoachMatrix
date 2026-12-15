@@ -432,6 +432,12 @@ class CourseForm(forms.ModelForm):
     class Meta:
         model = Course
         fields = ("name", "description", "duration", "fee_amount", "is_active")
+        labels = {
+            "name": "Class Name",
+            "duration": "Duration",
+            "fee_amount": "Class Fee",
+            "is_active": "Active Class Status",
+        }
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
         }
@@ -456,13 +462,13 @@ class CourseForm(forms.ModelForm):
         if self.instance and self.instance.pk:
             queryset = queryset.exclude(pk=self.instance.pk)
         if self.institute and self.academic_year and queryset.exists():
-            raise ValidationError("This course already exists in the selected academic year.")
+            raise ValidationError("This class already exists in the selected academic year.")
         return name
 
     def clean_fee_amount(self):
         fee_amount = self.cleaned_data["fee_amount"]
         if fee_amount < 0:
-            raise ValidationError("Course fee cannot be negative.")
+            raise ValidationError("Class fee cannot be negative.")
         return fee_amount
 
 
@@ -531,6 +537,28 @@ class FeeCategoryForm(forms.ModelForm):
         return default_amount
 
 
+class SingleClassSelect(forms.Select):
+    def value_from_datadict(self, data, files, name):
+        if hasattr(data, "getlist"):
+            values = [value for value in data.getlist(name) if str(value).strip()]
+            if len(values) > 1:
+                return values
+            return values[0] if values else ""
+        return data.get(name)
+
+
+class SingleClassChoiceField(forms.ModelChoiceField):
+    widget = SingleClassSelect
+
+    def to_python(self, value):
+        if isinstance(value, (list, tuple)):
+            values = [item for item in value if item not in (None, "")]
+            if len(values) > 1:
+                raise ValidationError("A division can belong to only one class.")
+            value = values[0] if values else None
+        return super().to_python(value)
+
+
 class BatchForm(forms.ModelForm):
     timetable_days = {
         "monday",
@@ -543,6 +571,12 @@ class BatchForm(forms.ModelForm):
     }
     timetable_time_pattern = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
 
+    courses = SingleClassChoiceField(
+        queryset=Course.objects.none(),
+        required=True,
+        empty_label="--- Select Class ---",
+        label="Class",
+    )
     teachers = forms.ModelMultipleChoiceField(
         queryset=UserProfile.objects.none(),
         required=False,
@@ -551,7 +585,6 @@ class BatchForm(forms.ModelForm):
     class Meta:
         model = Batch
         fields = (
-            "courses",
             "name",
             "teachers",
             "start_date",
@@ -560,15 +593,30 @@ class BatchForm(forms.ModelForm):
             "weekly_timetable",
             "is_active",
         )
+        labels = {
+            "name": "Division Name",
+        }
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}),
             "end_date": forms.DateInput(attrs={"type": "date"}),
             "weekly_timetable": forms.HiddenInput(),
         }
 
+    field_order = (
+        "courses",
+        "name",
+        "teachers",
+        "start_date",
+        "end_date",
+        "timing",
+        "weekly_timetable",
+        "is_active",
+    )
+
     def __init__(self, *args, institute=None, academic_year=None, **kwargs):
         self.institute = institute
         self.academic_year = academic_year
+        self.legacy_courses = []
         super().__init__(*args, **kwargs)
         if institute:
             self.instance.institute = institute
@@ -578,6 +626,18 @@ class BatchForm(forms.ModelForm):
             courses = Course.objects.filter(institute=institute, is_active=True)
             if academic_year:
                 courses = courses.filter(academic_year=academic_year)
+            if self.instance and self.instance.pk:
+                existing_courses = list(self.instance.courses.order_by("name", "pk"))
+                if existing_courses:
+                    existing_ids = [course.pk for course in existing_courses]
+                    existing_qs = Course.objects.filter(pk__in=existing_ids, institute=institute)
+                    if academic_year:
+                        existing_qs = existing_qs.filter(academic_year=academic_year)
+                    courses = (courses | existing_qs).distinct()
+                if len(existing_courses) == 1:
+                    self.initial.setdefault("courses", existing_courses[0].pk)
+                elif len(existing_courses) > 1:
+                    self.legacy_courses = existing_courses
             self.fields["courses"].queryset = courses
             self.fields["teachers"].queryset = UserProfile.objects.filter(
                 institute=institute,
@@ -615,28 +675,49 @@ class BatchForm(forms.ModelForm):
         start_date = cleaned_data.get("start_date")
         end_date = cleaned_data.get("end_date")
         name = (cleaned_data.get("name") or "").strip()
+        if name:
+            cleaned_data["name"] = name
 
         if start_date and end_date and end_date < start_date:
             raise ValidationError("End date cannot be before start date.")
 
-        if self.institute and self.academic_year and name:
+        selected_course = cleaned_data.get("courses")
+        if selected_course:
+            if self.institute and selected_course.institute_id != self.institute.pk:
+                raise ValidationError("Selected class must belong to the active institute.")
+            if self.academic_year and selected_course.academic_year_id != self.academic_year.pk:
+                raise ValidationError("Selected class must belong to the selected academic year.")
+
+        if self.institute and self.academic_year and name and selected_course:
             queryset = Batch.objects.filter(
                 institute=self.institute,
                 academic_year=self.academic_year,
+                courses=selected_course,
                 name__iexact=name,
             )
             if self.instance and self.instance.pk:
                 queryset = queryset.exclude(pk=self.instance.pk)
             if queryset.exists():
-                raise ValidationError("This batch already exists in the selected academic year.")
-
-        courses = cleaned_data.get("courses")
-        if self.academic_year and courses:
-            invalid_courses = courses.exclude(academic_year=self.academic_year)
-            if invalid_courses.exists():
-                raise ValidationError("Selected courses must belong to the selected academic year.")
+                raise ValidationError(
+                    f"Division '{name}' already exists in {selected_course.name} for the selected academic year."
+                )
 
         return cleaned_data
+
+    def save(self, commit=True):
+        batch = super().save(commit=commit)
+        selected_course = self.cleaned_data.get("courses")
+        if commit:
+            batch.courses.set([selected_course] if selected_course else [])
+        else:
+            old_save_m2m = self.save_m2m
+
+            def save_m2m():
+                old_save_m2m()
+                batch.courses.set([selected_course] if selected_course else [])
+
+            self.save_m2m = save_m2m
+        return batch
 
     def clean_weekly_timetable(self):
         timetable = self.cleaned_data.get("weekly_timetable") or {}
@@ -680,6 +761,10 @@ class LeadForm(forms.ModelForm):
             "follow_up_on",
             "message",
         )
+        labels = {
+            "interested_class": "Interested Class",
+            "interested_batch": "Interested Division",
+        }
         widgets = {
             "follow_up_on": forms.DateInput(attrs={"type": "date"}),
             "message": forms.Textarea(attrs={"rows": 4}),
@@ -720,19 +805,19 @@ class LeadForm(forms.ModelForm):
         interested_batch = cleaned_data.get("interested_batch")
 
         if interested_batch and interested_batch.institute_id != getattr(self.institute, "pk", None):
-            raise ValidationError("Select a batch from this institute.")
+            raise ValidationError("Select a division from this institute.")
         if (
             interested_class
             and interested_batch
             and not interested_batch.courses.filter(pk=interested_class.pk).exists()
         ):
-            raise ValidationError("Selected batch must include the interested class.")
+            raise ValidationError("Selected division must include the interested class.")
         return cleaned_data
 
     def clean_interested_class(self):
         course = self.cleaned_data.get("interested_class")
         if course and course.institute_id != getattr(self.institute, "pk", None):
-            raise ValidationError("Select a course from this institute.")
+            raise ValidationError("Select a class from this institute.")
         return course
 
 
@@ -1264,8 +1349,8 @@ class StudentForm(forms.Form):
     permanent_pin_code = forms.CharField(max_length=12, required=False)
     joined_on = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
     address = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}))
-    class_course = forms.ModelChoiceField(queryset=Course.objects.none(), required=False)
-    batch = forms.ModelChoiceField(queryset=Batch.objects.none(), required=False)
+    class_course = forms.ModelChoiceField(queryset=Course.objects.none(), required=False, label="Class")
+    batch = forms.ModelChoiceField(queryset=Batch.objects.none(), required=False, label="Division")
     class_fee_amount = forms.DecimalField(max_digits=10, decimal_places=2, required=False)
     fee_discount = forms.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.00"), required=False)
     final_fee_amount = forms.DecimalField(max_digits=10, decimal_places=2, required=False)
@@ -1478,7 +1563,7 @@ class StudentForm(forms.Form):
         self.fields["class_course"].queryset = courses
         self.fields["batch"].queryset = batches
         self.fields["class_course"].empty_label = "Select class"
-        self.fields["batch"].empty_label = "Select batch / division"
+        self.fields["batch"].empty_label = "Select division"
         self.fields["class_course"].label_from_instance = lambda course: course.name
         self.fields["batch"].label_from_instance = lambda batch: batch.name
         self.fields["class_course"].widget.attrs["data-searchable"] = "false"
@@ -1554,9 +1639,9 @@ class StudentForm(forms.Form):
         class_course = cleaned_data.get("class_course")
         batch = cleaned_data.get("batch")
         if batch and not class_course:
-            self.add_error("class_course", "Select class before selecting a batch.")
+            self.add_error("class_course", "Select class before selecting a division.")
         if class_course and batch and not batch.courses.filter(pk=class_course.pk).exists():
-            self.add_error("batch", "Selected batch must belong to the selected class.")
+            self.add_error("batch", "Selected division must belong to the selected class.")
 
         class_fee_amount = class_course.fee_amount if class_course else Decimal("0.00")
         fee_discount = cleaned_data.get("fee_discount") or Decimal("0.00")
@@ -2385,6 +2470,10 @@ class HomeworkForm(forms.ModelForm):
     class Meta:
         model = Homework
         fields = ("batch", "subject", "course", "title", "instructions", "due_date")
+        labels = {
+            "batch": "Division",
+            "course": "Class",
+        }
         widgets = {
             "instructions": forms.HiddenInput(),
             "due_date": forms.DateInput(attrs={"type": "date"}),
@@ -2418,9 +2507,9 @@ class HomeworkForm(forms.ModelForm):
         self.fields["subject"].required = False
         self.fields["course"].required = False
         self.fields["subject"].empty_label = "General homework"
-        self.fields["course"].empty_label = "No course"
+        self.fields["course"].empty_label = "No class"
         self.fields["files"].widget.attrs.update({"multiple": True, "accept": ".pdf,.jpg,.jpeg,.png,.doc,.docx"})
-        self.fields["batch"].label_from_instance = lambda batch: batch.name
+        self.fields["batch"].label_from_instance = lambda batch: batch.label_with_class
         self.fields["subject"].label_from_instance = lambda subject: subject.name
         self.fields["course"].label_from_instance = lambda course: course.name
 
@@ -2437,9 +2526,9 @@ class HomeworkForm(forms.ModelForm):
         subject = cleaned_data.get("subject")
         course = cleaned_data.get("course")
         if batch and subject and subject.academic_year_id != batch.academic_year_id:
-            raise ValidationError("Selected subject must belong to the selected batch academic year.")
+            raise ValidationError("Selected subject must belong to the selected division academic year.")
         if batch and course and not batch.courses.filter(pk=course.pk).exists():
-            raise ValidationError("Selected course must belong to the selected batch.")
+            raise ValidationError("Selected class must belong to the selected division.")
         return cleaned_data
 
     def clean_files(self):
@@ -2475,6 +2564,10 @@ class NoticeForm(forms.ModelForm):
             "push_to_app",
             "pin_on_top",
         )
+        labels = {
+            "target_batches": "Target Divisions",
+            "target_courses": "Target Classes",
+        }
         widgets = {
             "message": forms.HiddenInput(),
             "publish_at": forms.DateTimeInput(attrs={"type": "datetime-local"}),
@@ -2487,7 +2580,9 @@ class NoticeForm(forms.ModelForm):
         self.academic_year = academic_year
         super().__init__(*args, **kwargs)
         if institute:
-            batches = Batch.objects.filter(institute=institute, is_active=True)
+            batches = Batch.objects.filter(institute=institute, is_active=True).prefetch_related(
+                Prefetch("courses", queryset=Course.objects.only("id", "name"))
+            )
             courses = Course.objects.filter(institute=institute, is_active=True)
             if academic_year:
                 batches = batches.filter(academic_year=academic_year)
@@ -2511,6 +2606,7 @@ class NoticeForm(forms.ModelForm):
         self.fields["target_batches"].required = False
         self.fields["target_courses"].required = False
         self.fields["target_students"].required = False
+        self.fields["target_batches"].label_from_instance = lambda batch: batch.label_with_class
         self.fields["target_students"].label_from_instance = lambda student: str(student)
 
         for field in self.fields.values():
@@ -2535,9 +2631,9 @@ class NoticeForm(forms.ModelForm):
             raise ValidationError("Expiry date must be after publish date.")
         if self.academic_year:
             if target_batches and target_batches.exclude(academic_year=self.academic_year).exists():
-                raise ValidationError("Selected batches must belong to the selected academic session.")
+                raise ValidationError("Selected divisions must belong to the selected academic session.")
             if target_courses and target_courses.exclude(academic_year=self.academic_year).exists():
-                raise ValidationError("Selected courses must belong to the selected academic session.")
+                raise ValidationError("Selected classes must belong to the selected academic session.")
             if target_students and (
                 target_students.count()
                 != target_students.filter(academic_sessions__academic_year=self.academic_year).distinct().count()
@@ -2562,6 +2658,10 @@ class StudentEnrollmentForm(forms.ModelForm):
     class Meta:
         model = StudentEnrollment
         fields = ("student", "batch", "courses", "enrolled_on", "status", "custom_fee_amount")
+        labels = {
+            "batch": "Division",
+            "courses": "Classes",
+        }
         widgets = {
             "enrolled_on": forms.DateInput(attrs={"type": "date"}),
             "student": ajax_student_widget(),
@@ -2610,7 +2710,7 @@ class StudentEnrollmentForm(forms.ModelForm):
 
         self.fields["courses"].required = True
         self.fields["student"].label_from_instance = lambda student: session_label_map.get(student.pk, str(student))
-        self.fields["batch"].label_from_instance = lambda batch: f"{batch.name} ({batch.total_course_fee})"
+        self.fields["batch"].label_from_instance = lambda batch: f"{batch.label_with_class} ({batch.total_course_fee})"
         self.fields["custom_fee_amount"].label = "Fees"
         self.fields["custom_fee_amount"].widget.attrs.setdefault("min", "0")
         self.fields["custom_fee_amount"].widget.attrs.setdefault("step", "0.01")
@@ -2663,17 +2763,17 @@ class StudentEnrollmentForm(forms.ModelForm):
             if self.instance and self.instance.pk:
                 queryset = queryset.exclude(pk=self.instance.pk)
             if queryset.exists():
-                raise ValidationError("This student is already enrolled in this batch.")
+                raise ValidationError("This student is already enrolled in this division.")
 
         if batch and courses:
             if self.academic_year and batch.academic_year_id != self.academic_year.id:
-                raise ValidationError("Selected batch must belong to the selected academic year.")
+                raise ValidationError("Selected division must belong to the selected academic year.")
             allowed_course_ids = set(batch.courses.values_list("id", flat=True))
             selected_course_ids = {course.id for course in courses}
             if not selected_course_ids.issubset(allowed_course_ids):
-                raise ValidationError("Selected courses must belong to the selected batch.")
+                raise ValidationError("Selected classes must belong to the selected division.")
             if self.academic_year and courses.exclude(academic_year=self.academic_year).exists():
-                raise ValidationError("Selected courses must belong to the selected academic year.")
+                raise ValidationError("Selected classes must belong to the selected academic year.")
 
         if custom_fee_amount is not None and custom_fee_amount < 0:
             self.add_error("custom_fee_amount", "Fees cannot be negative.")
@@ -2709,7 +2809,7 @@ class StudentEnrollmentForm(forms.ModelForm):
                 if student and student != self.instance.student:
                     raise ValidationError("Student cannot be changed after fee records are created.")
                 if batch and batch != self.instance.batch:
-                    raise ValidationError("Batch cannot be changed after fee records are created.")
+                    raise ValidationError("Division cannot be changed after fee records are created.")
 
             if active_paid_amount > 0:
                 status = cleaned_data.get("status")

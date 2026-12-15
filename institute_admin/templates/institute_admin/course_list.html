@@ -1,6 +1,6 @@
 {% extends "institute_admin/base.html" %}
 
-{% block title %}Course Setup{% endblock title %}
+{% block title %}Class Setup{% endblock title %}
 
 {% block content %}
 <style>
@@ -89,17 +89,17 @@
     }
 
     .feature-info-btn {
-        width: 38px;
-        height: 38px;
+        width: 24px;
+        height: 24px;
         border-radius: 50%;
-        border: 0;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        border: 0; padding: 0; line-height: 1; flex: 0 0 auto;
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1rem;
-        box-shadow: 0 12px 24px rgba(7, 61, 102, 0.26);
+        font-size: .74rem;
+        box-shadow: 0 4px 10px rgba(49, 46, 129, .22);
         position: relative;
         z-index: 1;
         transition: transform .18s ease, box-shadow .18s ease;
@@ -108,8 +108,8 @@
     .feature-info-btn:hover,
     .feature-info-btn:focus {
         color: #fff;
-        transform: translateY(-2px);
-        box-shadow: 0 16px 30px rgba(7, 61, 102, 0.32);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(49, 46, 129, .28);
     }
 
     .page-subtitle {
@@ -239,18 +239,14 @@
         box-shadow: 0 0 0 .22rem rgba(79, 70, 229, 0.12);
     }
 
-    .form-select {
-        display: block !important;
+    .form-select:not(.choices__input) {
+        display: block;
         width: 100%;
-        height: auto;
         line-height: 1.45;
         cursor: pointer;
         z-index: 30;
         position: relative;
-        appearance: auto;
-        -webkit-appearance: menulist;
-        -moz-appearance: menulist;
-        background-image: none;
+        padding-right: 2.5rem;
     }
 
     .form-select option {
@@ -407,20 +403,19 @@
     .feature-info-modal .modal-content {
         border: 0;
         border-radius: 24px;
-        box-shadow: 0 26px 70px rgba(7, 61, 102, 0.24);
+        box-shadow: 0 26px 70px rgba(49, 46, 129, 0.24);
     }
 
     .feature-info-modal .modal-header {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         border-bottom: 0;
-        padding: 22px 24px;
+        padding: 16px 22px;
     }
 
     .feature-info-modal .modal-title {
         font-weight: 800;
-        letter-spacing: 0;
-    }
+        letter-spacing: 0; color: #ffffff; }
 
     .feature-info-modal .modal-body {
         background: #f8fbff;
@@ -434,20 +429,20 @@
 
     .feature-info-modal .nav-pills .nav-link {
         border-radius: 999px;
-        color: #073D66;
-        background: #eaf3fb;
+        color: #312e81;
+        background: #eef2ff;
         font-weight: 800;
         padding: 8px 14px;
     }
 
     .feature-info-modal .nav-pills .nav-link.active {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
     }
 
     .feature-info-panel {
         background: #fff;
-        border: 1px solid rgba(22, 105, 168, 0.16);
+        border: 1px solid rgba(79, 70, 229, 0.16);
         border-radius: 18px;
         padding: 20px;
     }
@@ -470,14 +465,14 @@
     }
 
     .feature-info-modal .modal-footer {
-        border-top: 1px solid rgba(22, 105, 168, 0.12);
+        border-top: 1px solid rgba(79, 70, 229, 0.12);
         background: #fff;
     }
 
     .feature-info-close {
         border: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         font-weight: 800;
         padding: 10px 18px;
@@ -508,8 +503,10 @@
     }
 
     .bulk-header {
-        padding: 24px 28px;
-        border-bottom: 1px solid #e2e8f0;
+        padding: 18px 24px;
+        background: linear-gradient(135deg, #4f46e5, #312e81);
+        color: #ffffff;
+        border-bottom: 0;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -524,56 +521,62 @@
     }
 
     .bulk-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #6366f1, #0891b2);
+        width: 42px;
+        height: 42px;
+        border-radius: 11px;
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.28);
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         flex: 0 0 auto;
-        font-size: 1.2rem;
+        font-size: 1.15rem;
     }
 
     .bulk-title {
-        color: var(--text);
-        font-weight: 900;
+        color: #ffffff;
+        font-weight: 800;
         margin: 0;
-        font-size: 1.16rem;
+        font-size: 1.14rem;
         letter-spacing: 0;
     }
 
     .bulk-subtitle {
-        color: #475569;
-        margin: 4px 0 0;
-        font-size: .9rem;
+        color: #e0e7ff;
+        margin: 3px 0 0;
+        font-size: .86rem;
     }
 
     .bulk-optional {
         display: inline-flex;
         align-items: center;
         border-radius: 8px;
-        padding: 4px 8px;
-        background: #f1f5f9;
-        color: #0f172a;
-        font-size: .75rem;
-        font-weight: 900;
+        padding: 3px 8px;
+        background: rgba(255, 255, 255, 0.18);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        color: #ffffff;
+        font-size: .74rem;
+        font-weight: 800;
         margin-left: 7px;
     }
 
     .bulk-close {
-        width: 42px;
-        height: 42px;
-        border-radius: 50%;
-        border: 0;
-        background: linear-gradient(135deg, #6366f1, #4338ca);
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        border: 1px solid rgba(255, 255, 255, 0.26);
+        background: rgba(255, 255, 255, 0.14);
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         flex: 0 0 auto;
-        box-shadow: 0 12px 24px rgba(79, 70, 229, .24);
+        transition: background-color 0.15s ease;
+    }
+
+    .bulk-close:hover {
+        background: rgba(255, 255, 255, 0.26);
     }
 
     .bulk-body {
@@ -791,11 +794,11 @@
 
 <main id="main" class="main course-page">
     <div class="pagetitle">
-        <h1>Course Setup</h1>
+        <h1>Class Setup</h1>
         <nav>
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="{% url 'school_dashboard' %}">Home</a></li>
-                <li class="breadcrumb-item active">Courses</li>
+                <li class="breadcrumb-item active">Classes</li>
             </ol>
         </nav>
     </div>
@@ -803,17 +806,17 @@
     <div class="page-toolbar d-flex justify-content-between align-items-center">
         <div>
             <div class="course-title-row">
-                <h2 class="page-title">Course Management</h2>
+                <h2 class="page-title">Class Management</h2>
                 <button type="button"
                         class="feature-info-btn"
                         data-bs-toggle="modal"
                         data-bs-target="#courseFeatureInfoModal"
-                        aria-label="Course Management information"
-                        title="About Course Management">
+                        aria-label="Class Management information"
+                        title="About Class Management">
                     <i class="bi bi-info-lg"></i>
                 </button>
             </div>
-            <p class="page-subtitle">Manage courses offered by your institute and use them while creating batches.</p>
+            <p class="page-subtitle">Manage classes offered by your institute and use them while creating divisions.</p>
         </div>
 
         <div class="d-flex gap-2 flex-wrap">
@@ -824,9 +827,10 @@
             {% endif %}
             <a href="javascript:void(0);"
                data-url="{% url 'institute_admin:course_create' %}"
+               data-modal-title="Create Class"
                class="btn btn-gradient"
-               onclick="openCourseWindow(this)">
-                <i class="bi bi-plus-circle"></i> New Course
+               onclick="return openCourseWindow(this);">
+                <i class="bi bi-plus-circle"></i> New Class
             </a>
         </div>
     </div>
@@ -844,31 +848,31 @@
         <div class="stat-card">
             <div class="stat-icon"><i class="bi bi-journal-bookmark"></i></div>
             <div class="stat-number">{{ total_courses }}</div>
-            <div class="stat-label">Total Courses</div>
+            <div class="stat-label">Total Classes</div>
         </div>
 
         <div class="stat-card">
             <div class="stat-icon"><i class="bi bi-check-circle"></i></div>
             <div class="stat-number">{{ active_courses }}</div>
-            <div class="stat-label">Active Courses</div>
+            <div class="stat-label">Active Classes</div>
         </div>
 
         <div class="stat-card">
             <div class="stat-icon"><i class="bi bi-x-circle"></i></div>
             <div class="stat-number">{{ inactive_courses }}</div>
-            <div class="stat-label">Inactive Courses</div>
+            <div class="stat-label">Inactive Classes</div>
         </div>
 
         <div class="stat-card">
             <div class="stat-icon"><i class="bi bi-collection"></i></div>
             <div class="stat-number">{{ total_batches }}</div>
-            <div class="stat-label">Total Batches</div>
+            <div class="stat-label">Total Divisions</div>
         </div>
     </div>
 
     <div class="filter-panel">
         <div class="filter-title">
-            <i class="bi bi-funnel me-1"></i> Filter Courses
+            <i class="bi bi-funnel me-1"></i> Filter Classes
         </div>
 
         <form method="get" class="row g-3">
@@ -883,7 +887,7 @@
 
             <div class="col-lg-7 col-md-12">
                 <label class="form-label">Search</label>
-                <input type="text" name="search" class="form-control" placeholder="Search course name..." value="{{ search_query }}">
+                <input type="text" name="search" class="form-control" placeholder="Search class name..." value="{{ search_query }}">
             </div>
 
             <div class="col-lg-2 col-md-12 d-flex align-items-end gap-2 filter-actions">
@@ -900,18 +904,18 @@
 
     <div class="table-card">
         <div class="table-header">
-            <h5><i class="bi bi-list-ul me-1"></i> Course Records</h5>
-            <span class="text-muted small">Showing latest course records</span>
+            <h5><i class="bi bi-list-ul me-1"></i> Class Records</h5>
+            <span class="text-muted small">Showing latest class records</span>
         </div>
 
         <div class="table-responsive">
             <table class="table table-modern align-middle">
                 <thead>
                     <tr>
-                        <th>Course</th>
+                        <th>Class</th>
                         <th>Duration</th>
                         <th>Fee</th>
-                        <th>Batches</th>
+                        <th>Divisions</th>
                         <th>Status</th>
                         <th class="text-end">Actions</th>
                     </tr>
@@ -953,8 +957,9 @@
                             <div class="btn-group">
                                 <a href="javascript:void(0);"
                                    data-url="{% url 'institute_admin:course_update' course.pk %}"
+                                   data-modal-title="Edit Class"
                                    class="btn btn-sm btn-outline-warning action-btn"
-                                   onclick="openCourseWindow(this)"
+                                   onclick="return openCourseWindow(this);"
                                    title="Edit">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
@@ -974,8 +979,8 @@
                         <td colspan="6">
                             <div class="empty-state">
                                 <i class="bi bi-journal-bookmark"></i>
-                                <h5>No Courses Found</h5>
-                                <p>Create courses before creating batches.</p>
+                                <h5>No Classes Found</h5>
+                                <p>Create classes before creating divisions.</p>
                             </div>
                         </td>
                     </tr>
@@ -987,12 +992,12 @@
     </div>
 </main>
 
-<div class="modal fade feature-info-modal" id="courseFeatureInfoModal" tabindex="-1" aria-labelledby="courseFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="courseFeatureInfoModal" tabindex="-1" aria-labelledby="courseFeatureInfoModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="courseFeatureInfoModalLabel">
-                    <i class="bi bi-info-circle me-2"></i> Course Management Help
+                    <i class="bi bi-info-circle me-2"></i> Class Management Help
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -1011,35 +1016,35 @@
 
                 <div class="tab-content">
                     <div class="tab-pane fade show active feature-info-panel" id="course-info-english" role="tabpanel" aria-labelledby="course-info-english-tab">
-                        <p>Course Management is used to create and maintain the courses or classes offered by your institute. These courses are later connected with batches, students, fees, homework, exams, and reports.</p>
+                        <p>Class Management is used to create and maintain the classes offered by your institute. These classes are later connected with divisions, students, fees, homework, exams, and reports.</p>
                         <ul>
-                            <li><strong>Total Courses, Active Courses, Inactive Courses, and Total Batches</strong> show a quick summary of your academic setup.</li>
-                            <li><strong>Filter Courses</strong> helps you find courses by status or course name.</li>
-                            <li><strong>New Course</strong> opens the course form where you can add course name, duration, fee, description, and status.</li>
+                            <li><strong>Total Classes, Active Classes, Inactive Classes, and Total Divisions</strong> show a quick summary of your academic setup.</li>
+                            <li><strong>Filter Classes</strong> helps you find classes by status or class name.</li>
+                            <li><strong>New Class</strong> opens the class form where you can add class name, duration, fee, description, and status.</li>
                             <li><strong>Bulk Create</strong> helps school institutes create standard classes quickly, such as Nursery, LKG, UKG, and Class 1 to Class 10.</li>
-                            <li><strong>Edit and Delete</strong> actions are available in the course records table for maintaining existing course data.</li>
+                            <li><strong>Edit and Delete</strong> actions are available in the class records table for maintaining existing class data.</li>
                         </ul>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="course-info-marathi" role="tabpanel" aria-labelledby="course-info-marathi-tab">
-                        <p>Course Management चा वापर आपल्या संस्थेतील courses किंवा classes तयार आणि व्यवस्थापित करण्यासाठी केला जातो. हे courses पुढे batches, students, fees, homework, exams आणि reports सोबत जोडले जातात.</p>
+                        <p>Class Management चा वापर आपल्या संस्थेतील classes तयार आणि व्यवस्थापित करण्यासाठी केला जातो. हे classes पुढे divisions, students, fees, homework, exams आणि reports सोबत जोडले जातात.</p>
                         <ul>
-                            <li><strong>Total Courses, Active Courses, Inactive Courses आणि Total Batches</strong> मधून academic setup चा झटपट आढावा मिळतो.</li>
-                            <li><strong>Filter Courses</strong> वापरून status किंवा course name नुसार courses शोधता येतात.</li>
-                            <li><strong>New Course</strong> मधून course name, duration, fee, description आणि status भरून नवीन course तयार करता येतो.</li>
+                            <li><strong>Total Classes, Active Classes, Inactive Classes आणि Total Divisions</strong> मधून academic setup चा झटपट आढावा मिळतो.</li>
+                            <li><strong>Filter Classes</strong> वापरून status किंवा class name नुसार classes शोधता येतात.</li>
+                            <li><strong>New Class</strong> मधून class name, duration, fee, description आणि status भरून नवीन class तयार करता येतो.</li>
                             <li><strong>Bulk Create</strong> school institutes साठी Nursery, LKG, UKG आणि Class 1 ते Class 10 सारखे standard classes पटकन तयार करण्यास मदत करते.</li>
-                            <li><strong>Edit आणि Delete</strong> actions वापरून existing course records update किंवा remove करता येतात.</li>
+                            <li><strong>Edit आणि Delete</strong> actions वापरून existing class records update किंवा remove करता येतात.</li>
                         </ul>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="course-info-hindi" role="tabpanel" aria-labelledby="course-info-hindi-tab">
-                        <p>Course Management का उपयोग आपके institute में available courses या classes बनाने और manage करने के लिए किया जाता है. ये courses आगे batches, students, fees, homework, exams और reports से connect होते हैं.</p>
+                        <p>Class Management का उपयोग आपके institute में available classes बनाने और manage करने के लिए किया जाता है. ये classes आगे divisions, students, fees, homework, exams और reports से connect होते हैं.</p>
                         <ul>
-                            <li><strong>Total Courses, Active Courses, Inactive Courses और Total Batches</strong> आपके academic setup का quick summary दिखाते हैं.</li>
-                            <li><strong>Filter Courses</strong> से आप status या course name के अनुसार courses खोज सकते हैं.</li>
-                            <li><strong>New Course</strong> से course name, duration, fee, description और status भरकर नया course बनाया जा सकता है.</li>
+                            <li><strong>Total Classes, Active Classes, Inactive Classes और Total Divisions</strong> आपके academic setup का quick summary दिखाते हैं.</li>
+                            <li><strong>Filter Classes</strong> से आप status या class name के अनुसार classes खोज सकते हैं.</li>
+                            <li><strong>New Class</strong> से class name, duration, fee, description और status भरकर नया class बनाया जा सकता है.</li>
                             <li><strong>Bulk Create</strong> school institutes को Nursery, LKG, UKG और Class 1 से Class 10 तक standard classes जल्दी बनाने में मदद करता है.</li>
-                            <li><strong>Edit और Delete</strong> actions से existing course records को update या remove किया जा सकता है.</li>
+                            <li><strong>Edit और Delete</strong> actions से existing class records को update या remove किया जा सकता है.</li>
                         </ul>
                     </div>
                 </div>
@@ -1053,20 +1058,20 @@
     </div>
 </div>
 
-<div class="modal fade" id="deleteCourseModal" tabindex="-1" aria-labelledby="deleteCourseModalLabel" aria-hidden="true">
+<div class="modal fade" id="deleteCourseModal" tabindex="-1" aria-labelledby="deleteCourseModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-danger text-white">
                 <h5 class="modal-title" id="deleteCourseModalLabel">
-                    <i class="bi bi-exclamation-triangle me-2"></i> Delete Course
+                    <i class="bi bi-exclamation-triangle me-2"></i> Delete Class
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
 
             <div class="modal-body p-4">
-                <h6 class="fw-bold mb-2">Are you sure you want to delete this course?</h6>
+                <h6 class="fw-bold mb-2">Are you sure you want to delete this class?</h6>
                 <p class="mb-0">
-                    Course <strong id="deleteCourseName"></strong> will be removed.
+                    Class <strong id="deleteCourseName"></strong> will be removed.
                 </p>
             </div>
 
@@ -1077,7 +1082,7 @@
                 <form method="post" id="deleteCourseForm" class="m-0">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-danger">
-                        <i class="bi bi-trash"></i> Delete Course
+                        <i class="bi bi-trash"></i> Delete Class
                     </button>
                 </form>
             </div>
@@ -1086,7 +1091,7 @@
 </div>
 
 {% if is_school_institute %}
-<div class="modal fade bulk-course-modal" id="bulkCourseModal" tabindex="-1" aria-labelledby="bulkCourseModalLabel" aria-hidden="true">
+<div class="modal fade bulk-course-modal" id="bulkCourseModal" tabindex="-1" aria-labelledby="bulkCourseModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg">
             <form method="post" action="{% url 'institute_admin:course_bulk_create' %}" id="bulkCourseForm">
@@ -1097,7 +1102,7 @@
                         <div class="bulk-title-wrap">
                             <div class="bulk-icon"><i class="bi bi-journals"></i></div>
                             <div>
-                                <h5 class="bulk-title" id="bulkCourseModalLabel">Bulk Course Create <span class="bulk-optional">Local Draft</span></h5>
+                                <h5 class="bulk-title" id="bulkCourseModalLabel">Bulk Class Create <span class="bulk-optional">Local Draft</span></h5>
                                 <p class="bulk-subtitle">Edit, add, or delete rows locally. Records are created only after final submit.</p>
                             </div>
                         </div>
@@ -1172,7 +1177,7 @@
         const validRows = bulkCourseRows.filter(function(row) {
             return String(row.name || "").trim();
         });
-        counter.textContent = `${bulkCourseRows.length} draft course row(s)`;
+        counter.textContent = `${bulkCourseRows.length} draft class row(s)`;
         if (submitButton) {
             submitButton.disabled = !validRows.length;
         }
@@ -1182,7 +1187,7 @@
             item.className = "bulk-row";
             item.innerHTML = `
                 <button type="button" class="bulk-toggle ${row.is_active ? "active" : ""}" data-index="${index}" data-action="toggle" title="Toggle active status"></button>
-                <input type="text" class="form-control" data-index="${index}" data-field="name" value="${escapeHtml(row.name)}" placeholder="Course name">
+                <input type="text" class="form-control" data-index="${index}" data-field="name" value="${escapeHtml(row.name)}" placeholder="Class name">
                 <input type="text" class="form-control" data-index="${index}" data-field="duration" value="${escapeHtml(row.duration)}" placeholder="Duration">
                 <input type="number" min="0" step="0.01" class="form-control" data-index="${index}" data-field="fee_amount" value="${escapeHtml(row.fee_amount)}" placeholder="Fee">
                 <input type="text" class="form-control bulk-description" data-index="${index}" data-field="description" value="${escapeHtml(row.description)}" placeholder="Description">
@@ -1251,7 +1256,7 @@
         });
         if (!validRows.length) {
             event.preventDefault();
-            window.alert("Add at least one course name before creating records.");
+            window.alert("Add at least one class name before creating records.");
             return;
         }
         document.getElementById("bulkCoursePayload").value = JSON.stringify(validRows);
@@ -1261,44 +1266,30 @@
     renderBulkCourseRows();
     {% endif %}
 
-    function openCourseWindow(element, customWidth = 920, customHeight = 720) {
-        const url = element.dataset.url;
-        const left = Math.max(0, (window.screen.width - customWidth) / 2);
-        const top = Math.max(0, (window.screen.height - customHeight) / 2);
+    function openCourseWindow(element) {
+        const url = element?.dataset?.url;
+        if (!url) return false;
 
-        const features = [
-            `width=${customWidth}`,
-            `height=${customHeight}`,
-            `left=${left}`,
-            `top=${top}`,
-            'scrollbars=yes',
-            'resizable=yes',
-            'location=no',
-            'menubar=no',
-            'toolbar=no',
-            'status=no'
-        ].join(',');
-
-        const newWindow = window.open(url, "courseWindow", features);
-
-        if (newWindow) {
-            newWindow.focus();
-            const checkWindow = setInterval(function () {
-                if (newWindow.closed) {
-                    clearInterval(checkWindow);
-                    window.location.reload();
-                }
-            }, 500);
+        if (window.UcmFormModal && typeof window.UcmFormModal.open === "function") {
+            window.UcmFormModal.open(url, {
+                size: "md",
+                title: element.dataset.modalTitle || "Class Form"
+            });
+            return false;
         }
 
+        window.location.href = url;
         return false;
     }
 
     function openDeleteCourseModal(button) {
         document.getElementById("deleteCourseForm").action = button.dataset.deleteUrl;
-        document.getElementById("deleteCourseName").textContent = button.dataset.courseName || "this course";
+        document.getElementById("deleteCourseName").textContent = button.dataset.courseName || "this class";
 
-        const modal = new bootstrap.Modal(document.getElementById("deleteCourseModal"));
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById("deleteCourseModal"), {
+            backdrop: "static",
+            keyboard: false
+        });
         modal.show();
     }
 </script>

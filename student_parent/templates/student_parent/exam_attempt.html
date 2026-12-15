@@ -10,7 +10,7 @@
 <main class="container py-4">
     <div class="card p-3 mb-3">
         <h1 class="h3">{{ exam.title }}</h1>
-        <div class="text-muted">{{ exam.batch.name }} | {{ exam.subject.name|default:"General" }} | {{ exam.duration_minutes }} minutes</div>
+        <div class="text-muted">{{ exam.batch.label_with_class }} | {{ exam.subject.name|default:"General" }} | {{ exam.duration_minutes }} minutes</div>
         {% if exam.instructions %}<p class="mt-3 mb-0">{{ exam.instructions|linebreaksbr }}</p>{% endif %}
     </div>
 

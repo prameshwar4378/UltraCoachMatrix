@@ -1,271 +1,425 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <title>{{ title }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
-    <style>
-        :root { --primary-color: #0f766e; --secondary-color: #115e59; --light-bg: #f8fafc; --border-color: #e2e8f0; --text-primary: #1e293b; --text-secondary: #64748b; }
-        body { background: linear-gradient(135deg, #f8fafc, #ccfbf1); min-height: 100vh; padding: 20px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        .form-container { max-width: 920px; margin: 0 auto; background: #fff; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.1); overflow: hidden; }
-        .form-header { background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); color: #fff; padding: 30px 40px; }
-        .form-header h1 { font-weight: 700; margin-bottom: 6px; }
-        .form-header p { opacity: .9; margin: 0; }
-        .form-body { padding: 40px; }
-        .form-section { background: var(--light-bg); border-radius: 15px; padding: 25px; margin-bottom: 30px; border-left: 5px solid var(--primary-color); }
-        .section-title { display: flex; align-items: center; gap: 12px; margin-bottom: 25px; }
-        .section-title-icon { width: 48px; height: 48px; background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1.3rem; }
-        .section-title h3 { margin: 0; font-weight: 700; color: var(--text-primary); }
-        .section-title p { margin: 4px 0 0; color: var(--text-secondary); }
-        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px; }
-        .form-label { font-weight: 600; color: var(--text-primary); margin-bottom: 10px; display: flex; gap: 8px; align-items: center; }
-        .form-label i { color: var(--primary-color); }
-        .form-control, .form-select { border: 2px solid var(--border-color); border-radius: 10px; padding: 13px 15px; }
-        .form-actions { background: #fff; padding-top: 25px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 20px; }
-        .btn { padding: 12px 26px; border-radius: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
-        .btn-primary { background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); border: none; }
-        .btn-secondary { background: var(--light-bg); color: var(--text-secondary); border: 2px solid var(--border-color); }
-        @media(max-width:768px) { body { padding: 10px; } .form-header, .form-body { padding: 24px 18px; } .form-actions { flex-direction: column; align-items: stretch; } .btn { width: 100%; justify-content: center; } }
-    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
+    <link rel="stylesheet" href="{% static 'css/ucm-form-modal.css' %}?v=20261213-13">
 </head>
-<body>
-<div class="form-container">
-    <div class="form-header">
-        <h1><i class="bi bi-wallet2 me-2"></i>{{ title }}</h1>
-        <p>{{ subtitle }} - {{ student.user.get_full_name|default:student.user.username }}</p>
+
+<body class="ucm-modal-page" data-ucm-page-backdrop>
+<div class="ucm-modal-dialog is-xl" data-ucm-page-dialog data-ucm-theme="teal">
+    <div class="ucm-modal-root" data-ucm-modal-root>
+        <div class="ucm-modal-head">
+            <div class="ucm-modal-head-copy">
+                <div class="ucm-modal-title-row">
+                    <span class="ucm-modal-badge" aria-hidden="true">
+                        <i class="bi bi-wallet2"></i>
+                    </span>
+                    <h3 class="ucm-modal-title">{{ title }}</h3>
+                </div>
+                <p class="ucm-modal-subtitle">
+                    {% if subtitle %}{{ subtitle }} — {% endif %}{{ student.user.get_full_name|default:student.user.username }}
+                </p>
+            </div>
+            <a href="{% url 'institute_admin:student_dashboard' student.pk %}" class="ucm-modal-close" aria-label="Close" title="Close">✕</a>
+        </div>
+
+        <form method="POST" class="ucm-modal-form" id="receiveFeeForm" novalidate>
+            {% csrf_token %}
+
+            <div class="ucm-modal-body" data-ucm-modal-scroll>
+                {% if form.non_field_errors %}
+                    <div class="ucm-modal-alert-error">
+                        <i class="bi bi-exclamation-circle-fill"></i>
+                        <span>{{ form.non_field_errors|join:", " }}</span>
+                    </div>
+                {% endif %}
+
+                <div class="ucm-modal-alert-error d-none" id="receiveFeeClientError">
+                    <i class="bi bi-exclamation-circle-fill"></i>
+                    <span id="receiveFeeClientErrorText"></span>
+                </div>
+
+                <div class="ucm-section-card mb-3">
+                    <div class="ucm-section-head">
+                        <span class="ucm-section-head-icon"><i class="bi bi-receipt"></i></span>
+                        <div>
+                            <strong>Invoice Selection</strong>
+                            <small>Choose an enrollment or fee category to auto-fill invoice details and pending dues.</small>
+                        </div>
+                    </div>
+
+                    <div class="ucm-form-grid">
+                        <div class="ucm-field-group" data-ucm-native-select="true">
+                            <label class="ucm-field-label" for="{{ form.enrollment.id_for_label }}">
+                                Enrollment
+                            </label>
+                            {{ form.enrollment }}
+                            <div class="ucm-field-help" id="enrollmentDueText"></div>
+                            {{ form.enrollment.errors }}
+                        </div>
+
+                        <div class="ucm-field-group" data-ucm-native-select="true">
+                            <label class="ucm-field-label" for="{{ form.category.id_for_label }}">
+                                Category
+                            </label>
+                            {{ form.category }}
+                            <div class="ucm-field-help" id="categoryDueText"></div>
+                            {{ form.category.errors }}
+                        </div>
+
+                        <div class="ucm-field-group">
+                            <label class="ucm-field-label" for="{{ form.title.id_for_label }}">
+                                Invoice Title<span class="ucm-req">*</span>
+                            </label>
+                            {{ form.title }}
+                            {{ form.title.errors }}
+                        </div>
+
+                        <div class="ucm-field-group">
+                            <label class="ucm-field-label" for="{{ form.invoice_amount.id_for_label }}">
+                                Invoice Amount<span class="ucm-req">*</span>
+                            </label>
+                            {{ form.invoice_amount }}
+                            {{ form.invoice_amount.errors }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ucm-section-card">
+                    <div class="ucm-section-head">
+                        <span class="ucm-section-head-icon"><i class="bi bi-cash-stack"></i></span>
+                        <div>
+                            <strong>Payment Details</strong>
+                            <small>Received by and receipt number are generated automatically from your active login session.</small>
+                        </div>
+                    </div>
+
+                    <div class="ucm-form-grid">
+                        <div class="ucm-field-group ucm-col-full ucm-payment-amount-box">
+                            <div class="ucm-payment-amount-head">
+                                <label class="ucm-field-label" for="{{ form.payment_amount.id_for_label }}">
+                                    Payment Amount<span class="ucm-req">*</span>
+                                </label>
+                                <span class="ucm-payment-due-pill" id="paymentAmountDueBadge">
+                                    Collectable Due: 0.00
+                                </span>
+                            </div>
+                            <div class="ucm-payment-amount-control">
+                                <span class="ucm-payment-amount-icon" aria-hidden="true">
+                                    <i class="bi bi-cash-coin"></i>
+                                </span>
+                                {{ form.payment_amount }}
+                                <span class="ucm-payment-receive-tag">
+                                    <i class="bi bi-check-circle-fill"></i> Receive Now
+                                </span>
+                            </div>
+                            <div class="ucm-payment-amount-hint" id="paymentAmountStatusHint"></div>
+                            {{ form.payment_amount.errors }}
+                        </div>
+
+                        <div class="ucm-field-group">
+                            <label class="ucm-field-label" for="{{ form.paid_on.id_for_label }}">
+                                Paid On<span class="ucm-req">*</span>
+                            </label>
+                            {{ form.paid_on }}
+                            {{ form.paid_on.errors }}
+                        </div>
+
+                        <div class="ucm-field-group">
+                            <label class="ucm-field-label" for="{{ form.method.id_for_label }}">
+                                Method<span class="ucm-req">*</span>
+                            </label>
+                            {{ form.method }}
+                            {{ form.method.errors }}
+                        </div>
+
+                        <div class="ucm-field-group ucm-col-full">
+                            <label class="ucm-field-label" for="{{ form.note.id_for_label }}">
+                                Note
+                            </label>
+                            {{ form.note }}
+                            {{ form.note.errors }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ucm-modal-foot">
+                <a href="{% url 'institute_admin:student_dashboard' student.pk %}" class="ucm-btn-cancel ucm-modal-cancel">Cancel</a>
+                <button type="submit" class="ucm-btn-submit" id="receiveFeeSubmitButton">
+                    <i class="bi bi-check-circle"></i>
+                    {{ button_text }}
+                </button>
+            </div>
+        </form>
+
+        {{ enrollment_due_data|json_script:"enrollment-due-data" }}
+        {{ category_due_data|json_script:"category-due-data" }}
+
+        <script data-ucm-modal-script>
+            (function () {
+                const root = document.querySelector("[data-ucm-modal-root]");
+                if (!root) return;
+
+                const enrollmentDataEl = root.querySelector("#enrollment-due-data");
+                const categoryDataEl = root.querySelector("#category-due-data");
+                const enrollmentDueData = enrollmentDataEl ? JSON.parse(enrollmentDataEl.textContent || "{}") : {};
+                const categoryDueData = categoryDataEl ? JSON.parse(categoryDataEl.textContent || "{}") : { categories: {}, total_due: 0 };
+
+                const enrollmentSelect = root.querySelector("#id_enrollment");
+                const categorySelect = root.querySelector("#id_category");
+                const receiveFeeForm = root.querySelector("#receiveFeeForm");
+                const titleInput = root.querySelector("#id_title");
+                const invoiceAmountInput = root.querySelector("#id_invoice_amount");
+                const paymentAmountInput = root.querySelector("#id_payment_amount");
+                const enrollmentDueText = root.querySelector("#enrollmentDueText");
+                const categoryDueText = root.querySelector("#categoryDueText");
+                const paymentDueBadge = root.querySelector("#paymentAmountDueBadge");
+                const paymentStatusHint = root.querySelector("#paymentAmountStatusHint");
+                const clientErrorBox = root.querySelector("#receiveFeeClientError");
+                const clientErrorText = root.querySelector("#receiveFeeClientErrorText");
+
+                function updatePaymentAmountHighlight() {
+                    if (!paymentAmountInput) return;
+                    const maxAmount = Number(paymentAmountInput.max || 0);
+                    const amount = Number(paymentAmountInput.value || 0);
+
+                    if (paymentDueBadge) {
+                        paymentDueBadge.textContent = maxAmount > 0
+                            ? "Collectable Due: " + formatAmount(maxAmount)
+                            : "Amount Payable";
+                    }
+
+                    if (!paymentStatusHint) return;
+                    paymentStatusHint.classList.remove("is-partial", "is-muted");
+                    if (maxAmount > 0 && amount > 0) {
+                        if (Math.abs(maxAmount - amount) < 0.005) {
+                            paymentStatusHint.innerHTML = '<i class="bi bi-check-circle-fill"></i> Full pending due covered (' + formatAmount(amount) + ")";
+                        } else {
+                            const balance = Math.max(0, maxAmount - amount);
+                            paymentStatusHint.classList.add("is-partial");
+                            paymentStatusHint.innerHTML = '<i class="bi bi-info-circle-fill"></i> Partial collection — remaining balance after receipt: ' + formatAmount(balance);
+                        }
+                    } else if (maxAmount > 0) {
+                        paymentStatusHint.classList.add("is-muted");
+                        paymentStatusHint.textContent = "Enter an amount up to " + formatAmount(maxAmount) + ".";
+                    } else {
+                        paymentStatusHint.classList.add("is-muted");
+                        paymentStatusHint.textContent = "Select an enrollment or category above to auto-fill pending dues.";
+                    }
+                }
+
+                function showClientError(message) {
+                    if (clientErrorBox && clientErrorText) {
+                        clientErrorText.textContent = message;
+                        clientErrorBox.classList.remove("d-none");
+                        const scrollBox = root.querySelector("[data-ucm-modal-scroll]");
+                        if (scrollBox) scrollBox.scrollTop = 0;
+                    } else {
+                        alert(message);
+                    }
+                }
+
+                function clearClientError() {
+                    if (clientErrorBox) clientErrorBox.classList.add("d-none");
+                }
+
+                function formatAmount(value) {
+                    return Number(value || 0).toFixed(2);
+                }
+
+                function clearFeeFields() {
+                    if (titleInput) titleInput.value = "";
+                    if (invoiceAmountInput) {
+                        invoiceAmountInput.value = "";
+                        invoiceAmountInput.max = "";
+                        invoiceAmountInput.readOnly = true;
+                    }
+                    if (paymentAmountInput) {
+                        paymentAmountInput.value = "";
+                        paymentAmountInput.max = "";
+                        paymentAmountInput.min = "0.01";
+                    }
+                    updatePaymentAmountHighlight();
+                }
+
+                function setPaymentLimit(amount) {
+                    const safeAmount = Math.max(0, Number(amount || 0));
+                    if (!paymentAmountInput) return;
+                    paymentAmountInput.max = formatAmount(safeAmount);
+                    paymentAmountInput.min = safeAmount > 0 ? "0.01" : "0";
+                    paymentAmountInput.value = formatAmount(safeAmount);
+                    updatePaymentAmountHighlight();
+                }
+
+                function applyEnrollmentDue() {
+                    if (!enrollmentSelect) return;
+
+                    const data = enrollmentDueData[enrollmentSelect.value];
+                    if (!data) {
+                        if (enrollmentDueText) enrollmentDueText.textContent = "";
+                        clearFeeFields();
+                        return;
+                    }
+
+                    const dueAmount = formatAmount(data.due);
+                    if (enrollmentDueText) {
+                        enrollmentDueText.textContent = "Total: " + formatAmount(data.total_fee) + " | Paid: " + formatAmount(data.paid) + " | Due: " + dueAmount;
+                    }
+
+                    if (data.invoice) {
+                        const collectableDue = Math.min(Number(data.invoice.due || 0), Number(data.due || 0));
+                        if (titleInput) titleInput.value = data.invoice.title;
+                        if (invoiceAmountInput) {
+                            invoiceAmountInput.value = formatAmount(data.invoice.amount);
+                            invoiceAmountInput.max = "";
+                            invoiceAmountInput.readOnly = true;
+                        }
+                        setPaymentLimit(collectableDue);
+                        return;
+                    }
+
+                    if (titleInput) titleInput.value = data.title;
+                    if (invoiceAmountInput) {
+                        invoiceAmountInput.value = dueAmount;
+                        invoiceAmountInput.max = dueAmount;
+                        invoiceAmountInput.readOnly = true;
+                    }
+                    setPaymentLimit(dueAmount);
+                }
+
+                function applyEnrollmentSelection() {
+                    clearClientError();
+                    if (categorySelect) categorySelect.value = "";
+                    if (categoryDueText) {
+                        categoryDueText.textContent = "Category pending due: " + formatAmount(categoryDueData.total_due);
+                    }
+                    applyEnrollmentDue();
+                }
+
+                function activeCategoryData() {
+                    if (!categorySelect || !categorySelect.value) return null;
+                    return (categoryDueData.categories && categoryDueData.categories[categorySelect.value]) || null;
+                }
+
+                function applyCategoryDue() {
+                    if (!categoryDueText) return;
+
+                    const data = activeCategoryData();
+                    if (!data) {
+                        categoryDueText.textContent = "Category pending due: " + formatAmount(categoryDueData.total_due);
+                        if (categorySelect && categorySelect.value) {
+                            clearFeeFields();
+                        }
+                        return;
+                    }
+
+                    const dueAmount = formatAmount(data.due);
+                    categoryDueText.textContent = "Total: " + formatAmount(data.total) + " | Paid: " + formatAmount(data.paid) + " | Due: " + dueAmount;
+
+                    if (data.invoice) {
+                        if (titleInput) titleInput.value = data.invoice.title;
+                        if (invoiceAmountInput) {
+                            invoiceAmountInput.value = formatAmount(data.invoice.amount);
+                            invoiceAmountInput.max = "";
+                            invoiceAmountInput.readOnly = true;
+                        }
+                        setPaymentLimit(data.invoice.due);
+                        return;
+                    }
+
+                    if (titleInput) titleInput.value = data.name;
+                    if (invoiceAmountInput && Number(data.default_amount || 0) > 0) {
+                        invoiceAmountInput.value = formatAmount(data.default_amount);
+                        invoiceAmountInput.max = "";
+                        invoiceAmountInput.readOnly = true;
+                    }
+                    if (Number(data.default_amount || 0) > 0) {
+                        setPaymentLimit(data.default_amount);
+                    }
+                }
+
+                function applyCategorySelection() {
+                    clearClientError();
+                    if (categorySelect && categorySelect.value && enrollmentSelect) {
+                        enrollmentSelect.value = "";
+                    }
+                    if (enrollmentDueText) enrollmentDueText.textContent = "";
+                    applyCategoryDue();
+                }
+
+                if (enrollmentSelect && invoiceAmountInput && paymentAmountInput) {
+                    enrollmentSelect.addEventListener("change", applyEnrollmentSelection);
+                    if (categorySelect) {
+                        categorySelect.addEventListener("change", applyCategorySelection);
+                    }
+                    paymentAmountInput.addEventListener("input", function () {
+                        clearClientError();
+                        const maxAmount = Number(paymentAmountInput.max || 0);
+                        if (maxAmount && Number(paymentAmountInput.value || 0) > maxAmount) {
+                            paymentAmountInput.value = formatAmount(maxAmount);
+                        }
+                        updatePaymentAmountHighlight();
+                    });
+                    if (receiveFeeForm) {
+                        receiveFeeForm.addEventListener("submit", function (event) {
+                            const amount = Number(paymentAmountInput.value || 0);
+                            const maxAmount = Number(paymentAmountInput.max || 0);
+                            if (maxAmount <= 0 || amount <= 0 || amount > maxAmount) {
+                                event.preventDefault();
+                                showClientError("Payment amount must be between 0.01 and " + formatAmount(maxAmount) + ".");
+                                paymentAmountInput.focus();
+                                return;
+                            }
+                            clearClientError();
+                        });
+                    }
+                    applyEnrollmentDue();
+                    applyCategoryDue();
+                    updatePaymentAmountHighlight();
+                } else {
+                    updatePaymentAmountHighlight();
+                }
+            })();
+        </script>
     </div>
-    <form method="POST" class="form-body" id="receiveFeeForm">
-        {% csrf_token %}
-        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-
-        <div class="form-section">
-            <div class="section-title">
-                <div class="section-title-icon"><i class="bi bi-receipt"></i></div>
-                <div>
-                    <h3>Invoice</h3>
-                    <p>Invoice is selected or created automatically from enrollment or category.</p>
-                </div>
-            </div>
-            <div class="form-grid">
-                <div><label class="form-label"><i class="bi bi-diagram-3"></i> Enrollment</label>{{ form.enrollment }}{{ form.enrollment.errors }}<small class="text-muted" id="enrollmentDueText"></small></div>
-                <div><label class="form-label"><i class="bi bi-tags"></i> Category</label>{{ form.category }}{{ form.category.errors }}<small class="text-muted" id="categoryDueText"></small></div>
-                <div><label class="form-label"><i class="bi bi-card-text"></i> Invoice Title</label>{{ form.title }}{{ form.title.errors }}</div>
-                <div><label class="form-label"><i class="bi bi-cash-coin"></i> Invoice Amount</label>{{ form.invoice_amount }}{{ form.invoice_amount.errors }}</div>
-            </div>
-        </div>
-
-        <div class="form-section">
-            <div class="section-title">
-                <div class="section-title-icon"><i class="bi bi-wallet2"></i></div>
-                <div>
-                    <h3>Payment</h3>
-                    <p>Received by will be saved automatically from your login.</p>
-                </div>
-            </div>
-            <div class="form-grid">
-                <div><label class="form-label"><i class="bi bi-currency-rupee"></i> Payment Amount</label>{{ form.payment_amount }}{{ form.payment_amount.errors }}</div>
-                <div><label class="form-label"><i class="bi bi-calendar-check"></i> Paid On</label>{{ form.paid_on }}{{ form.paid_on.errors }}</div>
-                <div><label class="form-label"><i class="bi bi-credit-card"></i> Method</label>{{ form.method }}{{ form.method.errors }}</div>
-                <div><label class="form-label"><i class="bi bi-upc"></i> Receipt Number</label>{{ form.receipt_number }}{{ form.receipt_number.errors }}</div>
-                <div style="grid-column: 1 / -1;"><label class="form-label"><i class="bi bi-card-text"></i> Note</label>{{ form.note }}{{ form.note.errors }}</div>
-            </div>
-        </div>
-
-        <div class="form-actions">
-            <div class="text-muted"><i class="bi bi-info-circle me-1"></i> Payment receiver is recorded automatically.</div>
-            <div class="d-flex gap-3">
-                <button type="button" class="btn btn-secondary" onclick="window.close()"><i class="bi bi-x-circle"></i> Cancel</button>
-                <button type="submit" class="btn btn-primary" id="receiveFeeSubmitButton"><i class="bi bi-check-circle"></i> {{ button_text }}</button>
-            </div>
-        </div>
-    </form>
 </div>
-{{ enrollment_due_data|json_script:"enrollment-due-data" }}
-{{ category_due_data|json_script:"category-due-data" }}
+
+<script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+<script src="{% static 'js/ucm-select.js' %}?v=20261213-13"></script>
+<script src="/static/js/form-submit-lock.js"></script>
 <script>
-    const enrollmentDueData = JSON.parse(document.getElementById("enrollment-due-data").textContent);
-    const categoryDueData = JSON.parse(document.getElementById("category-due-data").textContent);
-    const enrollmentSelect = document.getElementById("id_enrollment");
-    const categorySelect = document.getElementById("id_category");
-    const receiveFeeForm = document.getElementById("receiveFeeForm");
-    const titleInput = document.getElementById("id_title");
-    const invoiceAmountInput = document.getElementById("id_invoice_amount");
-    const paymentAmountInput = document.getElementById("id_payment_amount");
-    const enrollmentDueText = document.getElementById("enrollmentDueText");
-    const categoryDueText = document.getElementById("categoryDueText");
-
-    function formatAmount(value) {
-        return Number(value || 0).toFixed(2);
-    }
-
-    function clearFeeFields() {
-        if (titleInput) {
-            titleInput.value = "";
-        }
-        if (invoiceAmountInput) {
-            invoiceAmountInput.value = "";
-            invoiceAmountInput.max = "";
-            invoiceAmountInput.readOnly = true;
-        }
-        if (paymentAmountInput) {
-            paymentAmountInput.value = "";
-            paymentAmountInput.max = "";
-            paymentAmountInput.min = "0.01";
-        }
-    }
-
-    function setPaymentLimit(amount) {
-        const safeAmount = Math.max(0, Number(amount || 0));
-        if (!paymentAmountInput) {
-            return;
-        }
-        paymentAmountInput.max = formatAmount(safeAmount);
-        paymentAmountInput.min = safeAmount > 0 ? "0.01" : "0";
-        paymentAmountInput.value = formatAmount(safeAmount);
-    }
-
-    function applyEnrollmentDue() {
-        if (!enrollmentSelect) {
-            return;
+    document.addEventListener("DOMContentLoaded", function () {
+        if (!document.getElementById("ucmFormModalDialog")) {
+            document.querySelectorAll(".ucm-modal-close, .ucm-modal-cancel").forEach(function (el) {
+                el.addEventListener("click", function (event) {
+                    if (window.opener && !window.opener.closed) {
+                        event.preventDefault();
+                        window.close();
+                    }
+                });
+            });
         }
 
-        const data = enrollmentDueData[enrollmentSelect.value];
-        if (!data) {
-            if (enrollmentDueText) {
-                enrollmentDueText.textContent = "";
-            }
-            clearFeeFields();
-            return;
-        }
-
-        const dueAmount = formatAmount(data.due);
-        if (enrollmentDueText) {
-            enrollmentDueText.textContent = `Total: ${formatAmount(data.total_fee)} | Paid: ${formatAmount(data.paid)} | Due: ${dueAmount}`;
-        }
-
-        if (data.invoice) {
-            const collectableDue = Math.min(Number(data.invoice.due || 0), Number(data.due || 0));
-            if (titleInput) {
-                titleInput.value = data.invoice.title;
-            }
-            if (invoiceAmountInput) {
-                invoiceAmountInput.value = formatAmount(data.invoice.amount);
-                invoiceAmountInput.max = "";
-                invoiceAmountInput.readOnly = true;
-            }
-            setPaymentLimit(collectableDue);
-            return;
-        }
-
-        if (titleInput) {
-            titleInput.value = data.title;
-        }
-        if (invoiceAmountInput) {
-            invoiceAmountInput.value = dueAmount;
-            invoiceAmountInput.max = dueAmount;
-            invoiceAmountInput.readOnly = true;
-        }
-        setPaymentLimit(dueAmount);
-    }
-
-    function applyEnrollmentSelection() {
-        if (categorySelect) {
-            categorySelect.value = "";
-        }
-        if (categoryDueText) {
-            categoryDueText.textContent = `Category pending due: ${formatAmount(categoryDueData.total_due)}`;
-        }
-        applyEnrollmentDue();
-    }
-
-    function activeCategoryData() {
-        if (!categorySelect || !categorySelect.value) {
-            return null;
-        }
-        return categoryDueData.categories[categorySelect.value] || null;
-    }
-
-    function applyCategoryDue(syncInvoiceMode = true) {
-        if (!categoryDueText) {
-            return;
-        }
-
-        const data = activeCategoryData();
-        if (!data) {
-            categoryDueText.textContent = `Category pending due: ${formatAmount(categoryDueData.total_due)}`;
-            if (categorySelect && categorySelect.value) {
-                clearFeeFields();
-            }
-            return;
-        }
-
-        const dueAmount = formatAmount(data.due);
-        categoryDueText.textContent = `Total: ${formatAmount(data.total)} | Paid: ${formatAmount(data.paid)} | Due: ${dueAmount}`;
-
-        if (data.invoice) {
-            if (titleInput) {
-                titleInput.value = data.invoice.title;
-            }
-            if (invoiceAmountInput) {
-                invoiceAmountInput.value = formatAmount(data.invoice.amount);
-                invoiceAmountInput.max = "";
-                invoiceAmountInput.readOnly = true;
-            }
-            setPaymentLimit(data.invoice.due);
-            return;
-        }
-
-        if (titleInput) {
-            titleInput.value = data.name;
-        }
-        if (invoiceAmountInput && Number(data.default_amount || 0) > 0) {
-            invoiceAmountInput.value = formatAmount(data.default_amount);
-            invoiceAmountInput.max = "";
-            invoiceAmountInput.readOnly = true;
-        }
-        if (Number(data.default_amount || 0) > 0) {
-            setPaymentLimit(data.default_amount);
-        }
-    }
-
-    function applyCategorySelection() {
-        if (categorySelect && categorySelect.value && enrollmentSelect) {
-            enrollmentSelect.value = "";
-        }
-        if (enrollmentDueText) {
-            enrollmentDueText.textContent = "";
-        }
-        applyCategoryDue(true);
-    }
-
-    if (enrollmentSelect && invoiceAmountInput && paymentAmountInput) {
-        enrollmentSelect.addEventListener("change", applyEnrollmentSelection);
-        if (categorySelect) {
-            categorySelect.addEventListener("change", applyCategorySelection);
-        }
-        paymentAmountInput.addEventListener("input", function () {
-            const maxAmount = Number(paymentAmountInput.max || 0);
-            if (maxAmount && Number(paymentAmountInput.value || 0) > maxAmount) {
-                paymentAmountInput.value = formatAmount(maxAmount);
-            }
-        });
-        if (receiveFeeForm) {
-            receiveFeeForm.addEventListener("submit", function (event) {
-                const amount = Number(paymentAmountInput.value || 0);
-                const maxAmount = Number(paymentAmountInput.max || 0);
-                if (maxAmount <= 0 || amount <= 0 || amount > maxAmount) {
-                    event.preventDefault();
-                    alert(`Payment amount must be between 0.01 and ${formatAmount(maxAmount)}.`);
-                    return;
+        var backdrop = document.querySelector("[data-ucm-page-backdrop]");
+        var dialog = document.querySelector("[data-ucm-page-dialog]");
+        if (backdrop && dialog) {
+            backdrop.addEventListener("click", function (event) {
+                if (event.target === backdrop) {
+                    dialog.classList.remove("is-nudged");
+                    void dialog.offsetWidth;
+                    dialog.classList.add("is-nudged");
                 }
             });
         }
-        applyEnrollmentDue();
-        applyCategoryDue(false);
-    }
+    });
 </script>
-<script src="/static/js/form-submit-lock.js"></script>
 </body>
 </html>

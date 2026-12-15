@@ -1,314 +1,210 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ title }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
-    <style>
-        :root {
-            --primary: #4f46e5;
-            --primary-dark: #312e81;
-            --soft: #eef2ff;
-            --line: #dbe4f0;
-            --ink: #0f172a;
-            --muted: #64748b;
-        }
-
-        body {
-            min-height: 100vh;
-            margin: 0;
-            padding: 20px;
-            background: linear-gradient(135deg, #f8fafc, #eef2ff);
-            color: var(--ink);
-            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-        }
-
-        .form-container {
-            max-width: 940px;
-            margin: 0 auto;
-            overflow: hidden;
-            border-radius: 20px;
-            background: #fff;
-            box-shadow: 0 22px 70px rgba(15, 23, 42, .14);
-        }
-
-        .form-header {
-            padding: 28px 34px;
-            color: #fff;
-            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-        }
-
-        .form-header h1 {
-            margin: 0 0 6px;
-            font-size: 1.9rem;
-            font-weight: 900;
-        }
-
-        .form-header p {
-            margin: 0;
-            opacity: .92;
-            font-weight: 600;
-        }
-
-        .form-body {
-            padding: 30px;
-        }
-
-        .form-section {
-            margin-bottom: 24px;
-            padding: 22px;
-            border-left: 5px solid var(--primary);
-            border-radius: 14px;
-            background: #f8fafc;
-        }
-
-        .section-title {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 20px;
-        }
-
-        .section-title-icon {
-            display: flex;
-            width: 46px;
-            height: 46px;
-            flex: 0 0 auto;
-            align-items: center;
-            justify-content: center;
-            border-radius: 12px;
-            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-            color: #fff;
-            font-size: 1.25rem;
-        }
-
-        .section-title h3 {
-            margin: 0;
-            font-weight: 900;
-        }
-
-        .section-title p {
-            margin: 4px 0 0;
-            color: var(--muted);
-            font-weight: 600;
-        }
-
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 18px;
-        }
-
-        .span-2 {
-            grid-column: 1 / -1;
-        }
-
-        .form-label {
-            margin-bottom: 8px;
-            font-weight: 800;
-        }
-
-        .form-control,
-        .form-select {
-            min-height: 46px;
-            border: 2px solid var(--line);
-            border-radius: 10px;
-            padding: 10px 13px;
-            background-color: #fff;
-        }
-
-        textarea.form-control {
-            min-height: 120px;
-        }
-
-        .form-control:focus,
-        .form-select:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 .22rem rgba(79, 70, 229, .12);
-        }
-
-        .form-actions {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 18px;
-            padding-top: 22px;
-            border-top: 1px solid #e2e8f0;
-        }
-
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 11px 20px;
-            border-radius: 10px;
-            font-weight: 800;
-        }
-
-        .btn-primary {
-            border: 0;
-            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-        }
-
-        .errorlist {
-            margin: 7px 0 0;
-            padding-left: 18px;
-            color: #dc2626;
-            font-weight: 700;
-        }
-
-        @media(max-width: 768px) {
-            body { padding: 10px; }
-            .form-header, .form-body { padding: 22px 16px; }
-            .form-grid { grid-template-columns: 1fr; }
-            .span-2 { grid-column: auto; }
-            .form-actions { flex-direction: column; align-items: stretch; }
-            .form-actions .d-flex { flex-direction: column; }
-            .btn { width: 100%; justify-content: center; }
-        }
-    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
+    <link rel="stylesheet" href="{% static 'css/ucm-form-modal.css' %}?v=20261213-13">
 </head>
-<body>
-<div class="form-container">
-    <div class="form-header">
-        <h1><i class="bi bi-person-plus me-2"></i>{{ title }}</h1>
-        <p>Record enquiry details, course interest, and follow-up status.</p>
+
+<body class="ucm-modal-page" data-ucm-page-backdrop>
+<div class="ucm-modal-dialog is-lg" data-ucm-page-dialog data-ucm-theme="indigo">
+    <div class="ucm-modal-root" data-ucm-modal-root>
+        <div class="ucm-modal-head">
+            <div class="ucm-modal-head-copy">
+                <div class="ucm-modal-title-row">
+                    <span class="ucm-modal-badge" aria-hidden="true">
+                        {% if "Edit" in title %}
+                            <i class="bi bi-pencil-square"></i>
+                        {% else %}
+                            +
+                        {% endif %}
+                    </span>
+                    <h3 class="ucm-modal-title">{{ title }}</h3>
+                </div>
+                <p class="ucm-modal-subtitle">Record enquiry details, class interest, and follow-up status.</p>
+            </div>
+            <a href="{% url 'institute_admin:lead_list' %}" class="ucm-modal-close" aria-label="Close" title="Close">✕</a>
+        </div>
+
+        <form method="post" class="ucm-modal-form" novalidate>
+            {% csrf_token %}
+
+            <div class="ucm-modal-body" data-ucm-modal-scroll>
+                {% if form.non_field_errors %}
+                    <div class="ucm-modal-alert-error">
+                        <i class="bi bi-exclamation-circle-fill"></i>
+                        <span>{{ form.non_field_errors|join:", " }}</span>
+                    </div>
+                {% endif %}
+
+                <div class="d-grid gap-3">
+                    <div class="ucm-section-card">
+                        <div class="ucm-section-head">
+                            <span class="ucm-section-head-icon"><i class="bi bi-person-vcard"></i></span>
+                            <div>
+                                <strong>Contact Information</strong>
+                                <small>Add the lead's name and contact details.</small>
+                            </div>
+                        </div>
+                        <div class="ucm-form-grid">
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.first_name.id_for_label }}">First Name<span class="ucm-req">*</span></label>
+                                {{ form.first_name }}{{ form.first_name.errors }}
+                            </div>
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.last_name.id_for_label }}">Last Name</label>
+                                {{ form.last_name }}{{ form.last_name.errors }}
+                            </div>
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.mobile_number.id_for_label }}">Mobile Number<span class="ucm-req">*</span></label>
+                                {{ form.mobile_number }}{{ form.mobile_number.errors }}
+                            </div>
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.email.id_for_label }}">Email</label>
+                                {{ form.email }}{{ form.email.errors }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ucm-section-card">
+                        <div class="ucm-section-head">
+                            <span class="ucm-section-head-icon"><i class="bi bi-mortarboard"></i></span>
+                            <div>
+                                <strong>Interest & Follow-up</strong>
+                                <small>Select a class first to load its available divisions.</small>
+                            </div>
+                        </div>
+                        <div class="ucm-form-grid">
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.interested_class.id_for_label }}">Interested Class</label>
+                                {{ form.interested_class }}{{ form.interested_class.errors }}
+                            </div>
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.interested_batch.id_for_label }}">Interested Division</label>
+                                {{ form.interested_batch }}{{ form.interested_batch.errors }}
+                            </div>
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.source.id_for_label }}">Source</label>
+                                {{ form.source }}{{ form.source.errors }}
+                            </div>
+                            <div class="ucm-field-group">
+                                <label class="ucm-field-label" for="{{ form.status.id_for_label }}">Status</label>
+                                {{ form.status }}{{ form.status.errors }}
+                            </div>
+                            <div class="ucm-field-group ucm-col-full">
+                                <label class="ucm-field-label" for="{{ form.follow_up_on.id_for_label }}">Follow Up On</label>
+                                {{ form.follow_up_on }}{{ form.follow_up_on.errors }}
+                            </div>
+                            <div class="ucm-field-group ucm-col-full">
+                                <label class="ucm-field-label" for="{{ form.message.id_for_label }}">Message / Notes</label>
+                                {{ form.message }}{{ form.message.errors }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ucm-modal-foot">
+                <a href="{% url 'institute_admin:lead_list' %}" class="ucm-btn-cancel ucm-modal-cancel">Cancel</a>
+                <button type="submit" class="ucm-btn-submit">{{ button_text }}</button>
+            </div>
+        </form>
+
+        {{ course_batch_data|json_script:"course-batch-data" }}
+        <script data-ucm-modal-script>
+            (function () {
+                const current = document.currentScript;
+                const root = (current && current.closest("[data-ucm-modal-root]"))
+                    || document.querySelector("#ucmFormModalDialog [data-ucm-modal-root]")
+                    || document.querySelector("[data-ucm-modal-root]")
+                    || document;
+
+                const classSelect = root.querySelector("#id_interested_class");
+                const batchSelect = root.querySelector("#id_interested_batch");
+                const dataElement = root.querySelector("#course-batch-data");
+
+                if (!classSelect || !batchSelect || !dataElement) return;
+                if (batchSelect.dataset.ucmLeadReady === "true") return;
+                batchSelect.dataset.ucmLeadReady = "true";
+
+                const courseBatchData = JSON.parse(dataElement.textContent);
+                const initialBatchId = batchSelect.value;
+
+                function setBatchOptions(classId, selectedBatchId) {
+                    const batches = courseBatchData[classId] || [];
+                    batchSelect.innerHTML = "";
+
+                    const placeholder = document.createElement("option");
+                    placeholder.value = "";
+                    placeholder.textContent = classId
+                        ? (batches.length ? "Select interested division (optional)" : "No divisions available")
+                        : "Select class first";
+                    batchSelect.appendChild(placeholder);
+
+                    batches.forEach(function (batch) {
+                        const option = document.createElement("option");
+                        option.value = batch.id;
+                        option.textContent = batch.name;
+                        option.selected = batch.id === selectedBatchId;
+                        batchSelect.appendChild(option);
+                    });
+
+                    batchSelect.disabled = !classId;
+                    if (!selectedBatchId || !batches.some(function (batch) {
+                        return batch.id === selectedBatchId;
+                    })) {
+                        batchSelect.value = "";
+                    }
+                }
+
+                if (initialBatchId) {
+                    setBatchOptions(classSelect.value, initialBatchId);
+                } else {
+                    setBatchOptions(classSelect.value, "");
+                }
+
+                classSelect.addEventListener("change", function () {
+                    setBatchOptions(classSelect.value, "");
+                });
+            })();
+        </script>
     </div>
-
-    <form method="post" class="form-body">
-        {% csrf_token %}
-        {% if form.non_field_errors %}
-            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
-        {% endif %}
-
-        <div class="form-section">
-            <div class="section-title">
-                <div class="section-title-icon"><i class="bi bi-person-vcard"></i></div>
-                <div>
-                    <h3>Contact Information</h3>
-                    <p>Add the lead's name and contact details.</p>
-                </div>
-            </div>
-            <div class="form-grid">
-                <div>
-                    <label class="form-label" for="{{ form.first_name.id_for_label }}">First Name</label>
-                    {{ form.first_name }}{{ form.first_name.errors }}
-                </div>
-                <div>
-                    <label class="form-label" for="{{ form.last_name.id_for_label }}">Last Name</label>
-                    {{ form.last_name }}{{ form.last_name.errors }}
-                </div>
-                <div>
-                    <label class="form-label" for="{{ form.mobile_number.id_for_label }}">Mobile Number</label>
-                    {{ form.mobile_number }}{{ form.mobile_number.errors }}
-                </div>
-                <div>
-                    <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>
-                    {{ form.email }}{{ form.email.errors }}
-                </div>
-            </div>
-        </div>
-
-        <div class="form-section">
-            <div class="section-title">
-                <div class="section-title-icon"><i class="bi bi-mortarboard"></i></div>
-                <div>
-                    <h3>Interest & Follow-up</h3>
-                    <p>Select a class first to load its available batches.</p>
-                </div>
-            </div>
-            <div class="form-grid">
-                <div>
-                    <label class="form-label" for="{{ form.interested_class.id_for_label }}">Interested Class</label>
-                    {{ form.interested_class }}{{ form.interested_class.errors }}
-                </div>
-                <div>
-                    <label class="form-label" for="{{ form.interested_batch.id_for_label }}">Interested Batch</label>
-                    {{ form.interested_batch }}{{ form.interested_batch.errors }}
-                </div>
-                <div>
-                    <label class="form-label" for="{{ form.source.id_for_label }}">Source</label>
-                    {{ form.source }}{{ form.source.errors }}
-                </div>
-                <div>
-                    <label class="form-label" for="{{ form.status.id_for_label }}">Status</label>
-                    {{ form.status }}{{ form.status.errors }}
-                </div>
-                <div>
-                    <label class="form-label" for="{{ form.follow_up_on.id_for_label }}">Follow Up On</label>
-                    {{ form.follow_up_on }}{{ form.follow_up_on.errors }}
-                </div>
-                <div class="span-2">
-                    <label class="form-label" for="{{ form.message.id_for_label }}">Message / Notes</label>
-                    {{ form.message }}{{ form.message.errors }}
-                </div>
-            </div>
-        </div>
-
-        <div class="form-actions">
-            <div class="text-muted">
-                <i class="bi bi-info-circle me-1"></i>
-                Class and batch are required before converting a lead to a student.
-            </div>
-            <div class="d-flex gap-3">
-                <button type="button" class="btn btn-light border" onclick="window.close()">
-                    <i class="bi bi-x-circle"></i> Cancel
-                </button>
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-check-circle"></i> {{ button_text }}
-                </button>
-            </div>
-        </div>
-    </form>
 </div>
 
-{{ course_batch_data|json_script:"course-batch-data" }}
-<script>
-document.addEventListener("DOMContentLoaded", function() {
-    const classSelect = document.getElementById("id_interested_class");
-    const batchSelect = document.getElementById("id_interested_batch");
-    const dataElement = document.getElementById("course-batch-data");
-
-    if (!classSelect || !batchSelect || !dataElement) return;
-
-    const courseBatchData = JSON.parse(dataElement.textContent);
-    const initialBatchId = batchSelect.value;
-
-    function setBatchOptions(classId, selectedBatchId) {
-        const batches = courseBatchData[classId] || [];
-        batchSelect.innerHTML = "";
-
-        const placeholder = document.createElement("option");
-        placeholder.value = "";
-        placeholder.textContent = classId
-            ? (batches.length ? "Select interested batch (optional)" : "No batches available")
-            : "Select class first";
-        batchSelect.appendChild(placeholder);
-
-        batches.forEach(function(batch) {
-            const option = document.createElement("option");
-            option.value = batch.id;
-            option.textContent = batch.name;
-            option.selected = batch.id === selectedBatchId;
-            batchSelect.appendChild(option);
-        });
-
-        batchSelect.disabled = !classId;
-        if (!selectedBatchId || !batches.some(function(batch) {
-            return batch.id === selectedBatchId;
-        })) {
-            batchSelect.value = "";
-        }
-    }
-
-    setBatchOptions(classSelect.value, initialBatchId);
-    classSelect.addEventListener("change", function() {
-        setBatchOptions(classSelect.value, "");
-    });
-});
-</script>
+<script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+<script src="{% static 'js/ucm-select.js' %}?v=20261213-13"></script>
 <script src="/static/js/form-submit-lock.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        if (!document.getElementById("ucmFormModalDialog")) {
+            document.querySelectorAll(".ucm-modal-close, .ucm-modal-cancel").forEach(function (el) {
+                el.addEventListener("click", function (event) {
+                    if (window.opener && !window.opener.closed) {
+                        event.preventDefault();
+                        window.close();
+                    }
+                });
+            });
+        }
+
+        var backdrop = document.querySelector("[data-ucm-page-backdrop]");
+        var dialog = document.querySelector("[data-ucm-page-dialog]");
+        if (backdrop && dialog) {
+            backdrop.addEventListener("click", function (event) {
+                if (event.target === backdrop) {
+                    dialog.classList.remove("is-nudged");
+                    void dialog.offsetWidth;
+                    dialog.classList.add("is-nudged");
+                }
+            });
+        }
+    });
+</script>
 </body>
 </html>

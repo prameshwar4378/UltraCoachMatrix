@@ -53,9 +53,9 @@
                 </select>
             </div>
             <div class="col-lg-2 col-md-4">
-                <label class="form-label fw-bold">Class / batch</label>
+                <label class="form-label fw-bold">Class / division</label>
                 <select class="form-select" name="batch">
-                    <option value="">All batches</option>
+                    <option value="">All divisions</option>
                     {% for batch in batches %}<option value="{{ batch.pk }}" {% if filter_batch == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>{% endfor %}
                 </select>
             </div>
@@ -76,7 +76,7 @@
             </div>
             <div class="col-lg-2 col-md-4">
                 <label class="form-label fw-bold">Search</label>
-                <input class="form-control" type="search" name="q" value="{{ search_query }}" placeholder="Teacher, batch, subject">
+                <input class="form-control" type="search" name="q" value="{{ search_query }}" placeholder="Teacher, division, subject">
             </div>
             <div class="col-12 d-flex justify-content-end gap-2">
                 <a class="btn btn-light border rc-btn" href="{% url 'report_card_admin:allocation_list' %}">Reset</a>
@@ -87,7 +87,7 @@
 
     <section class="rc-card table-responsive">
         <table class="table rc-table align-middle">
-            <thead><tr><th>Teacher</th><th>Class / Batch</th><th>Subject</th><th>Status</th><th>Created By</th><th class="text-end">Actions</th></tr></thead>
+            <thead><tr><th>Teacher</th><th>Class / Division</th><th>Subject</th><th>Status</th><th>Created By</th><th class="text-end">Actions</th></tr></thead>
             <tbody>
                 {% for allocation in allocations %}
                     <tr>

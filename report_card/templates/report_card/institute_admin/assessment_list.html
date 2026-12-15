@@ -50,7 +50,7 @@
             </div>
             <div class="d-flex gap-2 flex-wrap">
                 <a class="btn btn-light border rc-btn" href="{% url 'report_card_admin:assessment_bin' %}"><i class="bi bi-trash3 me-1"></i> Recycle Bin</a>
-                <a class="btn btn-gradient" href="{% url 'report_card_admin:assessment_create' %}?popup=1" data-url="{% url 'report_card_admin:assessment_create' %}?popup=1" onclick="return openReportCardAssessmentWindow(this);"><i class="bi bi-plus-circle me-1"></i> New Assessment</a>
+                <a class="btn btn-gradient" href="{% url 'report_card_admin:assessment_create' %}?popup=1" data-url="{% url 'report_card_admin:assessment_create' %}?popup=1" data-ucm-modal="true" data-modal-size="xl" data-modal-title="New Assessment" onclick="return openReportCardAssessmentWindow(this);"><i class="bi bi-plus-circle me-1"></i> New Assessment</a>
             </div>
         </div>
     </section>
@@ -71,9 +71,9 @@
     <form class="rc-filter" method="get">
         <div class="row g-2 align-items-end">
             <div class="col-lg-3 col-md-6">
-                <label class="form-label fw-bold">Class / batch</label>
+                <label class="form-label fw-bold">Class / division</label>
                 <select class="form-select" name="batch">
-                    <option value="">All batches</option>
+                    <option value="">All divisions</option>
                     {% for batch in batches %}<option value="{{ batch.pk }}" {% if filter_batch == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>{% endfor %}
                 </select>
             </div>
@@ -97,7 +97,7 @@
 
     <section class="rc-card table-responsive">
         <table class="table rc-table align-middle">
-            <thead><tr><th>Assessment</th><th>Class / Batch</th><th>Status</th><th>Subjects</th><th>Date</th><th class="text-end">Actions</th></tr></thead>
+            <thead><tr><th>Assessment</th><th>Class / Division</th><th>Status</th><th>Subjects</th><th>Date</th><th class="text-end">Actions</th></tr></thead>
             <tbody>
                 {% for row in assessment_rows %}
                     {% with assessment=row.assessment %}
@@ -116,7 +116,7 @@
                         <td>{{ assessment.assessment_date|date:"d M Y"|default:"-" }}</td>
                         <td class="text-end">
                             <a class="btn btn-sm btn-outline-primary rc-btn" href="{% url 'report_card_admin:assessment_classes' assessment.pk %}" title="View classes / divisions"><i class="bi bi-eye"></i></a>
-                            <a class="btn btn-sm btn-outline-secondary rc-btn" href="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-url="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" onclick="return openReportCardAssessmentWindow(this);" title="Edit"><i class="bi bi-pencil"></i></a>
+                            <a class="btn btn-sm btn-outline-secondary rc-btn" href="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-url="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-ucm-modal="true" data-modal-size="xl" data-modal-title="Edit Assessment" onclick="return openReportCardAssessmentWindow(this);" title="Edit"><i class="bi bi-pencil"></i></a>
                             <a class="btn btn-sm btn-outline-danger rc-btn" href="{% url 'report_card_admin:assessment_delete' assessment.pk %}" title="Delete"><i class="bi bi-trash"></i></a>
                         </td>
                     </tr>
@@ -131,7 +131,14 @@
 </main>
 <script>
     function openReportCardAssessmentWindow(element, customWidth = 1080, customHeight = 820) {
-        const url = element.dataset.url || element.href;
+        const url = (element.dataset && element.dataset.url) || element.getAttribute("href");
+        if (!url) return false;
+        if (window.UcmFormModal) {
+            return window.UcmFormModal.open(url, {
+                size: (element.dataset && element.dataset.modalSize) || "xl",
+                title: (element.dataset && element.dataset.modalTitle) || (element.getAttribute("title") || "")
+            });
+        }
         const left = Math.max(0, (window.screen.width - customWidth) / 2);
         const top = Math.max(0, (window.screen.height - customHeight) / 2);
         const features = [

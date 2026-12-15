@@ -106,7 +106,7 @@ def _row_session_from_payload(row, active_sessions):
     if not session and str(row.get("academic_session_id", "")).isdigit():
         session = active_sessions.get(int(row.get("academic_session_id")))
     if not session or session.pk not in active_sessions:
-        raise ValidationError("One or more students are not active in this assessment batch.")
+        raise ValidationError("One or more students are not active in this assessment division.")
     return session
 
 

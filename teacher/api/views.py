@@ -50,6 +50,7 @@ from .services import (
     attempts_queryset,
     exam_queryset,
     homework_queryset,
+    natural_roll_sort_key,
     parse_api_date,
     question_queryset,
     submitted_attempts_queryset,
@@ -246,7 +247,7 @@ class TeacherClassStudentsAPI(TeacherMobileAPIView):
     def get(self, request, batch_id):
         batch = teacher_assigned_batches(request).filter(pk=batch_id).first()
         if not batch:
-            return api_response(message="Class not found.", status_code=status.HTTP_404_NOT_FOUND)
+            return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
         sessions = teacher_students_for_batch(request, batch)
         search = (request.query_params.get("search") or "").strip()
         if search:
@@ -259,15 +260,23 @@ class TeacherClassStudentsAPI(TeacherMobileAPIView):
             )
         course_id = request.query_params.get("course_id")
         if course_id:
-            sessions = sessions.filter(enrollments__courses__pk=course_id)
-        return self.paginated_response(sessions, StudentSerializer, context={"batch": batch})
+            sessions = sessions.filter(enrollments__courses__pk=course_id).distinct()
+        sorted_sessions = sorted(
+            sessions,
+            key=lambda session: natural_roll_sort_key(
+                session.student.roll_number,
+                session.admission_number,
+                student_display_name(session.student),
+            ),
+        )
+        return self.paginated_response(sorted_sessions, StudentSerializer, context={"batch": batch})
 
 
 class TeacherClassStudentDetailAPI(TeacherMobileAPIView):
     def get(self, request, batch_id, session_id):
         batch = teacher_assigned_batches(request).filter(pk=batch_id).first()
         if not batch:
-            return api_response(message="Class not found.", status_code=status.HTTP_404_NOT_FOUND)
+            return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
         session = teacher_students_for_batch(request, batch).filter(pk=session_id).first()
         if not session:
             return api_response(message="Student not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -324,17 +333,19 @@ class TeacherAttendanceAPI(TeacherMobileAPIView):
             late=Count("pk", filter=Q(status=Attendance.Status.LATE)),
         )
         total = counts["total"]
-        records = records.annotate(
-            roll_missing=Case(
-                When(student__roll_number="", then=Value(1)),
-                default=Value(0),
-                output_field=IntegerField(),
-            )
+        sorted_records = sorted(
+            records,
+            key=lambda record: (
+                (record.batch.name or "").strip().lower(),
+                natural_roll_sort_key(
+                    record.student.roll_number,
+                    record.academic_session.admission_number,
+                    student_display_name(record.student),
+                ),
+            ),
         )
-        paginator, page = self.paginate_queryset(
-            records.order_by("batch__name", "roll_missing", "student__roll_number", "academic_session__admission_number")
-        )
-        serializer = AttendanceRowSerializer(page if page is not None else records, many=True)
+        paginator, page = self.paginate_queryset(sorted_records)
+        serializer = AttendanceRowSerializer(page if page is not None else sorted_records, many=True)
         meta = {}
         if page is not None:
             meta = {
@@ -362,7 +373,7 @@ class TeacherAttendanceAPI(TeacherMobileAPIView):
         serializer.is_valid(raise_exception=True)
         batch = teacher_assigned_batches(request).filter(pk=serializer.validated_data["batch_id"]).first()
         if not batch:
-            return api_response(message="Class not found.", status_code=status.HTTP_404_NOT_FOUND)
+            return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
         sessions = {
             session.pk: session
             for session in teacher_students_for_batch(request, batch)
@@ -444,7 +455,7 @@ class TeacherAssignmentsAPI(TeacherMobileAPIView):
         data = serializer.validated_data
         batch = teacher_assigned_batches(request).filter(pk=data["batch_id"]).first()
         if not batch:
-            return api_response(message="Class not found.", status_code=status.HTTP_404_NOT_FOUND)
+            return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
         course, subject, error = _resolve_batch_course_subject(batch, data)
         if error:
             return error
@@ -491,7 +502,7 @@ class TeacherAssignmentDetailAPI(TeacherMobileAPIView):
         if "batch_id" in data:
             batch = teacher_assigned_batches(request).filter(pk=data["batch_id"]).first()
             if not batch:
-                return api_response(message="Class not found.", status_code=status.HTTP_404_NOT_FOUND)
+                return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
             course, subject, error = _resolve_batch_course_subject(
                 batch,
                 data,
@@ -620,7 +631,7 @@ class TeacherMessagesAPI(TeacherMobileAPIView):
         serializer.is_valid(raise_exception=True)
         batch_id = serializer.validated_data.get("batch_id")
         if batch_id and not teacher_assigned_batches(request).filter(pk=batch_id).exists():
-            return api_response(message="Class not found.", status_code=status.HTTP_404_NOT_FOUND)
+            return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
         recipient_id = serializer.validated_data.get("recipient_id")
         if recipient_id and not teacher_students_for_batches(teacher_assigned_batches(request)).filter(student_id=recipient_id).exists():
             return api_response(message="Student not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -681,7 +692,7 @@ class TeacherExamsAPI(TeacherMobileAPIView):
         data = serializer.validated_data
         batch = teacher_assigned_batches(request).filter(pk=data["batch_id"]).first()
         if not batch:
-            return api_response(message="Class not found.", status_code=status.HTTP_404_NOT_FOUND)
+            return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
         course, subject, error = _resolve_exam_relations(batch, data)
         if error:
             return error
@@ -732,7 +743,7 @@ class TeacherExamDetailAPI(TeacherMobileAPIView):
         if "batch_id" in data:
             batch = teacher_assigned_batches(request).filter(pk=data["batch_id"]).first()
             if not batch:
-                return api_response(message="Class not found.", status_code=status.HTTP_404_NOT_FOUND)
+                return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
             batch_changed = batch.pk != exam.batch_id
         course, subject, error = _resolve_exam_relations(batch, data, exam=exam, batch_changed=batch_changed)
         if error:
@@ -1475,7 +1486,7 @@ def _build_report_workbook(payload):
     summary = workbook.active
     summary.title = "Summary"
     _write_report_summary_sheet(summary, payload)
-    class_sheet = workbook.create_sheet("Class Summary")
+    class_sheet = workbook.create_sheet("Division Summary")
     _write_sheet(class_sheet, _summary_headers(payload["report_type"], class_rows=True), payload["class_summaries"])
     student_sheet = workbook.create_sheet("Student Summary")
     _write_sheet(student_sheet, _summary_headers(payload["report_type"], class_rows=False), payload["student_summaries"])
@@ -1554,7 +1565,7 @@ def _write_report_summary_sheet(sheet, payload):
     sheet.append([])
     _write_summary_section(sheet, "Applied Filters", _filter_rows(payload["filters"]))
     sheet.append([])
-    sheet.append(["Included Sheets", "Class Summary", "Student Summary"])
+    sheet.append(["Included Sheets", "Division Summary", "Student Summary"])
 
     for row in sheet.iter_rows():
         for cell in row:
@@ -1595,15 +1606,15 @@ def _report_title(payload):
 def _summary_headers(report_type, *, class_rows):
     if report_type == "attendance":
         if class_rows:
-            return ["Class Name", "Total", "Present", "Absent", "Late", "Rate"]
-        return ["Roll Number", "Student Name", "Admission Number", "Class Name", "Total", "Present", "Absent", "Late", "Rate"]
+            return ["Division Name", "Total", "Present", "Absent", "Late", "Rate"]
+        return ["Roll Number", "Student Name", "Admission Number", "Division Name", "Total", "Present", "Absent", "Late", "Rate"]
     if class_rows:
-        return ["Class Name", "Total", "Submitted", "Average Percentage"]
+        return ["Division Name", "Total", "Submitted", "Average Percentage"]
     return [
         "Roll Number",
         "Admission Number",
         "Student Name",
-        "Class Name",
+        "Division Name",
         "Status",
         "Attempted Questions",
         "Unattempted Questions",
@@ -1614,7 +1625,8 @@ def _summary_headers(report_type, *, class_rows):
 
 
 def _header_key(header):
-    return header.lower().replace(" ", "_")
+    key = header.lower().replace(" ", "_")
+    return "class_name" if key == "division_name" else key
 
 
 def _build_report_pdf(payload):
@@ -1703,7 +1715,7 @@ def _build_attendance_pdf_cover(payload, title, width, height):
 
     stream += pdf_text(34, 150, "Report Sections", 14, "F2", "0.06 0.09 0.16")
     stream += pdf_text(34, 127, "1. Overall attendance totals for the selected date range and filters.", 9, "F1", "0.22 0.27 0.35")
-    stream += pdf_text(34, 108, "2. Class-wise summary with present, absent, late and attendance rate.", 9, "F1", "0.22 0.27 0.35")
+    stream += pdf_text(34, 108, "2. Division-wise summary with present, absent, late and attendance rate.", 9, "F1", "0.22 0.27 0.35")
     stream += pdf_text(34, 89, "3. Student-wise summary for the exported records.", 9, "F1", "0.22 0.27 0.35")
     stream += pdf_text(34, 36, "UltraCoachMatrix teacher mobile export", 8, "F1", "0.39 0.45 0.55")
     return stream
@@ -1711,8 +1723,8 @@ def _build_attendance_pdf_cover(payload, title, width, height):
 
 def _pdf_headers(report_type):
     if report_type == "attendance":
-        return ["Roll", "Student", "Admission", "Class", "Present", "Absent", "Rate"]
-    return ["Roll", "Student", "Class", "Attempted", "Unattempted", "Correct", "Wrong", "%"]
+        return ["Roll", "Student", "Admission", "Division", "Present", "Absent", "Rate"]
+    return ["Roll", "Student", "Division", "Attempted", "Unattempted", "Correct", "Wrong", "%"]
 
 
 def _pdf_widths(report_type):
@@ -1918,7 +1930,7 @@ def _resolve_batch_course_subject(batch, data, *, default_course=None, default_s
             academic_year=batch.academic_year,
         ).first()
         if not course:
-            return None, None, api_response(message="Course not found for this class.", status_code=status.HTTP_400_BAD_REQUEST)
+            return None, None, api_response(message="Class not found for this division.", status_code=status.HTTP_400_BAD_REQUEST)
     elif "course_id" in data:
         course = None
     if data.get("subject_id"):
@@ -1928,7 +1940,7 @@ def _resolve_batch_course_subject(batch, data, *, default_course=None, default_s
             academic_year=batch.academic_year,
         ).first()
         if not subject:
-            return None, None, api_response(message="Subject not found for this class.", status_code=status.HTTP_400_BAD_REQUEST)
+            return None, None, api_response(message="Subject not found for this division.", status_code=status.HTTP_400_BAD_REQUEST)
     elif "subject_id" in data:
         subject = None
     return course, subject, None

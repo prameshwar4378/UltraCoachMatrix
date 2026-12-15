@@ -29,11 +29,11 @@
     </select>
 </div>
 <div class="filter-field">
-    <label for="id_batch">Batch</label>
+    <label for="id_batch">Division</label>
     <select id="id_batch" name="batch">
-        <option value="">All batches</option>
+        <option value="">All divisions</option>
         {% for batch in batches %}
-        <option value="{{ batch.pk }}" {% if filters.batch_id == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
+        <option value="{{ batch.pk }}" {% if filters.batch_id == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.label_with_class }}</option>
         {% endfor %}
     </select>
 </div>

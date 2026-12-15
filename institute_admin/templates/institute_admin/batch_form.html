@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,646 +9,363 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
-
-    <style>
-        :root {
-            --primary-color: #667eea;
-            --secondary-color: #764ba2;
-            --light-bg: #f8fafc;
-            --border-color: #e2e8f0;
-            --text-primary: #1e293b;
-            --text-secondary: #64748b;
-        }
-
-        body {
-            background: linear-gradient(135deg, #f5f7fa, #c3cfe2);
-            min-height: 100vh;
-            padding: 20px;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-
-        .form-container {
-            max-width: 980px;
-            margin: 0 auto;
-            background: #fff;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0,0,0,.1);
-            overflow: hidden;
-        }
-
-        .form-header {
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-            color: #fff;
-            padding: 30px 40px;
-        }
-
-        .form-header h1 {
-            font-weight: 700;
-            margin-bottom: 6px;
-        }
-
-        .form-header p {
-            opacity: .9;
-            margin: 0;
-        }
-
-        .form-body {
-            padding: 40px;
-        }
-
-        .form-section {
-            background: var(--light-bg);
-            border-radius: 15px;
-            padding: 25px;
-            margin-bottom: 30px;
-            border-left: 5px solid var(--primary-color);
-        }
-
-        .timetable-section {
-            background: #fff;
-            border: 1px solid #dfe4f2;
-            border-left: 5px solid var(--primary-color);
-            padding: 0;
-            overflow: hidden;
-        }
-
-        .timetable-toggle {
-            width: 100%;
-            border: 0;
-            background: transparent;
-            padding: 22px 24px;
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            color: var(--text-primary);
-            text-align: left;
-        }
-
-        .timetable-toggle:hover {
-            background: #f8f9ff;
-        }
-
-        .timetable-toggle-copy {
-            flex: 1;
-        }
-
-        .timetable-toggle-copy strong {
-            display: block;
-            font-size: 1.08rem;
-        }
-
-        .timetable-toggle-copy small {
-            color: var(--text-secondary);
-        }
-
-        .timetable-expand-icon {
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            color: #fff;
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-            box-shadow: 0 8px 18px rgba(102,126,234,.25);
-            transition: transform .2s ease;
-        }
-
-        .timetable-toggle[aria-expanded="true"] .timetable-expand-icon {
-            transform: rotate(45deg);
-        }
-
-        .timetable-builder {
-            border-top: 1px solid #e6e9f2;
-            padding: 22px 24px 26px;
-        }
-
-        .timetable-builder[hidden] {
-            display: none;
-        }
-
-        .timetable-day-list {
-            display: grid;
-            gap: 14px;
-        }
-
-        .timetable-day {
-            min-height: 74px;
-            border: 1px solid #dfe4ec;
-            border-radius: 12px;
-            padding: 16px 20px;
-            display: grid;
-            grid-template-columns: minmax(180px, 1fr) auto;
-            align-items: center;
-            gap: 22px;
-            background: #fff;
-            transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
-        }
-
-        .timetable-day.is-enabled {
-            border-color: #c9ceff;
-            background: #f8f8ff;
-            box-shadow: 0 4px 12px rgba(102,126,234,.08);
-        }
-
-        .day-control {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            font-weight: 700;
-            color: #bcc5d3;
-        }
-
-        .timetable-day.is-enabled .day-control {
-            color: #253452;
-        }
-
-        .day-switch {
-            position: relative;
-            width: 44px;
-            height: 24px;
-            flex: 0 0 auto;
-        }
-
-        .day-switch input {
-            position: absolute;
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        .day-switch-track {
-            position: absolute;
-            inset: 0;
-            cursor: pointer;
-            border-radius: 999px;
-            background: #edf0f5;
-            transition: background .2s ease;
-        }
-
-        .day-switch-track::after {
-            content: "";
-            position: absolute;
-            width: 20px;
-            height: 20px;
-            top: 2px;
-            left: 2px;
-            border-radius: 50%;
-            background: #fff;
-            box-shadow: 0 2px 6px rgba(15,23,42,.18);
-            transition: transform .2s ease;
-        }
-
-        .day-switch input:checked + .day-switch-track {
-            background: #6865ff;
-        }
-
-        .day-switch input:checked + .day-switch-track::after {
-            transform: translateX(20px);
-        }
-
-        .day-time-range {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-        }
-
-        .time-field {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            border: 1px solid #d8deea;
-            border-radius: 10px;
-            background: #fff;
-            padding: 8px 12px;
-        }
-
-        .time-field label {
-            color: #8390a7;
-            font-size: .72rem;
-            font-weight: 700;
-            margin: 0;
-        }
-
-        .time-field input {
-            width: 108px;
-            border: 0;
-            background: #f7f7fb;
-            color: #6765ff;
-            font-weight: 800;
-            padding: 7px 8px;
-            outline: 0;
-        }
-
-        .time-arrow {
-            color: #c8d1df;
-            font-size: 1.2rem;
-        }
-
-        .timetable-error {
-            margin-top: 12px;
-            color: #dc3545;
-            font-size: .88rem;
-            font-weight: 600;
-        }
-
-        .section-title {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 25px;
-        }
-
-        .section-title-icon {
-            width: 48px;
-            height: 48px;
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #fff;
-            font-size: 1.3rem;
-        }
-
-        .section-title h3 {
-            margin: 0;
-            font-weight: 700;
-            color: var(--text-primary);
-        }
-
-        .section-title p {
-            margin: 4px 0 0;
-            color: var(--text-secondary);
-        }
-
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-            gap: 22px;
-        }
-
-        .form-label {
-            font-weight: 600;
-            color: var(--text-primary);
-            margin-bottom: 10px;
-            display: flex;
-            gap: 8px;
-            align-items: center;
-        }
-
-        .form-label i {
-            color: var(--primary-color);
-        }
-
-        .form-control, .form-select {
-            border: 2px solid var(--border-color);
-            border-radius: 10px;
-            padding: 13px 15px;
-        }
-
-        .form-control:focus, .form-select:focus {
-            border-color: var(--primary-color);
-            box-shadow: 0 0 0 4px rgba(102,126,234,.15);
-        }
-
-        .form-actions {
-            background: #fff;
-            padding-top: 25px;
-            border-top: 1px solid var(--border-color);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 20px;
-        }
-
-        .btn {
-            padding: 12px 26px;
-            border-radius: 12px;
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-            border: none;
-        }
-
-        .btn-secondary {
-            background: var(--light-bg);
-            color: var(--text-secondary);
-            border: 2px solid var(--border-color);
-        }
-
-        @media(max-width:768px) {
-            body { padding: 10px; }
-            .form-header, .form-body { padding: 24px 18px; }
-            .form-actions { flex-direction: column; align-items: stretch; }
-            .btn { width: 100%; justify-content: center; }
-            .timetable-day { grid-template-columns: 1fr; gap: 14px; padding: 16px; }
-            .day-time-range { flex-wrap: wrap; }
-            .time-arrow { display: none; }
-            .time-field { flex: 1 1 145px; }
-            .time-field input { width: 100%; }
-        }
-    </style>
+    <link rel="stylesheet" href="{% static 'css/ucm-form-modal.css' %}?v=20261213-13">
 </head>
 
-<body>
-<div class="form-container">
-    <div class="form-header">
-        <h1><i class="bi bi-collection me-2"></i>{{ title }}</h1>
-        <p>{{ subtitle }}</p>
-    </div>
-
-    <form method="POST" class="form-body">
-        {% csrf_token %}
-        {{ form.weekly_timetable }}
-
-        {% if form.non_field_errors %}
-            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
-        {% endif %}
-
-        <div class="form-section">
-            <div class="section-title">
-                <div class="section-title-icon">
-                    <i class="bi bi-collection"></i>
+<body class="ucm-modal-page" data-ucm-page-backdrop>
+<div class="ucm-modal-dialog is-lg" data-ucm-page-dialog data-ucm-theme="indigo">
+    <div class="ucm-modal-root" data-ucm-modal-root>
+        <div class="ucm-modal-head">
+            <div class="ucm-modal-head-copy">
+                <div class="ucm-modal-title-row">
+                    <span class="ucm-modal-badge" aria-hidden="true">
+                        {% if "Edit" in title %}
+                            <i class="bi bi-pencil-square"></i>
+                        {% else %}
+                            +
+                        {% endif %}
+                    </span>
+                    <h3 class="ucm-modal-title">{{ title }}</h3>
                 </div>
-                <div>
-                    <h3>Batch Information</h3>
-                    <p>Add batch name, select courses, dates, timing and assigned teachers.</p>
-                </div>
-            </div>
-
-            <div class="form-grid">
-                <div>
-                    <label class="form-label"><i class="bi bi-journal-bookmark"></i> Courses</label>
-                    {{ form.courses }}
-                    {{ form.courses.errors }}
-                </div>
-
-                <div>
-                    <label class="form-label"><i class="bi bi-collection"></i> Batch Name</label>
-                    {{ form.name }}
-                    {{ form.name.errors }}
-                </div>
-
-                <div>
-                    <label class="form-label"><i class="bi bi-calendar-event"></i> Start Date</label>
-                    {{ form.start_date }}
-                    {{ form.start_date.errors }}
-                </div>
-
-                <div>
-                    <label class="form-label"><i class="bi bi-calendar-check"></i> End Date</label>
-                    {{ form.end_date }}
-                    {{ form.end_date.errors }}
-                </div>
-
-                <div>
-                    <label class="form-label"><i class="bi bi-clock"></i> Timing</label>
-                    {{ form.timing }}
-                    {{ form.timing.errors }}
-                </div>
-
-                <div>
-                    <label class="form-label"><i class="bi bi-person-workspace"></i> Teachers</label>
-                    {{ form.teachers }}
-                    {{ form.teachers.errors }}
-                </div>
-
-                <div class="d-flex align-items-center pt-4">
-                    <div class="form-check">
-                        {{ form.is_active }}
-                        <label class="form-check-label fw-semibold">Active</label>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        {% if show_timetable_builder %}
-        <div class="form-section timetable-section" id="timetableSection">
-            <button
-                class="timetable-toggle"
-                id="timetableToggle"
-                type="button"
-                aria-expanded="false"
-                aria-controls="timetableBuilder"
-            >
-                <span class="section-title-icon"><i class="bi bi-calendar-week"></i></span>
-                <span class="timetable-toggle-copy">
-                    <strong>Weekly Timetable <span class="badge text-bg-light ms-1">Optional</span></strong>
-                    <small>Create this batch's weekly class timing now, or skip it and continue.</small>
-                </span>
-                <span class="timetable-expand-icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>
-            </button>
-
-            <div
-                class="timetable-builder"
-                id="timetableBuilder"
-                data-has-errors="{% if form.weekly_timetable.errors %}true{% else %}false{% endif %}"
-                hidden
-            >
-                <div class="timetable-day-list" id="timetableDayList"></div>
-                <div class="timetable-error" id="timetableClientError" role="alert" hidden></div>
-                {% if form.weekly_timetable.errors %}
-                    <div class="timetable-error">{{ form.weekly_timetable.errors }}</div>
+                {% if subtitle %}
+                    <p class="ucm-modal-subtitle">{{ subtitle }}</p>
                 {% endif %}
             </div>
+            <a href="{% url 'institute_admin:batch_list' %}" class="ucm-modal-close" aria-label="Close" title="Close">✕</a>
         </div>
-        {% endif %}
 
-        <div class="form-actions">
-            <div class="text-muted">
-                <i class="bi bi-info-circle me-1"></i>
-                Batches connect students, teachers, attendance and fees.
+        <form method="POST" class="ucm-modal-form" novalidate>
+            {% csrf_token %}
+            {{ form.weekly_timetable }}
+
+            <div class="ucm-modal-body" data-ucm-modal-scroll>
+                {% if form.non_field_errors %}
+                    <div class="ucm-modal-alert-error">
+                        <i class="bi bi-exclamation-circle-fill"></i>
+                        <span>{{ form.non_field_errors|join:", " }}</span>
+                    </div>
+                {% endif %}
+
+                <div class="ucm-form-grid">
+                    <div class="ucm-field-group ucm-col-full" data-ucm-placeholder="--- Select Class ---">
+                        <label class="ucm-field-label" for="{{ form.courses.id_for_label }}">
+                            Class<span class="ucm-req">*</span>
+                        </label>
+                        {{ form.courses }}
+                        <div class="ucm-field-help">Select the class this division belongs to.</div>
+                        {% if form.legacy_courses %}
+                        <div class="ucm-info-banner mt-2">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            Currently linked to multiple legacy classes ({% for course in form.legacy_courses %}{{ course.name }}{% if not forloop.last %}, {% endif %}{% endfor %}). Because each division belongs to only one class, choose the single class above before saving.
+                        </div>
+                        {% endif %}
+                        {{ form.courses.errors }}
+                    </div>
+
+                    <div class="ucm-field-group">
+                        <label class="ucm-field-label" for="{{ form.name.id_for_label }}">
+                            Division Name<span class="ucm-req">*</span>
+                        </label>
+                        {{ form.name }}
+                        {{ form.name.errors }}
+                    </div>
+
+                    <div class="ucm-field-group">
+                        <label class="ucm-field-label" for="{{ form.timing.id_for_label }}">
+                            Timing
+                        </label>
+                        {{ form.timing }}
+                        <div class="ucm-field-help">Optional summary (e.g. 08:00 AM - 10:00 AM).</div>
+                        {{ form.timing.errors }}
+                    </div>
+
+                    <div class="ucm-field-group">
+                        <label class="ucm-field-label" for="{{ form.start_date.id_for_label }}">
+                            Start Date
+                        </label>
+                        {{ form.start_date }}
+                        {{ form.start_date.errors }}
+                    </div>
+
+                    <div class="ucm-field-group">
+                        <label class="ucm-field-label" for="{{ form.end_date.id_for_label }}">
+                            End Date
+                        </label>
+                        {{ form.end_date }}
+                        {{ form.end_date.errors }}
+                    </div>
+
+                    <div class="ucm-field-group ucm-col-full" data-ucm-placeholder="--- Select Teacher ---">
+                        <label class="ucm-field-label" for="{{ form.teachers.id_for_label }}">
+                            Teachers
+                        </label>
+                        {{ form.teachers }}
+                        <div class="ucm-field-help">Optional — assign one or more teachers to this division.</div>
+                        {{ form.teachers.errors }}
+                    </div>
+
+                    <div class="ucm-field-group ucm-col-full">
+                        <label class="ucm-status-card" for="{{ form.is_active.id_for_label }}">
+                            <div>
+                                <div class="ucm-status-title">Active Division Status</div>
+                                <div class="ucm-status-hint">Keep active so this division appears during admissions, attendance, and schedules.</div>
+                            </div>
+                            <div class="form-check form-switch m-0">
+                                {{ form.is_active }}
+                            </div>
+                        </label>
+                        {{ form.is_active.errors }}
+                    </div>
+
+                    {% if show_timetable_builder %}
+                    <div class="ucm-field-group ucm-col-full">
+                        <div class="ucm-timetable-card" id="timetableSection">
+                            <button
+                                class="ucm-timetable-toggle"
+                                id="timetableToggle"
+                                type="button"
+                                aria-expanded="false"
+                                aria-controls="timetableBuilder"
+                            >
+                                <span class="ucm-timetable-toggle-left">
+                                    <span class="ucm-timetable-icon" aria-hidden="true">
+                                        <i class="bi bi-calendar-week"></i>
+                                    </span>
+                                    <span class="ucm-timetable-copy">
+                                        <span class="ucm-timetable-copy-title">
+                                            Weekly Timetable
+                                            <span class="ucm-optional-pill">Optional</span>
+                                        </span>
+                                        <small>Set weekly class days and timing now, or skip and continue.</small>
+                                    </span>
+                                </span>
+                                <span class="ucm-timetable-expand" aria-hidden="true">
+                                    <i class="bi bi-plus-lg"></i>
+                                </span>
+                            </button>
+
+                            <div
+                                class="ucm-timetable-builder"
+                                id="timetableBuilder"
+                                data-has-errors="{% if form.weekly_timetable.errors %}true{% else %}false{% endif %}"
+                                hidden
+                            >
+                                <div class="ucm-timetable-list" id="timetableDayList"></div>
+                                <div class="ucm-timetable-error" id="timetableClientError" role="alert" hidden></div>
+                                {% if form.weekly_timetable.errors %}
+                                    <div class="ucm-timetable-error">{{ form.weekly_timetable.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
             </div>
 
-            <div class="d-flex gap-3">
-                <a href="{% url 'institute_admin:batch_list' %}" class="btn btn-secondary">
-                    <i class="bi bi-x-circle"></i> Cancel
-                </a>
-
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-check-circle"></i> {{ button_text }}
-                </button>
+            <div class="ucm-modal-foot">
+                <a href="{% url 'institute_admin:batch_list' %}" class="ucm-btn-cancel ucm-modal-cancel">Cancel</a>
+                <button type="submit" class="ucm-btn-submit">{{ button_text }}</button>
             </div>
-        </div>
-    </form>
+        </form>
+
+        <script data-ucm-modal-script>
+            (function () {
+                var current = document.currentScript;
+                var root = (current && current.closest("[data-ucm-modal-root]"))
+                    || document.querySelector("#ucmFormModalDialog [data-ucm-modal-root]")
+                    || document.querySelector("[data-ucm-modal-root]")
+                    || document;
+
+                var toggle = root.querySelector("#timetableToggle");
+                var builder = root.querySelector("#timetableBuilder");
+                var dayList = root.querySelector("#timetableDayList");
+                var scheduleInput = root.querySelector("#id_weekly_timetable");
+                var form = root.querySelector("form.ucm-modal-form");
+                var errorBox = root.querySelector("#timetableClientError");
+
+                if (!toggle || !builder || !dayList || !scheduleInput || !form) return;
+                if (builder.dataset.timetableReady === "true") return;
+                builder.dataset.timetableReady = "true";
+
+                var days = [
+                    ["monday", "Monday"],
+                    ["tuesday", "Tuesday"],
+                    ["wednesday", "Wednesday"],
+                    ["thursday", "Thursday"],
+                    ["friday", "Friday"],
+                    ["saturday", "Saturday"],
+                    ["sunday", "Sunday"]
+                ];
+
+                var initialSchedule = {};
+                try {
+                    initialSchedule = JSON.parse(scheduleInput.value || "{}") || {};
+                } catch (_) {
+                    initialSchedule = {};
+                }
+
+                function setExpanded(expanded) {
+                    toggle.setAttribute("aria-expanded", String(expanded));
+                    builder.hidden = !expanded;
+                }
+
+                function createTimeField(dayKey, type, label, value) {
+                    var wrapper = document.createElement("div");
+                    wrapper.className = "ucm-time-field";
+
+                    var fieldLabel = document.createElement("label");
+                    fieldLabel.htmlFor = "ucm-" + dayKey + "-" + type;
+                    fieldLabel.textContent = label;
+
+                    var input = document.createElement("input");
+                    input.type = "time";
+                    input.id = "ucm-" + dayKey + "-" + type;
+                    input.dataset.timeType = type;
+                    input.value = value;
+                    input.step = "300";
+
+                    wrapper.append(fieldLabel, input);
+                    return wrapper;
+                }
+
+                function serializeSchedule() {
+                    var schedule = {};
+                    dayList.querySelectorAll(".ucm-timetable-day").forEach(function (row) {
+                        var enabled = row.querySelector('input[type="checkbox"]').checked;
+                        if (!enabled) return;
+                        schedule[row.dataset.day] = {
+                            start: row.querySelector('[data-time-type="start"]').value,
+                            end: row.querySelector('[data-time-type="end"]').value
+                        };
+                    });
+                    scheduleInput.value = JSON.stringify(schedule);
+                    return schedule;
+                }
+
+                function validateSchedule() {
+                    var schedule = serializeSchedule();
+                    var message = "";
+                    Object.entries(schedule).some(function (entry) {
+                        var day = entry[0];
+                        var slot = entry[1];
+                        if (!slot.start || !slot.end) {
+                            message = "Select both start and end time for " + day + ".";
+                            return true;
+                        }
+                        if (slot.start >= slot.end) {
+                            message = "End time must be after start time for " + day + ".";
+                            return true;
+                        }
+                        return false;
+                    });
+
+                    if (errorBox) {
+                        errorBox.textContent = message;
+                        errorBox.hidden = !message;
+                    }
+                    return !message;
+                }
+
+                days.forEach(function (day) {
+                    var dayKey = day[0];
+                    var dayLabel = day[1];
+                    var savedSlot = initialSchedule[dayKey] || {};
+
+                    var row = document.createElement("div");
+                    row.className = "ucm-timetable-day";
+                    row.dataset.day = dayKey;
+
+                    var dayControl = document.createElement("div");
+                    dayControl.className = "ucm-day-control";
+
+                    var switchLabel = document.createElement("label");
+                    switchLabel.className = "ucm-day-switch";
+                    switchLabel.setAttribute("aria-label", "Enable " + dayLabel);
+
+                    var checkbox = document.createElement("input");
+                    checkbox.type = "checkbox";
+                    checkbox.checked = Boolean(initialSchedule[dayKey]);
+
+                    var switchTrack = document.createElement("span");
+                    switchTrack.className = "ucm-day-switch-track";
+                    switchLabel.append(checkbox, switchTrack);
+
+                    var name = document.createElement("span");
+                    name.textContent = dayLabel;
+                    dayControl.append(switchLabel, name);
+
+                    var range = document.createElement("div");
+                    range.className = "ucm-day-range";
+                    range.append(
+                        createTimeField(dayKey, "start", "Starts", savedSlot.start || "09:00")
+                    );
+
+                    var arrow = document.createElement("i");
+                    arrow.className = "bi bi-arrow-right ucm-time-arrow";
+                    arrow.setAttribute("aria-hidden", "true");
+                    range.append(arrow);
+                    range.append(
+                        createTimeField(dayKey, "end", "Ends", savedSlot.end || "11:00")
+                    );
+
+                    row.append(dayControl, range);
+                    dayList.append(row);
+
+                    function updateRowState() {
+                        row.classList.toggle("is-enabled", checkbox.checked);
+                        range.hidden = !checkbox.checked;
+                        range.querySelectorAll("input").forEach(function (input) {
+                            input.disabled = !checkbox.checked;
+                        });
+                        serializeSchedule();
+                    }
+
+                    checkbox.addEventListener("change", updateRowState);
+                    range.querySelectorAll("input").forEach(function (input) {
+                        input.addEventListener("input", serializeSchedule);
+                    });
+                    updateRowState();
+                });
+
+                toggle.addEventListener("click", function () {
+                    setExpanded(toggle.getAttribute("aria-expanded") !== "true");
+                });
+
+                form.addEventListener("submit", function (event) {
+                    if (!validateSchedule()) {
+                        event.preventDefault();
+                        setExpanded(true);
+                        if (errorBox) {
+                            errorBox.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }
+                    }
+                });
+
+                if(Object.keys(initialSchedule).length || builder.dataset.hasErrors === "true") {
+                    setExpanded(true);
+                }
+            })();
+        </script>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
-<script>
-document.addEventListener("DOMContentLoaded", function(){
-    if(typeof Choices !== "undefined") {
-        document.querySelectorAll("select").forEach(function(select){
-            new Choices(select, {searchEnabled:true, shouldSort:false, itemSelectText:"", allowHTML:false, searchPlaceholderValue:"Search..."});
-        });
-    }
-
-    const toggle = document.getElementById("timetableToggle");
-    const builder = document.getElementById("timetableBuilder");
-    const dayList = document.getElementById("timetableDayList");
-    const scheduleInput = document.getElementById("id_weekly_timetable");
-    const form = document.querySelector("form.form-body");
-    const errorBox = document.getElementById("timetableClientError");
-
-    if(!toggle || !builder || !dayList || !scheduleInput || !form) return;
-
-    const days = [
-        ["monday", "Monday"],
-        ["tuesday", "Tuesday"],
-        ["wednesday", "Wednesday"],
-        ["thursday", "Thursday"],
-        ["friday", "Friday"],
-        ["saturday", "Saturday"],
-        ["sunday", "Sunday"]
-    ];
-
-    let initialSchedule = {};
-    try {
-        initialSchedule = JSON.parse(scheduleInput.value || "{}") || {};
-    } catch(error) {
-        initialSchedule = {};
-    }
-
-    function setExpanded(expanded) {
-        toggle.setAttribute("aria-expanded", String(expanded));
-        builder.hidden = !expanded;
-    }
-
-    function createTimeField(dayKey, type, label, value) {
-        const wrapper = document.createElement("div");
-        wrapper.className = "time-field";
-
-        const fieldLabel = document.createElement("label");
-        fieldLabel.htmlFor = `${dayKey}-${type}`;
-        fieldLabel.textContent = label;
-
-        const input = document.createElement("input");
-        input.type = "time";
-        input.id = `${dayKey}-${type}`;
-        input.dataset.timeType = type;
-        input.value = value;
-        input.step = "300";
-
-        wrapper.append(fieldLabel, input);
-        return wrapper;
-    }
-
-    days.forEach(function(day) {
-        const dayKey = day[0];
-        const dayLabel = day[1];
-        const savedSlot = initialSchedule[dayKey] || {};
-        const row = document.createElement("div");
-        row.className = "timetable-day";
-        row.dataset.day = dayKey;
-
-        const dayControl = document.createElement("div");
-        dayControl.className = "day-control";
-
-        const switchLabel = document.createElement("label");
-        switchLabel.className = "day-switch";
-        switchLabel.setAttribute("aria-label", `Enable ${dayLabel}`);
-
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = Boolean(initialSchedule[dayKey]);
-
-        const switchTrack = document.createElement("span");
-        switchTrack.className = "day-switch-track";
-        switchLabel.append(checkbox, switchTrack);
-
-        const name = document.createElement("span");
-        name.textContent = dayLabel;
-        dayControl.append(switchLabel, name);
-
-        const range = document.createElement("div");
-        range.className = "day-time-range";
-        range.append(
-            createTimeField(dayKey, "start", "Starts", savedSlot.start || "09:00")
-        );
-
-        const arrow = document.createElement("i");
-        arrow.className = "bi bi-arrow-right time-arrow";
-        arrow.setAttribute("aria-hidden", "true");
-        range.append(arrow);
-        range.append(
-            createTimeField(dayKey, "end", "Ends", savedSlot.end || "11:00")
-        );
-
-        row.append(dayControl, range);
-        dayList.append(row);
-
-        function updateRowState() {
-            row.classList.toggle("is-enabled", checkbox.checked);
-            range.hidden = !checkbox.checked;
-            range.querySelectorAll("input").forEach(function(input) {
-                input.disabled = !checkbox.checked;
-            });
-            serializeSchedule();
-        }
-
-        checkbox.addEventListener("change", updateRowState);
-        range.querySelectorAll("input").forEach(function(input) {
-            input.addEventListener("input", serializeSchedule);
-        });
-        updateRowState();
-    });
-
-    function serializeSchedule() {
-        const schedule = {};
-        dayList.querySelectorAll(".timetable-day").forEach(function(row) {
-            const enabled = row.querySelector('input[type="checkbox"]').checked;
-            if(!enabled) return;
-            schedule[row.dataset.day] = {
-                start: row.querySelector('[data-time-type="start"]').value,
-                end: row.querySelector('[data-time-type="end"]').value
-            };
-        });
-        scheduleInput.value = JSON.stringify(schedule);
-        return schedule;
-    }
-
-    function validateSchedule() {
-        const schedule = serializeSchedule();
-        let message = "";
-        Object.entries(schedule).some(function(entry) {
-            const day = entry[0];
-            const slot = entry[1];
-            if(!slot.start || !slot.end) {
-                message = `Select both start and end time for ${day}.`;
-                return true;
-            }
-            if(slot.start >= slot.end) {
-                message = `End time must be after start time for ${day}.`;
-                return true;
-            }
-            return false;
-        });
-
-        errorBox.textContent = message;
-        errorBox.hidden = !message;
-        return !message;
-    }
-
-    toggle.addEventListener("click", function() {
-        setExpanded(toggle.getAttribute("aria-expanded") !== "true");
-    });
-
-    form.addEventListener("submit", function(event) {
-        if(!validateSchedule()) {
-            event.preventDefault();
-            setExpanded(true);
-            errorBox.scrollIntoView({behavior: "smooth", block: "center"});
-        }
-    });
-
-    if(Object.keys(initialSchedule).length || builder.dataset.hasErrors === "true") {
-        setExpanded(true);
-    }
-});
-</script>
+<script src="{% static 'js/ucm-select.js' %}?v=20261213-13"></script>
 <script src="/static/js/form-submit-lock.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        var backdrop = document.querySelector("[data-ucm-page-backdrop]");
+        var dialog = document.querySelector("[data-ucm-page-dialog]");
+        if (backdrop && dialog) {
+            backdrop.addEventListener("click", function (event) {
+                if (event.target === backdrop) {
+                    dialog.classList.remove("is-nudged");
+                    void dialog.offsetWidth;
+                    dialog.classList.add("is-nudged");
+                }
+            });
+        }
+    });
+</script>
 </body>
 </html>

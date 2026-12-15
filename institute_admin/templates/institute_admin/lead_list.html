@@ -4,7 +4,10 @@
 
 {% block content %}
 <style>
-    .leads-page {
+    .leads-page,
+    #convertLeadModal,
+    #leadExportModal,
+    #deleteLeadModal {
         --primary: #4f46e5;
         --primary-dark: #312e81;
         --primary-soft: #eef2ff;
@@ -100,25 +103,25 @@
     }
 
     .feature-info-btn {
-        width: 38px;
-        height: 38px;
+        width: 24px;
+        height: 24px;
         border-radius: 50%;
-        border: 0;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        border: 0; padding: 0; line-height: 1; flex: 0 0 auto;
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1rem;
-        box-shadow: 0 12px 24px rgba(7, 61, 102, 0.26);
+        font-size: .74rem;
+        box-shadow: 0 4px 10px rgba(49, 46, 129, .22);
         transition: transform .18s ease, box-shadow .18s ease;
     }
 
     .feature-info-btn:hover,
     .feature-info-btn:focus {
         color: #fff;
-        transform: translateY(-2px);
-        box-shadow: 0 16px 30px rgba(7, 61, 102, 0.32);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(49, 46, 129, .28);
     }
 
     .page-subtitle {
@@ -478,16 +481,33 @@
         box-shadow: 0 25px 70px rgba(15, 23, 42, 0.22);
     }
 
+    .modal-content {
+        max-height: calc(100dvh - 28px);
+        display: flex;
+        flex-direction: column;
+    }
+
+    #leadExportModal form {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+        margin: 0;
+    }
+
     .modal-header {
-        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        background: linear-gradient(135deg, var(--primary, #4f46e5), var(--primary-dark, #312e81));
         color: #fff;
         border-bottom: 0;
-        padding: 20px 24px;
+        padding: 18px 24px;
+        flex: 0 0 auto;
     }
 
     .modal-title {
         font-weight: 900;
         letter-spacing: -0.02em;
+        color: #fff;
     }
 
     .btn-close {
@@ -495,12 +515,16 @@
     }
 
     .modal-body {
-        padding: 26px;
+        padding: 22px 24px;
+        overflow-y: auto;
+        flex: 1 1 auto;
+        min-height: 0;
     }
 
     .modal-footer {
-        border-top: 1px solid var(--border);
-        padding: 18px 24px;
+        border-top: 1px solid var(--border, #e2e8f0);
+        padding: 14px 24px;
+        flex: 0 0 auto;
     }
 
     .conversion-box {
@@ -591,20 +615,19 @@
         border: 0;
         border-radius: 24px;
         overflow: hidden;
-        box-shadow: 0 26px 70px rgba(7, 61, 102, 0.24);
+        box-shadow: 0 26px 70px rgba(49, 46, 129, 0.24);
     }
 
     .feature-info-modal .modal-header {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         border-bottom: 0;
-        padding: 22px 24px;
+        padding: 16px 22px;
     }
 
     .feature-info-modal .modal-title {
         font-weight: 800;
-        letter-spacing: 0;
-    }
+        letter-spacing: 0; color: #ffffff; }
 
     .feature-info-modal .modal-body {
         background: #f8fbff;
@@ -618,20 +641,20 @@
 
     .feature-info-modal .nav-pills .nav-link {
         border-radius: 999px;
-        color: #073D66;
-        background: #eaf3fb;
+        color: #312e81;
+        background: #eef2ff;
         font-weight: 800;
         padding: 8px 14px;
     }
 
     .feature-info-modal .nav-pills .nav-link.active {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
     }
 
     .feature-info-panel {
         background: #fff;
-        border: 1px solid rgba(22, 105, 168, 0.16);
+        border: 1px solid rgba(79, 70, 229, 0.16);
         border-radius: 18px;
         padding: 20px;
     }
@@ -656,23 +679,23 @@
     .feature-info-note {
         margin-top: 16px;
         border-radius: 16px;
-        border: 1px solid rgba(22, 105, 168, 0.18);
-        background: #eef7ff;
-        color: #073D66;
+        border: 1px solid rgba(79, 70, 229, 0.18);
+        background: #f5f7ff;
+        color: #312e81;
         padding: 14px 16px;
         font-weight: 700;
         line-height: 1.55;
     }
 
     .feature-info-modal .modal-footer {
-        border-top: 1px solid rgba(22, 105, 168, 0.12);
+        border-top: 1px solid rgba(79, 70, 229, 0.12);
         background: #fff;
     }
 
     .feature-info-close {
         border: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         font-weight: 800;
         padding: 10px 18px;
@@ -773,8 +796,9 @@
 
             <a href="javascript:void(0);"
                data-url="{% url 'institute_admin:lead_create' %}"
+               data-modal-title="Add Lead"
                class="btn btn-gradient"
-               onclick="openLeadWindow(this)">
+               onclick="return openLeadWindow(this);">
                 <i class="bi bi-plus-circle"></i> Add Lead
             </a>
         </div>
@@ -824,7 +848,7 @@
             <form method="get" class="row g-3">
                 <div class="col-lg-6 col-md-12">
                     <label class="form-label">Search</label>
-                    <input type="text" name="search" value="{{ search_query }}" class="form-control" placeholder="Search name, phone, email or course">
+                    <input type="text" name="search" value="{{ search_query }}" class="form-control" placeholder="Search name, phone, email or class">
                 </div>
 
                 <div class="col-lg-3 col-md-6">
@@ -893,7 +917,7 @@
 
                                 <td>
                                     <div class="fw-bold">{{ lead.interested_class|default:"-" }}</div>
-                                    <div class="small text-muted">Batch: {{ lead.interested_batch|default:"Not selected" }}</div>
+                                    <div class="small text-muted">Division: {{ lead.interested_batch|default:"Not selected" }}</div>
                                 </td>
 
                                 <td>
@@ -952,7 +976,7 @@
                                                     <i class="bi bi-person-check"></i> Convert
                                                 </button>
                                             {% else %}
-                                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Add interested class and batch first">
+                                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Add interested class and division first">
                                                     <i class="bi bi-lock"></i> Unavailable
                                                 </button>
                                             {% endif %}
@@ -960,8 +984,9 @@
 
                                         <a href="javascript:void(0);"
                                            data-url="{% url 'institute_admin:lead_update' lead.pk %}"
+                                           data-modal-title="Edit Lead"
                                            class="btn btn-sm btn-outline-warning action-btn"
-                                           onclick="openLeadWindow(this)"
+                                           onclick="return openLeadWindow(this);"
                                            title="Edit">
                                             <i class="bi bi-pencil-square"></i>
                                         </a>
@@ -986,8 +1011,9 @@
                                         <p>New enquiries and admission leads will appear here.</p>
                                         <a href="javascript:void(0);"
                                            data-url="{% url 'institute_admin:lead_create' %}"
+                                           data-modal-title="Add Lead"
                                            class="btn btn-gradient mt-2"
-                                           onclick="openLeadWindow(this)">
+                                           onclick="return openLeadWindow(this);">
                                             <i class="bi bi-plus-circle"></i> Add First Lead
                                         </a>
                                     </div>
@@ -1027,14 +1053,14 @@
     </section>
 </main>
 
-<div class="modal fade feature-info-modal" id="leadFeatureInfoModal" tabindex="-1" aria-labelledby="leadFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="leadFeatureInfoModal" tabindex="-1" aria-labelledby="leadFeatureInfoModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="leadFeatureInfoModalLabel">
                     <i class="bi bi-info-circle me-2"></i> Lead Management Help
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <ul class="nav nav-pills" id="leadInfoLanguageTabs" role="tablist">
@@ -1054,9 +1080,9 @@
                         <p>Lead Management is used to record admission enquiries, track follow-ups, and convert interested enquiries into student admissions when the lead is ready.</p>
                         <ul>
                             <li><strong>Total Leads, New Leads, Follow Up, and Converted</strong> show the current enquiry pipeline.</li>
-                            <li><strong>Filter Leads</strong> helps you search by name, phone, email, interested course/class, or lead status.</li>
-                            <li><strong>Add Lead</strong> opens the enquiry form where you can save contact details, interested class, batch/division, source, status, message, and follow-up date.</li>
-                            <li><strong>Convert</strong> creates the student account, academic session, and enrollment after class and batch/division are selected.</li>
+                            <li><strong>Filter Leads</strong> helps you search by name, phone, email, interested class, or lead status.</li>
+                            <li><strong>Add Lead</strong> opens the enquiry form where you can save contact details, interested class, division, source, status, message, and follow-up date.</li>
+                            <li><strong>Convert</strong> creates the student account, academic session, and enrollment after class and division are selected.</li>
                             <li><strong>Export, Edit, and Delete</strong> help you report on and maintain enquiry records.</li>
                         </ul>
                     </div>
@@ -1065,9 +1091,9 @@
                         <p>Lead Management चा वापर admission enquiries नोंदवण्यासाठी, follow-ups track करण्यासाठी आणि interested enquiries ready झाल्यावर student admissions मध्ये convert करण्यासाठी केला जातो.</p>
                         <ul>
                             <li><strong>Total Leads, New Leads, Follow Up आणि Converted</strong> enquiry pipeline चा आढावा दाखवतात.</li>
-                            <li><strong>Filter Leads</strong> वापरून name, phone, email, interested course/class किंवा lead status नुसार leads शोधता येतात.</li>
-                            <li><strong>Add Lead</strong> मधून contact details, interested class, batch/division, source, status, message आणि follow-up date save करता येते.</li>
-                            <li><strong>Convert</strong> class आणि batch/division निवडल्यानंतर student account, academic session आणि enrollment तयार करते.</li>
+                            <li><strong>Filter Leads</strong> वापरून name, phone, email, interested class किंवा lead status नुसार leads शोधता येतात.</li>
+                            <li><strong>Add Lead</strong> मधून contact details, interested class, division, source, status, message आणि follow-up date save करता येते.</li>
+                            <li><strong>Convert</strong> class आणि division निवडल्यानंतर student account, academic session आणि enrollment तयार करते.</li>
                             <li><strong>Export, Edit आणि Delete</strong> enquiry records report आणि maintain करण्यासाठी मदत करतात.</li>
                         </ul>
                     </div>
@@ -1076,9 +1102,9 @@
                         <p>Lead Management का उपयोग admission enquiries दर्ज करने, follow-ups track करने और interested enquiries ready होने पर उन्हें student admissions में convert करने के लिए किया जाता है.</p>
                         <ul>
                             <li><strong>Total Leads, New Leads, Follow Up और Converted</strong> current enquiry pipeline दिखाते हैं.</li>
-                            <li><strong>Filter Leads</strong> से आप name, phone, email, interested course/class या lead status के अनुसार leads खोज सकते हैं.</li>
-                            <li><strong>Add Lead</strong> से contact details, interested class, batch/division, source, status, message और follow-up date save की जा सकती है.</li>
-                            <li><strong>Convert</strong> class और batch/division selected होने के बाद student account, academic session और enrollment बनाता है.</li>
+                            <li><strong>Filter Leads</strong> से आप name, phone, email, interested class या lead status के अनुसार leads खोज सकते हैं.</li>
+                            <li><strong>Add Lead</strong> से contact details, interested class, division, source, status, message और follow-up date save की जा सकती है.</li>
+                            <li><strong>Convert</strong> class और division selected होने के बाद student account, academic session और enrollment बनाता है.</li>
                             <li><strong>Export, Edit और Delete</strong> enquiry records को report और maintain करने में मदद करते हैं.</li>
                         </ul>
                     </div>
@@ -1093,14 +1119,14 @@
     </div>
 </div>
 
-<div class="modal fade" id="convertLeadModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="convertLeadModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">
                     <i class="bi bi-person-check me-2"></i> Convert Lead to Student
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
 
             <div class="modal-body">
@@ -1116,7 +1142,7 @@
                         <dt class="col-sm-4">Class</dt>
                         <dd class="col-sm-8" id="convertClassName"></dd>
 
-                        <dt class="col-sm-4">Batch</dt>
+                        <dt class="col-sm-4">Division</dt>
                         <dd class="col-sm-8" id="convertBatchName"></dd>
 
                         <dt class="col-sm-4">Username</dt>
@@ -1149,15 +1175,15 @@
     </div>
 </div>
 
-<div class="modal fade" id="leadExportModal" tabindex="-1" aria-labelledby="leadExportModalLabel" aria-hidden="true">
+<div class="modal fade" id="leadExportModal" tabindex="-1" aria-labelledby="leadExportModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
-            <form method="get" action="{% url 'institute_admin:lead_export' %}" data-submit-lock="off">
+            <form method="get" action="{% url 'institute_admin:lead_export' %}" data-submit-lock="off" data-ucm-export-form="true">
                 <div class="modal-header">
                     <h5 class="modal-title" id="leadExportModalLabel">
                         <i class="bi bi-download me-2"></i> Export Leads
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
 
                 <div class="modal-body">
@@ -1227,14 +1253,14 @@
     </div>
 </div>
 
-<div class="modal fade delete-modal" id="deleteLeadModal" tabindex="-1" aria-labelledby="deleteLeadModalLabel" aria-hidden="true">
+<div class="modal fade delete-modal" id="deleteLeadModal" tabindex="-1" aria-labelledby="deleteLeadModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="deleteLeadModalLabel">
                     <i class="bi bi-trash3 me-2"></i> Delete Lead
                 </h5>
-                <button type="button" class="btn-close" data-dismiss="modal" data-bs-dismiss="modal" onclick="closeDeleteLeadModal()" aria-label="Close"></button>
+                <button type="button" class="btn-close btn-close-white" data-dismiss="modal" data-bs-dismiss="modal" onclick="closeDeleteLeadModal()" aria-label="Close"></button>
             </div>
 
             <div class="modal-body text-center">
@@ -1262,8 +1288,18 @@
 </div>
 
 <script>
-function openLeadWindow(element, customWidth = 960, customHeight = 780) {
-    const url = element.dataset.url;
+function openLeadWindow(element, customWidth = 960, customHeight = 760) {
+    const url = element?.dataset?.url;
+    if (!url) return false;
+
+    if (window.UcmFormModal && typeof window.UcmFormModal.open === "function") {
+        window.UcmFormModal.open(url, {
+            size: "lg",
+            title: element.dataset.modalTitle || "Lead Form"
+        });
+        return false;
+    }
+
     const left = Math.max(0, (window.screen.width - customWidth) / 2);
     const top = Math.max(0, (window.screen.height - customHeight) / 2);
     const features = [
@@ -1276,20 +1312,10 @@ function openLeadWindow(element, customWidth = 960, customHeight = 780) {
         "location=no",
         "menubar=no",
         "toolbar=no",
-        "status=no"
+        "status=no",
     ].join(",");
     const leadWindow = window.open(url, "leadWindow", features);
-
-    if (leadWindow) {
-        leadWindow.focus();
-        const checkWindow = setInterval(function() {
-            if (leadWindow.closed) {
-                clearInterval(checkWindow);
-                window.location.reload();
-            }
-        }, 500);
-    }
-
+    if (leadWindow) leadWindow.focus();
     return false;
 }
 
@@ -1316,7 +1342,7 @@ function openDeleteLeadModal(button) {
     }
 
     if (window.bootstrap && window.bootstrap.Modal) {
-        window.bootstrap.Modal.getOrCreateInstance(modalElement).show();
+        window.bootstrap.Modal.getOrCreateInstance(modalElement, { backdrop: "static", keyboard: false }).show();
         return;
     }
 

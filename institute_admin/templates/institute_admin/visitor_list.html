@@ -4,7 +4,9 @@
 
 {% block content %}
 <style>
-    .visitor-page {
+    .visitor-page,
+    #visitorExportModal,
+    #deleteVisitorModal {
         --primary: #4f46e5;
         --primary-dark: #312e81;
         --primary-soft: #eef2ff;
@@ -99,25 +101,25 @@
     }
 
     .feature-info-btn {
-        width: 38px;
-        height: 38px;
+        width: 24px;
+        height: 24px;
         border-radius: 50%;
-        border: 0;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        border: 0; padding: 0; line-height: 1; flex: 0 0 auto;
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1rem;
-        box-shadow: 0 12px 24px rgba(7, 61, 102, 0.26);
+        font-size: .74rem;
+        box-shadow: 0 4px 10px rgba(49, 46, 129, .22);
         transition: transform .18s ease, box-shadow .18s ease;
     }
 
     .feature-info-btn:hover,
     .feature-info-btn:focus {
         color: #fff;
-        transform: translateY(-2px);
-        box-shadow: 0 16px 30px rgba(7, 61, 102, 0.32);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(49, 46, 129, .28);
     }
 
     .page-subtitle {
@@ -463,20 +465,19 @@
         border: 0;
         border-radius: 24px;
         overflow: hidden;
-        box-shadow: 0 26px 70px rgba(7, 61, 102, 0.24);
+        box-shadow: 0 26px 70px rgba(49, 46, 129, 0.24);
     }
 
     .feature-info-modal .modal-header {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         border-bottom: 0;
-        padding: 22px 24px;
+        padding: 16px 22px;
     }
 
     .feature-info-modal .modal-title {
         font-weight: 800;
-        letter-spacing: 0;
-    }
+        letter-spacing: 0; color: #ffffff; }
 
     .feature-info-modal .modal-body {
         background: #f8fbff;
@@ -490,20 +491,20 @@
 
     .feature-info-modal .nav-pills .nav-link {
         border-radius: 999px;
-        color: #073D66;
-        background: #eaf3fb;
+        color: #312e81;
+        background: #eef2ff;
         font-weight: 800;
         padding: 8px 14px;
     }
 
     .feature-info-modal .nav-pills .nav-link.active {
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
     }
 
     .feature-info-panel {
         background: #fff;
-        border: 1px solid rgba(22, 105, 168, 0.16);
+        border: 1px solid rgba(79, 70, 229, 0.16);
         border-radius: 18px;
         padding: 20px;
     }
@@ -528,23 +529,23 @@
     .feature-info-note {
         margin-top: 16px;
         border-radius: 16px;
-        border: 1px solid rgba(22, 105, 168, 0.18);
-        background: #eef7ff;
-        color: #073D66;
+        border: 1px solid rgba(79, 70, 229, 0.18);
+        background: #f5f7ff;
+        color: #312e81;
         padding: 14px 16px;
         font-weight: 700;
         line-height: 1.55;
     }
 
     .feature-info-modal .modal-footer {
-        border-top: 1px solid rgba(22, 105, 168, 0.12);
+        border-top: 1px solid rgba(79, 70, 229, 0.12);
         background: #fff;
     }
 
     .feature-info-close {
         border: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #073D66, #1669A8);
+        background: linear-gradient(135deg, #4f46e5, #312e81);
         color: #fff;
         font-weight: 800;
         padding: 10px 18px;
@@ -639,8 +640,9 @@
 
             <a href="javascript:void(0);"
                data-url="{% url 'institute_admin:visitor_create' %}"
+               data-modal-title="Add Visitor"
                class="btn btn-gradient"
-               onclick="openVisitorWindow(this)">
+               onclick="return openVisitorWindow(this);">
                 <i class="bi bi-plus-circle"></i> Add Visitor
             </a>
         </div>
@@ -792,8 +794,9 @@
                                     <div class="visitor-action-wrap">
                                         <a href="javascript:void(0);"
                                            data-url="{% url 'institute_admin:visitor_update' visitor.pk %}"
+                                           data-modal-title="Edit Visitor"
                                            class="btn btn-sm btn-outline-warning action-btn"
-                                           onclick="openVisitorWindow(this)"
+                                           onclick="return openVisitorWindow(this);"
                                            title="Edit">
                                             <i class="bi bi-pencil-square"></i>
                                         </a>
@@ -820,8 +823,9 @@
                                         <p>Visitor entries will appear here after adding campus visits.</p>
                                         <a href="javascript:void(0);"
                                            data-url="{% url 'institute_admin:visitor_create' %}"
+                                           data-modal-title="Add Visitor"
                                            class="btn btn-gradient mt-2"
-                                           onclick="openVisitorWindow(this)">
+                                           onclick="return openVisitorWindow(this);">
                                             <i class="bi bi-plus-circle"></i> Add First Visitor
                                         </a>
                                     </div>
@@ -861,14 +865,14 @@
     </section>
 </main>
 
-<div class="modal fade feature-info-modal" id="visitorFeatureInfoModal" tabindex="-1" aria-labelledby="visitorFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="visitorFeatureInfoModal" tabindex="-1" aria-labelledby="visitorFeatureInfoModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="visitorFeatureInfoModalLabel">
                     <i class="bi bi-info-circle me-2"></i> Visitor Management Help
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <ul class="nav nav-pills" id="visitorInfoLanguageTabs" role="tablist">
@@ -927,18 +931,18 @@
     </div>
 </div>
 
-<div class="modal fade" id="visitorExportModal" tabindex="-1" aria-labelledby="visitorExportModalLabel" aria-hidden="true">
+<div class="modal fade" id="visitorExportModal" tabindex="-1" aria-labelledby="visitorExportModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content">
-            <form method="get" action="{% url 'institute_admin:visitor_export' %}" data-submit-lock="off">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="visitorExportModalLabel">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden; max-height: calc(100dvh - 28px); display: flex; flex-direction: column;">
+            <form method="get" action="{% url 'institute_admin:visitor_export' %}" data-submit-lock="off" data-ucm-export-form="true" style="display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; margin: 0;">
+                <div class="modal-header" style="background: linear-gradient(135deg, #4f46e5, #312e81); color: #ffffff; border: 0; padding: 16px 22px; flex: 0 0 auto;">
+                    <h5 class="modal-title fw-bold" id="visitorExportModalLabel" style="color: #ffffff; margin: 0;">
                         <i class="bi bi-download me-2"></i> Export Visitors
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
 
-                <div class="modal-body">
+                <div class="modal-body" style="overflow-y: auto; flex: 1 1 auto; min-height: 0;">
                     <div class="row g-3 mb-4">
                         <div class="col-md-4">
                             <label class="form-label">Search</label>
@@ -1004,14 +1008,14 @@
     </div>
 </div>
 
-<div class="modal fade" id="deleteVisitorModal" tabindex="-1" aria-labelledby="deleteVisitorModalLabel" aria-hidden="true">
+<div class="modal fade" id="deleteVisitorModal" tabindex="-1" aria-labelledby="deleteVisitorModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="deleteVisitorModalLabel">
-                    <i class="bi bi-trash3 text-danger me-2"></i> Delete Visitor
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
+            <div class="modal-header" style="background: linear-gradient(135deg, #dc2626, #991b1b); color: #ffffff; border: 0; padding: 16px 22px;">
+                <h5 class="modal-title fw-bold" id="deleteVisitorModalLabel" style="color: #ffffff; margin: 0;">
+                    <i class="bi bi-trash3 me-2"></i> Delete Visitor
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" data-dismiss="modal" onclick="closeDeleteVisitorModal()" aria-label="Close"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" data-dismiss="modal" onclick="closeDeleteVisitorModal()" aria-label="Close"></button>
             </div>
             <div class="modal-body text-center py-4">
                 <div class="text-danger mb-3" style="font-size: 3rem;">
@@ -1037,34 +1041,19 @@
 </div>
 
 <script>
-function openVisitorWindow(element, customWidth = 1050, customHeight = 820) {
-    const url = element.dataset.url;
-    const left = Math.max(0, (window.screen.width - customWidth) / 2);
-    const top = Math.max(0, (window.screen.height - customHeight) / 2);
-    const features = [
-        `width=${customWidth}`,
-        `height=${customHeight}`,
-        `left=${left}`,
-        `top=${top}`,
-        "scrollbars=yes",
-        "resizable=yes",
-        "location=no",
-        "menubar=no",
-        "toolbar=no",
-        "status=no"
-    ].join(",");
-    const visitorWindow = window.open(url, "visitorWindow", features);
+function openVisitorWindow(element) {
+    const url = element?.dataset?.url;
+    if (!url) return false;
 
-    if (visitorWindow) {
-        visitorWindow.focus();
-        const checkWindow = setInterval(function() {
-            if (visitorWindow.closed) {
-                clearInterval(checkWindow);
-                window.location.reload();
-            }
-        }, 500);
+    if (window.UcmFormModal && typeof window.UcmFormModal.open === "function") {
+        window.UcmFormModal.open(url, {
+            size: "lg",
+            title: element.dataset.modalTitle || "Visitor Form"
+        });
+        return false;
     }
 
+    window.location.href = url;
     return false;
 }
 
@@ -1080,7 +1069,7 @@ function openDeleteVisitorModal(button) {
     }
 
     if (window.bootstrap && window.bootstrap.Modal) {
-        window.bootstrap.Modal.getOrCreateInstance(modalElement).show();
+        window.bootstrap.Modal.getOrCreateInstance(modalElement, { backdrop: "static", keyboard: false }).show();
         return;
     }
 

@@ -60,7 +60,7 @@
                         <button class="btn btn-outline-danger rc-btn" type="submit"><i class="bi bi-lock me-1"></i> Close Marks Entry</button>
                     </form>
                 {% endif %}
-                <a class="btn btn-gradient" href="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-url="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" onclick="return openReportCardAssessmentWindow(this);"><i class="bi bi-pencil-square me-1"></i> Edit</a>
+                <a class="btn btn-gradient" href="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-url="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-ucm-modal="true" data-modal-size="xl" data-modal-title="Edit Assessment" onclick="return openReportCardAssessmentWindow(this);"><i class="bi bi-pencil-square me-1"></i> Edit</a>
                 <a class="btn btn-outline-danger rc-btn" href="{% url 'report_card_admin:assessment_delete' assessment.pk %}"><i class="bi bi-trash me-1"></i> Delete</a>
             </div>
         </div>
@@ -96,7 +96,14 @@
 </main>
 <script>
     function openReportCardAssessmentWindow(element, customWidth = 1080, customHeight = 820) {
-        const url = element.dataset.url || element.href;
+        const url = (element.dataset && element.dataset.url) || element.getAttribute("href");
+        if (!url) return false;
+        if (window.UcmFormModal) {
+            return window.UcmFormModal.open(url, {
+                size: (element.dataset && element.dataset.modalSize) || "xl",
+                title: (element.dataset && element.dataset.modalTitle) || (element.getAttribute("title") || "")
+            });
+        }
         const left = Math.max(0, (window.screen.width - customWidth) / 2);
         const top = Math.max(0, (window.screen.height - customHeight) / 2);
         const features = [

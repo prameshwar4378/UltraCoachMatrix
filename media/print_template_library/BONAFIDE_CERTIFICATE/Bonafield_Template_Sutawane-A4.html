@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <title>Bonafide Certificate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 <style>
 @page {
@@ -16,39 +19,38 @@
 
 html, body {
     width: 210mm;
-    height: 297mm;
     margin: 0;
     padding: 0;
     font-family: Poppins, Arial, Helvetica, sans-serif;
     background: #fff;
     color: #172554;
-}
-
-body {
-    overflow: hidden;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
 }
 
 .print-area {
     width: 210mm;
-    height: 297mm;
+    min-height: 148mm;
     position: relative;
     background: #fff;
-    overflow: hidden;
+    margin: 0 auto;
+    padding-bottom: 6mm;
 }
 
 .letterhead-space {
-    height: 70mm;
+    height: 40mm;
 }
+
 .certificate-body {
     width: 100%;
-    padding: 0 7mm;
+    padding: 0 8mm;
     position: relative;
     z-index: 2;
 }
 
 .title {
     text-align: center;
-    margin-bottom: 5mm;
+    margin-bottom: 4mm;
 }
 
 .title span {
@@ -65,11 +67,23 @@ body {
 }
 
 .main-text {
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 500;
     line-height: 1.75;
     letter-spacing: .2px;
+    margin-top: 2mm;
     margin-bottom: 3mm;
+    color: #1e293b;
+}
+
+.main-text b {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.blank {
+    display: inline-block;
+    padding: 0 1mm;
 }
 
 .fill-line {
@@ -92,8 +106,8 @@ body {
 }
 
 .details td {
-    padding: 1.4mm 0;
-    font-size: 13.5px;
+    padding: 1.5mm 0;
+    font-size: 13px;
     font-weight: 700;
     vertical-align: bottom;
 }
@@ -132,79 +146,104 @@ body {
     max-height: 100%;
 }
 
+.footer-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 6mm;
+    padding: 0 1mm;
+    position: relative;
+    z-index: 2;
+}
+
+.place-date {
+    display: flex;
+    flex-direction: column;
+    gap: 2mm;
+    color: #1e3a8a;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.place-date .pd-row {
+    display: flex;
+    align-items: baseline;
+}
+
+.place-date .pd-label {
+    width: 18mm;
+    color: #1e3a8a;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.place-date .pd-line {
+    display: inline-block;
+    min-width: 48mm;
+    border-bottom: 1px solid #d1d5db;
+    color: #111827;
+    font-weight: 700;
+    padding-left: 2mm;
+    padding-bottom: 0.5mm;
+}
+
 .signature {
-    position: absolute;
-    right: 9mm;
-    bottom: 8mm;
-    width: 42mm;
+    min-width: 45mm;
     text-align: center;
     color: #1e3a8a;
     font-size: 13px;
     font-weight: 800;
     border-top: 1px solid #111827;
     padding-top: 2mm;
+    margin-bottom: 1mm;
 }
 
 .print-btn {
     position: fixed;
-    top: 10px;
-    right: 10px;
-    padding: 9px 18px;
+    top: 12px;
+    right: 12px;
+    padding: 9px 20px;
     background: #1e3a8a;
     color: #fff;
     border: 0;
     border-radius: 6px;
+    font-size: 14px;
     font-weight: 700;
     cursor: pointer;
     z-index: 9999;
+    box-shadow: 0 4px 12px rgba(30, 58, 138, 0.3);
+}
+
+.print-btn:hover {
+    background: #172554;
 }
 
 @media print {
     .print-btn {
-        display: none;
+        display: none !important;
     }
 
     html, body {
         width: 210mm;
-        height: 148mm;
+        height: auto;
         margin: 0 !important;
         padding: 0 !important;
-        background: #fff;
-        overflow: hidden;
+        background: #fff !important;
     }
 
     .print-area {
         width: 210mm;
-        height: 148mm;
+        min-height: 148mm;
+        height: auto;
         margin: 0 !important;
-        padding: 0 !important;
+        padding-bottom: 0 !important;
+        box-shadow: none !important;
         page-break-after: avoid;
-        page-break-before: avoid;
         page-break-inside: avoid;
         break-after: avoid;
-        break-before: avoid;
         break-inside: avoid;
     }
 }
-
-.place-date {
-    position: absolute;
-    left: 7mm;
-    bottom: 18mm;
-    color: #991b1b;
-    font-size: 13px;
-    font-weight: 700;
-    line-height: 1.9;
-}
-
-.place-date .line {
-    display: inline-block;
-    width: 45mm;
-    border-bottom: 1px solid #d1d5db;
-    margin-left: 3mm;
-    vertical-align: middle;
-}
-
 </style>
 </head>
 
@@ -220,10 +259,11 @@ body {
     </div>
     {% endif %} -->
 
-    <div class="certificate-body">
+    <div class="title">
+        <span>Bonafide Certificate</span>
+    </div>
 
-        <br>
-        <br>
+    <div class="certificate-body">
 
         <div class="main-text">
             This is to certify that Mr./Ms.
@@ -263,7 +303,6 @@ body {
                 <td class="value">{{ student.appar_id|default:"" }}</td>
             </tr>
 
-            
             <tr>
                 <td class="label">Religion-Caste :</td>
                 <td class="value">{{ student.religion|default:"" }}{% if student.cast %} - {{ student.cast }}{% endif %}</td>
@@ -271,7 +310,6 @@ body {
                 <td class="label">Mother Name :</td>
                 <td class="value">{{ student.mother_name|default:"" }}</td>
             </tr>
-
 
             <tr>
                 <td class="label">Date of Birth :</td>
@@ -286,27 +324,27 @@ body {
                     <span id="dob-in-words" data-dob="{{ student.date_of_birth|date:'Y-m-d' }}"></span>
                 </td>
             </tr>
-
         </table>
 
-    </div>
+        <div class="footer-section">
+            <div class="place-date">
+                <div class="pd-row">
+                    <span class="pd-label">Place :</span>
+                    <span class="pd-line">Vaijapur</span>
+                </div>
 
-<div class="place-date">
-    <div>
-        Place : Vaijapur
-    </div>
+                <div class="pd-row">
+                    <span class="pd-label">Date :</span>
+                    <span class="pd-line">{{ bonafide.issue_date|date:"d-m-Y"|default:"" }}</span>
+                </div>
+            </div>
 
-    <div>
-        Date :
-        <span class="line">
-            {{ bonafide.issue_date|date:"d-m-Y"|default:"" }}
-        </span>
-    </div>
-</div>
+            <!-- <div class="signature">
+                Principal 
+            </div> -->
+        </div>
 
-<!-- <div class="signature">
-    Principal 
-</div> -->
+    </div>
 
 </div>
 
@@ -315,8 +353,8 @@ body {
     const dobElement = document.getElementById('dob-in-words');
     if (!dobElement) return;
 
-    const rawDob = dobElement.dataset.dob;
-    if (!rawDob) return;
+    const rawDob = (dobElement.dataset.dob || '').trim();
+    if (!rawDob || rawDob === '-') return;
 
     const units = [
         '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
@@ -325,37 +363,13 @@ body {
     ];
     const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
     const ordinals = {
-        1: 'First',
-        2: 'Second',
-        3: 'Third',
-        4: 'Fourth',
-        5: 'Fifth',
-        6: 'Sixth',
-        7: 'Seventh',
-        8: 'Eighth',
-        9: 'Ninth',
-        10: 'Tenth',
-        11: 'Eleventh',
-        12: 'Twelfth',
-        13: 'Thirteenth',
-        14: 'Fourteenth',
-        15: 'Fifteenth',
-        16: 'Sixteenth',
-        17: 'Seventeenth',
-        18: 'Eighteenth',
-        19: 'Nineteenth',
-        20: 'Twentieth',
-        21: 'Twenty First',
-        22: 'Twenty Second',
-        23: 'Twenty Third',
-        24: 'Twenty Fourth',
-        25: 'Twenty Fifth',
-        26: 'Twenty Sixth',
-        27: 'Twenty Seventh',
-        28: 'Twenty Eighth',
-        29: 'Twenty Ninth',
-        30: 'Thirtieth',
-        31: 'Thirty First'
+        1: 'First', 2: 'Second', 3: 'Third', 4: 'Fourth', 5: 'Fifth',
+        6: 'Sixth', 7: 'Seventh', 8: 'Eighth', 9: 'Ninth', 10: 'Tenth',
+        11: 'Eleventh', 12: 'Twelfth', 13: 'Thirteenth', 14: 'Fourteenth', 15: 'Fifteenth',
+        16: 'Sixteenth', 17: 'Seventeenth', 18: 'Eighteenth', 19: 'Nineteenth', 20: 'Twentieth',
+        21: 'Twenty First', 22: 'Twenty Second', 23: 'Twenty Third', 24: 'Twenty Fourth',
+        25: 'Twenty Fifth', 26: 'Twenty Sixth', 27: 'Twenty Seventh', 28: 'Twenty Eighth',
+        29: 'Twenty Ninth', 30: 'Thirtieth', 31: 'Thirty First'
     };
     const months = [
         'January', 'February', 'March', 'April', 'May', 'June',
@@ -378,15 +392,30 @@ body {
         return '';
     }
 
-    const parts = rawDob.split('-').map(Number);
-    if (parts.length !== 3 || parts.some(isNaN)) return;
+    function parseDob(value) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            const p = value.split('-').map(Number);
+            return { year: p[0], month: p[1], day: p[2] };
+        }
+        if (/^\d{2}-\d{2}-\d{4}$/.test(value)) {
+            const p = value.split('-').map(Number);
+            return { day: p[0], month: p[1], year: p[2] };
+        }
+        if (/^\d{2}\/\d{2}\/\d{4}$/.test(value)) {
+            const p = value.split('/').map(Number);
+            return { day: p[0], month: p[1], year: p[2] };
+        }
+        const d = new Date(value);
+        if (!isNaN(d.getTime())) {
+            return { day: d.getDate(), month: d.getMonth() + 1, year: d.getFullYear() };
+        }
+        return null;
+    }
 
-    const year = parts[0];
-    const month = parts[1];
-    const day = parts[2];
-    if (!ordinals[day] || month < 1 || month > 12) return;
+    const parsed = parseDob(rawDob);
+    if (!parsed || !ordinals[parsed.day] || parsed.month < 1 || parsed.month > 12) return;
 
-    dobElement.textContent = ordinals[day] + ' ' + months[month - 1] + ' ' + numberToWords(year);
+    dobElement.textContent = ordinals[parsed.day] + ' ' + months[parsed.month - 1] + ' ' + numberToWords(parsed.year);
 })();
 </script>
 </body>

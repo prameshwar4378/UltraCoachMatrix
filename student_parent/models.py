@@ -243,9 +243,9 @@ class StudentEnrollment(models.Model):
             if self.student_id and self.student_id != self.academic_session.student_id:
                 errors["student"] = "Enrollment student must match the academic session student."
             if self.batch_id and self.batch.institute_id != session_institute_id:
-                errors["batch"] = "Selected batch belongs to another institute."
+                errors["batch"] = "Selected division belongs to another institute."
             if self.batch_id and self.batch.academic_year_id != self.academic_session.academic_year_id:
-                errors["batch"] = "Selected batch belongs to another academic year."
+                errors["batch"] = "Selected division belongs to another academic year."
         if errors:
             raise ValidationError(errors)
 

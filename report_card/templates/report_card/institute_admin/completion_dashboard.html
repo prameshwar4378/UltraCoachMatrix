@@ -83,10 +83,10 @@
     <section class="rc-card table-responsive">
         <div class="rc-card-head">
             <h5><i class="bi bi-journal-check me-1"></i> Subject Completion</h5>
-            <span class="text-muted small">Assessment, batch/class, subject, and allocation-wise progress</span>
+            <span class="text-muted small">Assessment, division/class, subject, and allocation-wise progress</span>
         </div>
         <table class="table rc-table align-middle">
-            <thead><tr><th>Assessment</th><th>Batch / Class</th><th>Subject</th><th>Teacher Allocation</th><th>Students</th><th>Expected</th><th>Entered</th><th>Missing</th><th>Absent</th><th>Status</th><th class="text-end">Inspect</th></tr></thead>
+            <thead><tr><th>Assessment</th><th>Division / Class</th><th>Subject</th><th>Teacher Allocation</th><th>Students</th><th>Expected</th><th>Entered</th><th>Missing</th><th>Absent</th><th>Status</th><th class="text-end">Inspect</th></tr></thead>
             <tbody>
                 {% for row in rows %}
                     <tr>
@@ -132,7 +132,7 @@
             <span class="text-muted small">Shows pending work per teacher allocation.</span>
         </div>
         <table class="table rc-table align-middle">
-            <thead><tr><th>Teacher</th><th>Batch / Class</th><th>Subject</th><th>Expected</th><th>Entered</th><th>Missing</th><th>Absent</th><th>Status</th><th class="text-end">Inspect</th></tr></thead>
+            <thead><tr><th>Teacher</th><th>Division / Class</th><th>Subject</th><th>Expected</th><th>Entered</th><th>Missing</th><th>Absent</th><th>Status</th><th class="text-end">Inspect</th></tr></thead>
             <tbody>
                 {% for row in teacher_rows %}
                     <tr>

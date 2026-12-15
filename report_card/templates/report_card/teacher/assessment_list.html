@@ -74,9 +74,9 @@
     <form method="get" class="filter-panel">
         <div class="row g-3 align-items-end">
             <div class="col-lg-3 col-md-6">
-                <label class="form-label fw-bold" for="batch_id">Class / batch</label>
+                <label class="form-label fw-bold" for="batch_id">Class / division</label>
                 <select class="form-select" id="batch_id" name="batch_id">
-                    <option value="">All assigned batches</option>
+                    <option value="">All assigned divisions</option>
                     {% for batch in batch_options %}
                         <option value="{{ batch.pk }}" {% if filter_batch_id == batch.pk|stringformat:'s' %}selected{% endif %}>{{ batch.name }}</option>
                     {% endfor %}
@@ -109,7 +109,7 @@
         </div>
         <div class="table-responsive">
         <table class="table table-modern align-middle">
-            <thead><tr><th>Assessment</th><th>Class / Batch</th><th>Status</th><th>Date</th><th class="text-end">Actions</th></tr></thead>
+            <thead><tr><th>Assessment</th><th>Class / Division</th><th>Status</th><th>Date</th><th class="text-end">Actions</th></tr></thead>
             <tbody>
                 {% for assessment in assessments %}
                     <tr>

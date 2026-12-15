@@ -91,28 +91,30 @@
     }
 
     .report-info-btn {
-        width: 42px;
-        height: 42px;
+        width: 26px;
+        height: 26px;
         border: 0;
+        padding: 0;
         border-radius: 50%;
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        flex: 0 0 auto;
         background: linear-gradient(135deg, #312e81, #2563eb);
         color: #fff;
-        box-shadow: 0 14px 28px rgba(37, 99, 235, .24);
-        transition: .2s ease;
+        box-shadow: 0 5px 12px rgba(37, 99, 235, .2);
+        transition: transform .18s ease, box-shadow .18s ease;
     }
 
     .report-info-btn:hover,
     .report-info-btn:focus {
         color: #fff;
-        transform: translateY(-2px);
-        box-shadow: 0 18px 34px rgba(37, 99, 235, .32);
+        transform: translateY(-1px);
+        box-shadow: 0 7px 16px rgba(37, 99, 235, .28);
     }
 
     .report-info-btn i {
-        font-size: 1.1rem;
+        font-size: .78rem;
         line-height: 1;
     }
 
@@ -657,13 +659,12 @@
         background: linear-gradient(135deg, #312e81, #2563eb);
         color: #fff;
         border-bottom: 0;
-        padding: 22px 24px;
+        padding: 16px 22px;
     }
 
     .feature-info-modal .modal-title {
         font-weight: 850;
-        letter-spacing: 0;
-    }
+        letter-spacing: 0; color: #ffffff; }
 
     .feature-info-modal .modal-body {
         background: #f8fbff;
@@ -944,7 +945,7 @@
     </div>
 </main>
 
-<div class="modal fade feature-info-modal" id="premiumReportFeatureInfoModal" tabindex="-1" aria-labelledby="premiumReportFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="premiumReportFeatureInfoModal" tabindex="-1" aria-labelledby="premiumReportFeatureInfoModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -971,36 +972,36 @@
                         <p>The Premium Report Management Dashboard brings finance, fee, student, and academic reports into one place so institute staff can quickly choose the right report and understand what each output will contain.</p>
                         <ul>
                             <li><strong>Report groups</strong> separate reports by purpose, such as finance, student records, and academic performance.</li>
-                            <li><strong>Filters</strong> show which inputs will be needed before generating a report, including dates, class, batch, student, and status.</li>
+                            <li><strong>Filters</strong> show which inputs will be needed before generating a report, including dates, class, division, student, and status.</li>
                             <li><strong>Output chips</strong> show the important columns or summaries expected in each generated report.</li>
                             <li><strong>Generate</strong> opens reports that are already connected, while Planned marks reports that are not active yet.</li>
                             <li><strong>Saved reports</strong> will be used to track generated files and make repeated report access easier.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: always check the selected date range, class, batch, and student filters before exporting a report for official use.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: always check the selected date range, class, division, and student filters before exporting a report for official use.</div>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="premium-report-info-marathi" role="tabpanel" aria-labelledby="premium-report-info-marathi-tab">
                         <p>Premium Report Management Dashboard मध्ये finance, fee, student आणि academic reports एकाच ठिकाणी दिसतात, त्यामुळे staff योग्य report पटकन निवडू शकतो आणि प्रत्येक report मध्ये कोणती माहिती मिळेल हे समजू शकते.</p>
                         <ul>
                             <li><strong>Report groups</strong> reports त्यांच्या उपयोगानुसार वेगळे करतात, जसे finance, student records आणि academic performance.</li>
-                            <li><strong>Filters</strong> report generate करण्यापूर्वी लागणारी माहिती दाखवतात, जसे date range, class, batch, student आणि status.</li>
+                            <li><strong>Filters</strong> report generate करण्यापूर्वी लागणारी माहिती दाखवतात, जसे date range, class, division, student आणि status.</li>
                             <li><strong>Output chips</strong> generated report मध्ये कोणते महत्त्वाचे columns किंवा summary दिसणार आहे ते दाखवतात.</li>
                             <li><strong>Generate</strong> आधीच जोडलेले reports open करते, तर Coming Soon हे अजून active नसलेल्या planned reports साठी दाखवले जाते.</li>
                             <li><strong>Saved reports</strong> generated files track करण्यासाठी आणि ते reports पुन्हा सहज access करण्यासाठी वापरले जातील.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: official use साठी report export करण्यापूर्वी selected date range, class, batch आणि student filters नक्की तपासा.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: official use साठी report export करण्यापूर्वी selected date range, class, division आणि student filters नक्की तपासा.</div>
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="premium-report-info-hindi" role="tabpanel" aria-labelledby="premium-report-info-hindi-tab">
                         <p>Premium Report Management Dashboard में finance, fee, student और academic reports एक ही जगह पर दिखाई देते हैं, जिससे staff सही report जल्दी चुन सकता है और हर report में कौन-सी जानकारी मिलेगी यह समझ सकता है.</p>
                         <ul>
                             <li><strong>Report groups</strong> reports को उनके उपयोग के अनुसार अलग रखते हैं, जैसे finance, student records और academic performance.</li>
-                            <li><strong>Filters</strong> report generate करने से पहले जरूरी जानकारी दिखाते हैं, जैसे date range, class, batch, student और status.</li>
+                            <li><strong>Filters</strong> report generate करने से पहले जरूरी जानकारी दिखाते हैं, जैसे date range, class, division, student और status.</li>
                             <li><strong>Output chips</strong> generated report में आने वाले important columns या summary दिखाते हैं.</li>
                             <li><strong>Generate</strong> पहले से connected reports open करता है, जबकि Coming Soon उन planned reports के लिए दिखता है जो अभी active नहीं हैं.</li>
                             <li><strong>Saved reports</strong> generated files को track करने और उन्हीं reports को दोबारा आसानी से access करने के लिए उपयोग होंगे.</li>
                         </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: official use के लिए report export करने से पहले selected date range, class, batch और student filters जरूर check करें.</div>
+                        <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: official use के लिए report export करने से पहले selected date range, class, division और student filters जरूर check करें.</div>
                     </div>
                 </div>
             </div>

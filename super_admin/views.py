@@ -370,7 +370,7 @@ def _mobile_profile_payload(student, request):
             Q(student=student) | Q(enrollments__student=student)
         )
         .select_related("academic_year", "institute")
-        .prefetch_related("enrollments__batch", "enrollments__courses")
+        .prefetch_related("enrollments__batch", "enrollments__batch__courses", "enrollments__courses")
         .distinct()
         .order_by("-academic_year__start_date", "-pk")
     )
@@ -559,11 +559,9 @@ def _mobile_profile_payload(student, request):
                     "id": enrollment.pk,
                     "academic_session_id": enrollment.academic_session_id,
                     "academic_year": session.academic_year.name,
-                    "batch": {
-                        "id": enrollment.batch_id,
-                        "name": enrollment.batch.name,
-                        "weekly_timetable": enrollment.batch.weekly_timetable,
-                    },
+                    "batch": enrollment.batch.display_payload(
+                        weekly_timetable=enrollment.batch.weekly_timetable,
+                    ),
                     "courses": [{"id": course.pk, "name": course.name} for course in enrollment.courses.all()],
                     "total_course_fee": str(enrollment.total_course_fee),
                     "custom_fee_amount": str(enrollment.custom_fee_amount) if enrollment.custom_fee_amount is not None else None,

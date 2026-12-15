@@ -39,6 +39,7 @@ urlpatterns = [
     path("fee-categories/<int:pk>/edit/", views.fee_category_update, name="fee_category_update"),
     path("fee-categories/<int:pk>/delete/", views.fee_category_delete, name="fee_category_delete"),
     path("batches/", views.batch_list, name="batch_list"),
+    path("batches/copy/", views.batch_copy_from_session, name="batch_copy_from_session"),
     path("batches/create/", views.batch_create, name="batch_create"),
     path("batches/<int:pk>/edit/", views.batch_update, name="batch_update"),
     path("batches/<int:pk>/delete/", views.batch_delete, name="batch_delete"),

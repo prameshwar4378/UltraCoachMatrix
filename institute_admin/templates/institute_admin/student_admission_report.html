@@ -610,7 +610,7 @@
 
 <main id="main" class="main sar-page">
     <div class="sar-shell">
-        {% include "institute_admin/reports/_report_header.html" with header_class="sar-header" back_class="sar-back" title_class="sar-title" subtitle_class="sar-subtitle" export_row_class="sar-export-row" export_class="sar-export" report_title="Student Admission Report" report_subtitle="Admissions / Intake analysis for growth, class strength, batch strength and records needing review." %}
+        {% include "institute_admin/reports/_report_header.html" with header_class="sar-header" back_class="sar-back" title_class="sar-title" subtitle_class="sar-subtitle" export_row_class="sar-export-row" export_class="sar-export" report_title="Student Admission Report" report_subtitle="Admissions / Intake analysis for growth, class strength, division strength and records needing review." %}
 
         <form class="sar-filter" method="get">
             <div class="filter-grid">
@@ -665,7 +665,7 @@
             {% include "institute_admin/reports/_summary_card.html" with card_class="sar-card" icon="bi-person-plus" value=admission_count label="Admissions" %}
             {% include "institute_admin/reports/_summary_card.html" with card_class="sar-card active" icon="bi-check2-circle" value=active_count label="Active Sessions" %}
             {% include "institute_admin/reports/_summary_card.html" with card_class="sar-card classes" icon="bi-journals" value=class_groups|length label="Classes" %}
-            {% include "institute_admin/reports/_summary_card.html" with card_class="sar-card batches" icon="bi-layers" value=batch_groups|length label="Batches" %}
+            {% include "institute_admin/reports/_summary_card.html" with card_class="sar-card batches" icon="bi-layers" value=batch_groups|length label="Divisions" %}
         </section>
 
         <section class="smart-insights" aria-label="Smart admission insights">
@@ -683,10 +683,10 @@
                 </div>
             </div>
             <div class="growth-tile">
-                <div class="growth-label"><i class="bi bi-layers"></i> Top Batch</div>
+                <div class="growth-label"><i class="bi bi-layers"></i> Top Division</div>
                 <div class="growth-value">{{ top_batch.label|default:"No batch assigned" }}</div>
                 <div class="growth-meta">
-                    {% if top_batch %}{{ top_batch.count }} admission{{ top_batch.count|pluralize }} in selected period{% else %}Batch strength will appear after matching records exist.{% endif %}
+                    {% if top_batch %}{{ top_batch.count }} admission{{ top_batch.count|pluralize }} in selected period{% else %}Division strength will appear after matching records exist.{% endif %}
                 </div>
             </div>
             <div class="growth-tile">
@@ -705,7 +705,7 @@
             </div>
             <div class="quality-card {% if unassigned_class_batch_count %}warning{% else %}good{% endif %}">
                 <strong>{{ unassigned_class_batch_count }}</strong>
-                <span>Class / Batch Pending</span>
+                <span>Class / Division Pending</span>
             </div>
             <div class="quality-card {% if inactive_profile_or_session_count %}danger{% else %}good{% endif %}">
                 <strong>{{ inactive_profile_or_session_count }}</strong>
@@ -746,7 +746,7 @@
 
             {% include "institute_admin/reports/_chart_panel.html" with panel_class="sar-panel" title="Class Strength" subtitle="Admissions by class" rows=class_groups empty_message="No class-wise admission data found." fill_class="" %}
 
-            {% include "institute_admin/reports/_chart_panel.html" with panel_class="sar-panel" title="Batch Strength" subtitle="Admissions by batch" rows=batch_groups empty_message="No batch-wise admission data found." fill_class="" %}
+            {% include "institute_admin/reports/_chart_panel.html" with panel_class="sar-panel" title="Division Strength" subtitle="Admissions by division" rows=batch_groups empty_message="No division-wise admission data found." fill_class="" %}
 
             {% include "institute_admin/reports/_chart_panel.html" with panel_class="sar-panel" title="Academic Session Status Split" subtitle="Session status for the admission record" rows=status_groups empty_message="No session status data found." fill_class="" %}
 
@@ -768,7 +768,7 @@
                             <th>Admission No.</th>
                             <th>Student</th>
                             <th>Class</th>
-                            <th>Batch</th>
+                            <th>Division</th>
                             <th>Session</th>
                             <th>Session Status</th>
                             <th>Student Lifecycle Status</th>

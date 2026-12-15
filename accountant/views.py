@@ -34,6 +34,22 @@ def _download_url(request, payment_id):
     return request.build_absolute_uri(f"/api/mobile/fees/payments/{payment_id}/receipt/download/")
 
 
+def _fee_batch_payload(batch):
+    if not batch:
+        return {"id": None, "name": None, "class_name": "", "display_name": ""}
+    return batch.display_payload()
+
+
+def _fee_invoice_batch_payload(invoice):
+    if invoice.batch_id:
+        return invoice.batch.display_payload()
+    if invoice.enrollment_id and invoice.enrollment.batch_id:
+        payload = invoice.enrollment.batch.display_payload()
+        payload["id"] = None
+        return payload
+    return _fee_batch_payload(None)
+
+
 def _api_user(request):
     if request.user.is_authenticated:
         return request.user
@@ -117,10 +133,7 @@ def _invoice_payload(invoice, request):
             "id": invoice.category_id,
             "name": invoice.category.name if invoice.category_id else "General",
         },
-        "batch": {
-            "id": invoice.batch_id,
-            "name": invoice.batch.name if invoice.batch_id else (invoice.enrollment.batch.name if invoice.enrollment_id else None),
-        },
+        "batch": _fee_invoice_batch_payload(invoice),
         "course": {
             "id": invoice.course_id,
             "name": invoice.course.name if invoice.course_id else None,
@@ -231,7 +244,7 @@ def _invoice_queryset(student, request):
             "academic_session",
             "academic_session__academic_year",
         )
-        .prefetch_related("payments")
+        .prefetch_related("payments", "batch__courses", "enrollment__batch__courses")
         .order_by("-due_date", "-pk")
     )
 
@@ -277,7 +290,11 @@ def _fee_service_rows(student, request):
                 "id": invoice.pk,
                 "title": invoice.category.name if invoice.category_id else invoice.title,
                 "category": {"id": invoice.category_id, "name": invoice.category.name if invoice.category_id else "General"},
-                "batch": {"id": invoice.batch_id, "name": invoice.batch.name if invoice.batch_id else None},
+                "batch": (
+                    invoice.batch.display_payload()
+                    if invoice.batch_id
+                    else {"id": None, "name": None, "class_name": "", "display_name": ""}
+                ),
                 "course": {"id": invoice.course_id, "name": invoice.course.name if invoice.course_id else None},
                 "enrollment_id": None,
                 "amount": Decimal("0.00"),
@@ -289,7 +306,7 @@ def _fee_service_rows(student, request):
         if invoice.due_date and invoice.due_date > additional_groups[group_key]["due_date"]:
             additional_groups[group_key]["due_date"] = invoice.due_date
 
-    for session in sessions.prefetch_related("enrollments__batch", "enrollments__courses"):
+    for session in sessions.prefetch_related("enrollments__batch", "enrollments__batch__courses", "enrollments__courses"):
         enrollments = session.enrollments.exclude(status=StudentEnrollment.Status.CANCELLED).select_related("batch")
         for enrollment in enrollments:
             enrollment_invoice_total = enrollment_invoice_totals.get(enrollment.pk, Decimal("0.00"))
@@ -312,7 +329,7 @@ def _fee_service_rows(student, request):
                     "id": -enrollment.pk,
                     "title": f"{enrollment.batch.name} Fee",
                     "category": {"id": None, "name": "Enrollment"},
-                    "batch": {"id": enrollment.batch_id, "name": enrollment.batch.name},
+                    "batch": _fee_batch_payload(enrollment.batch),
                     "course": {"id": courses[0].pk, "name": courses[0].name} if len(courses) == 1 else {"id": None, "name": None},
                     "enrollment_id": enrollment.pk,
                     "amount": fee_amount,
@@ -450,23 +467,33 @@ def _fee_breakup_payload(student, request):
         batch = row["batch"]
         batch_id = batch["id"] or 0
         batch_name = batch["name"] or "Other"
+        batch_class_name = batch.get("class_name") or ""
+        batch_display_name = batch.get("display_name") or batch_name
         batch_row = batch_map.setdefault(
             batch_id,
-            {"id": batch["id"], "name": batch_name, "total_amount": Decimal("0.00"), "paid_amount": Decimal("0.00"), "due_amount": Decimal("0.00")},
+            {
+                "id": batch["id"],
+                "name": batch_name,
+                "class_name": batch_class_name,
+                "display_name": batch_display_name,
+                "total_amount": Decimal("0.00"),
+                "paid_amount": Decimal("0.00"),
+                "due_amount": Decimal("0.00"),
+            },
         )
         batch_row["total_amount"] += row["amount"]
         batch_row["paid_amount"] += row["paid_amount"]
         batch_row["due_amount"] += row["due_amount"]
 
     enrollments = []
-    for session in sessions.prefetch_related("enrollments__batch", "enrollments__courses"):
+    for session in sessions.prefetch_related("enrollments__batch", "enrollments__batch__courses", "enrollments__courses"):
         for enrollment in session.enrollments.exclude(status=StudentEnrollment.Status.CANCELLED).all():
             enrollments.append(
                 {
                     "id": enrollment.pk,
                     "academic_session_id": session.pk,
                     "academic_year": session.academic_year.name,
-                    "batch": {"id": enrollment.batch_id, "name": enrollment.batch.name},
+                    "batch": _fee_batch_payload(enrollment.batch),
                     "courses": [{"id": course.pk, "name": course.name, "fee_amount": _money(course.fee_amount)} for course in enrollment.courses.all()],
                     "total_course_fee": _money(enrollment.total_course_fee),
                     "custom_fee_amount": _money(enrollment.custom_fee_amount) if enrollment.custom_fee_amount is not None else None,
@@ -491,6 +518,8 @@ def _fee_breakup_payload(student, request):
             {
                 "id": row["id"],
                 "name": row["name"],
+                "class_name": row["class_name"],
+                "display_name": row["display_name"],
                 "total_amount": _money(row["total_amount"]),
                 "paid_amount": _money(row["paid_amount"]),
                 "due_amount": _money(row["due_amount"]),

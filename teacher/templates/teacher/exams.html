@@ -344,10 +344,13 @@
             <p class="page-subtitle mb-0"><strong>Academic Year:</strong> {{ selected_academic_year.name|default:"-" }}</p>
         </div>
 
-        <a href="javascript:void(0);"
+        <a href="{% url 'teacher:exam_create' %}"
            data-url="{% url 'teacher:exam_create' %}"
+           data-ucm-modal="true"
+           data-modal-size="lg"
+           data-modal-title="Create Exam"
            class="btn btn-gradient"
-           onclick="openExamWindow(this)">
+           onclick="return openExamWindow(this)">
             <i class="bi bi-plus-circle"></i> New Exam
         </a>
     </div>
@@ -382,11 +385,11 @@
 
         <form method="get" class="row g-3">
             <div class="col-lg-3 col-md-6">
-                <label class="form-label">Batch</label>
+                <label class="form-label">Division</label>
                 <select name="batch" class="form-select">
-                    <option value="">All Batches</option>
+                    <option value="">All Divisions</option>
                     {% for batch in batches %}
-                        <option value="{{ batch.pk }}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
+                        <option value="{{ batch.pk }}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.label_with_class }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -402,7 +405,7 @@
 
             <div class="col-lg-4 col-md-12">
                 <label class="form-label">Search</label>
-                <input type="text" name="search" class="form-control" placeholder="Search exam, batch or subject..." value="{{ search_query }}">
+                <input type="text" name="search" class="form-control" placeholder="Search exam, division or subject..." value="{{ search_query }}">
             </div>
 
             <div class="col-lg-2 col-md-12 d-flex align-items-end gap-2">
@@ -428,7 +431,7 @@
                 <thead>
                     <tr>
                         <th>Exam</th>
-                        <th>Batch</th>
+                        <th>Division</th>
                         <th>Subject</th>
                         <th>Date</th>
                         <th>Duration</th>
@@ -466,10 +469,13 @@
                         </td>
                         <td class="text-end">
                             <div class="btn-group">
-                                <a href="javascript:void(0);"
+                                <a href="{% url 'teacher:exam_update' exam.pk %}"
                                    data-url="{% url 'teacher:exam_update' exam.pk %}"
+                                   data-ucm-modal="true"
+                                   data-modal-size="lg"
+                                   data-modal-title="Edit Exam"
                                    class="btn btn-sm btn-outline-warning action-btn"
-                                   onclick="openExamWindow(this)"
+                                   onclick="return openExamWindow(this)"
                                    title="Edit">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
@@ -501,7 +507,14 @@
 
 <script>
     function openExamWindow(element, customWidth = 920, customHeight = 760) {
-        const url = element.dataset.url;
+        const url = (element.dataset && element.dataset.url) || element.getAttribute("href");
+        if (!url) return false;
+        if (window.UcmFormModal) {
+            return window.UcmFormModal.open(url, {
+                size: (element.dataset && element.dataset.modalSize) || "lg",
+                title: (element.dataset && element.dataset.modalTitle) || (element.getAttribute("title") || "")
+            });
+        }
         const left = Math.max(0, (window.screen.width - customWidth) / 2);
         const top = Math.max(0, (window.screen.height - customHeight) / 2);
         const features = [

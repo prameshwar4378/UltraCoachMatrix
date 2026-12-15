@@ -10,8 +10,8 @@
     .page-title { font-size: 1.7rem; font-weight: 900; color: var(--text); margin: 0; }
     .page-subtitle { color: var(--muted); margin: 6px 0 0; font-weight: 700; }
     .homework-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .feature-info-btn { width: 38px; height: 38px; border-radius: 50%; border: 0; background: linear-gradient(135deg, #073D66, #1669A8); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; box-shadow: 0 12px 24px rgba(7, 61, 102, 0.26); transition: transform .18s ease, box-shadow .18s ease; }
-    .feature-info-btn:hover, .feature-info-btn:focus { color: #fff; transform: translateY(-2px); box-shadow: 0 16px 30px rgba(7, 61, 102, 0.32); }
+    .feature-info-btn { width: 24px; height: 24px; border-radius: 50%; border: 0; padding: 0; line-height: 1; flex: 0 0 auto; background: linear-gradient(135deg, #6042c8, #442c9f); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: .74rem; box-shadow: 0 4px 10px rgba(68, 44, 159, .22); transition: transform .18s ease, box-shadow .18s ease; }
+    .feature-info-btn:hover, .feature-info-btn:focus { color: #fff; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(68, 44, 159, .28); }
     .btn-gradient { background: linear-gradient(135deg, var(--primary), var(--dark)); color: #fff; border: none; border-radius: 8px; padding: 10px 16px; font-weight: 800; }
     .btn-gradient:hover { color: #fff; transform: translateY(-1px); }
     .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
@@ -34,20 +34,20 @@
     .action-btn { width: 34px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
     .empty-state { padding: 50px 20px; text-align: center; color: var(--muted); font-weight: 750; }
     .feature-info-modal, .feature-info-modal .modal-content, .feature-info-modal .modal-title, .feature-info-modal .nav-link, .feature-info-modal p, .feature-info-modal li { font-family: "Poppins", sans-serif; }
-    .feature-info-modal .modal-content { border: 0; border-radius: 24px; overflow: hidden; box-shadow: 0 26px 70px rgba(7, 61, 102, 0.24); }
-    .feature-info-modal .modal-header { background: linear-gradient(135deg, #073D66, #1669A8); color: #fff; border-bottom: 0; padding: 22px 24px; }
-    .feature-info-modal .modal-title { font-weight: 800; letter-spacing: 0; }
+    .feature-info-modal .modal-content { border: 0; border-radius: 24px; overflow: hidden; box-shadow: 0 26px 70px rgba(68, 44, 159, 0.24); }
+    .feature-info-modal .modal-header { background: linear-gradient(135deg, #6042c8, #442c9f); color: #fff; border-bottom: 0; padding: 16px 22px; }
+    .feature-info-modal .modal-title { font-weight: 800; letter-spacing: 0; color: #ffffff; }
     .feature-info-modal .modal-body { background: #f8fbff; padding: 24px; }
     .feature-info-modal .nav-pills { gap: 8px; margin-bottom: 18px; }
-    .feature-info-modal .nav-pills .nav-link { border-radius: 999px; color: #073D66; background: #eaf3fb; font-weight: 800; padding: 8px 14px; }
-    .feature-info-modal .nav-pills .nav-link.active { background: linear-gradient(135deg, #073D66, #1669A8); color: #fff; }
-    .feature-info-panel { background: #fff; border: 1px solid rgba(22, 105, 168, 0.16); border-radius: 18px; padding: 20px; }
+    .feature-info-modal .nav-pills .nav-link { border-radius: 999px; color: #442c9f; background: #f1edff; font-weight: 800; padding: 8px 14px; }
+    .feature-info-modal .nav-pills .nav-link.active { background: linear-gradient(135deg, #6042c8, #442c9f); color: #fff; }
+    .feature-info-panel { background: #fff; border: 1px solid rgba(96, 66, 200, 0.16); border-radius: 18px; padding: 20px; }
     .feature-info-panel p { color: #334155; line-height: 1.65; margin-bottom: 14px; }
     .feature-info-panel ul { margin: 0; padding-left: 20px; color: #1e293b; }
     .feature-info-panel li { margin-bottom: 10px; line-height: 1.55; }
-    .feature-info-note { margin-top: 16px; border-radius: 16px; border: 1px solid rgba(22, 105, 168, 0.18); background: #eef7ff; color: #073D66; padding: 14px 16px; font-weight: 700; line-height: 1.55; }
-    .feature-info-modal .modal-footer { border-top: 1px solid rgba(22, 105, 168, 0.12); background: #fff; }
-    .feature-info-close { border: 0; border-radius: 12px; background: linear-gradient(135deg, #073D66, #1669A8); color: #fff; font-weight: 800; padding: 10px 18px; }
+    .feature-info-note { margin-top: 16px; border-radius: 16px; border: 1px solid rgba(96, 66, 200, 0.18); background: #f5f2ff; color: #442c9f; padding: 14px 16px; font-weight: 700; line-height: 1.55; }
+    .feature-info-modal .modal-footer { border-top: 1px solid rgba(96, 66, 200, 0.12); background: #fff; }
+    .feature-info-close { border: 0; border-radius: 12px; background: linear-gradient(135deg, #6042c8, #442c9f); color: #fff; font-weight: 800; padding: 10px 18px; }
     .feature-info-close:hover, .feature-info-close:focus { color: #fff; opacity: .94; }
     @media(max-width: 992px) { .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media(max-width: 576px) { .stat-grid { grid-template-columns: 1fr; } .page-toolbar, .table-header { flex-direction: column; align-items: flex-start !important; } }
@@ -77,9 +77,13 @@
                     <i class="bi bi-info-lg"></i>
                 </button>
             </div>
-            <p class="page-subtitle">Create work for any batch with separate subject and course details.</p>
+            <p class="page-subtitle">Create work for any division with separate subject and class details.</p>
         </div>
-        <a href="javascript:void(0);" data-url="{% url 'institute_admin:homework_create' %}" class="btn btn-gradient" onclick="openHomeworkWindow(this)">
+        <a href="javascript:void(0);"
+           data-url="{% url 'institute_admin:homework_create' %}"
+           data-modal-title="Create Homework"
+           class="btn btn-gradient"
+           onclick="return openHomeworkWindow(this);">
             <i class="bi bi-plus-circle"></i> New Homework
         </a>
     </div>
@@ -103,11 +107,11 @@
     <div class="filter-panel">
         <form method="get" class="row g-3">
             <div class="col-lg-3 col-md-6">
-                <label class="form-label">Batch</label>
+                <label class="form-label">Division</label>
                 <select name="batch" class="form-select">
-                    <option value="">All Batches</option>
+                    <option value="">All Divisions</option>
                     {% for batch in batches %}
-                        <option value="{{ batch.pk }}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
+                        <option value="{{ batch.pk }}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.label_with_class }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -121,9 +125,9 @@
                 </select>
             </div>
             <div class="col-lg-2 col-md-6">
-                <label class="form-label">Course</label>
+                <label class="form-label">Class</label>
                 <select name="course" class="form-select">
-                    <option value="">All Courses</option>
+                    <option value="">All Classes</option>
                     {% for course in courses %}
                         <option value="{{ course.pk }}" {% if course_filter == course.pk|stringformat:"s" %}selected{% endif %}>{{ course.name }}</option>
                     {% endfor %}
@@ -131,7 +135,7 @@
             </div>
             <div class="col-lg-3 col-md-12">
                 <label class="form-label">Search</label>
-                <input type="text" name="search" class="form-control" placeholder="Search homework, batch, subject..." value="{{ search_query }}">
+                <input type="text" name="search" class="form-control" placeholder="Search homework, division, subject..." value="{{ search_query }}">
             </div>
             <div class="col-lg-2 col-md-12 d-flex align-items-end gap-2">
                 <button type="submit" class="btn btn-gradient"><i class="bi bi-search"></i> Filter</button>
@@ -143,16 +147,16 @@
     <div class="table-card">
         <div class="table-header">
             <h5><i class="bi bi-list-task me-1"></i> Homework Records</h5>
-            <span class="text-muted small">Batch and subject wise assignments</span>
+            <span class="text-muted small">Division and subject wise assignments</span>
         </div>
         <div class="table-responsive">
             <table class="table table-modern align-middle">
                 <thead>
                     <tr>
                         <th>Homework</th>
-                        <th>Batch</th>
+                        <th>Division</th>
                         <th>Subject</th>
-                        <th>Course</th>
+                        <th>Class</th>
                         <th>Documents</th>
                         <th>Due Date</th>
                         <th>Created By</th>
@@ -186,7 +190,12 @@
                             {% endif %}
                         </td>
                         <td class="text-end">
-                            <a href="javascript:void(0);" data-url="{% url 'institute_admin:homework_update' homework.pk %}" class="btn btn-sm btn-outline-warning action-btn" onclick="openHomeworkWindow(this)" title="Edit"><i class="bi bi-pencil-square"></i></a>
+                            <a href="javascript:void(0);"
+                               data-url="{% url 'institute_admin:homework_update' homework.pk %}"
+                               data-modal-title="Edit Homework"
+                               class="btn btn-sm btn-outline-warning action-btn"
+                               onclick="return openHomeworkWindow(this);"
+                               title="Edit"><i class="bi bi-pencil-square"></i></a>
                             <button type="button" class="btn btn-sm btn-outline-danger action-btn" data-delete-url="{% url 'institute_admin:homework_delete' homework.pk %}" data-homework-title="{{ homework.title }}" onclick="openDeleteHomeworkModal(this)" title="Delete"><i class="bi bi-trash"></i></button>
                         </td>
                     </tr>
@@ -200,7 +209,7 @@
     </div>
 </main>
 
-<div class="modal fade feature-info-modal" id="homeworkFeatureInfoModal" tabindex="-1" aria-labelledby="homeworkFeatureInfoModalLabel" aria-hidden="true">
+<div class="modal fade feature-info-modal" id="homeworkFeatureInfoModal" tabindex="-1" aria-labelledby="homeworkFeatureInfoModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -224,10 +233,10 @@
 
                 <div class="tab-content">
                     <div class="tab-pane fade show active feature-info-panel" id="homework-info-english" role="tabpanel" aria-labelledby="homework-info-english-tab">
-                        <p>Homework Planner is used to create, organize, and track homework for a selected batch/division with subject and course/class details.</p>
+                        <p>Homework Planner is used to create, organize, and track homework for a selected division with subject and class details.</p>
                         <ul>
-                            <li><strong>New Homework</strong> is used to assign work with title, instructions, subject, course/class, batch/division, due date, and attachments.</li>
-                            <li><strong>Batch, Subject, and Course filters</strong> help staff quickly find homework for the right class group.</li>
+                            <li><strong>New Homework</strong> is used to assign work with title, instructions, subject, class, division, due date, and attachments.</li>
+                            <li><strong>Division, Subject, and Class filters</strong> help staff quickly find homework for the right class group.</li>
                             <li><strong>Due Date</strong> shows whether homework is open/upcoming or past due.</li>
                             <li><strong>Documents</strong> show how many supporting files are attached for students to read or download.</li>
                             <li><strong>Edit/Delete</strong> should be used carefully because changes affect what students and parents can see.</li>
@@ -236,10 +245,10 @@
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="homework-info-marathi" role="tabpanel" aria-labelledby="homework-info-marathi-tab">
-                        <p>Homework Planner चा वापर selected batch/division साठी subject आणि course/class details सोबत homework create, organize आणि track करण्यासाठी केला जातो.</p>
+                        <p>Homework Planner चा वापर selected division साठी subject आणि class details सोबत homework create, organize आणि track करण्यासाठी केला जातो.</p>
                         <ul>
-                            <li><strong>New Homework</strong> मधून title, instructions, subject, course/class, batch/division, due date आणि attachments सह work assign करता येते.</li>
-                            <li><strong>Batch, Subject आणि Course filters</strong> योग्य class group चे homework पटकन शोधण्यासाठी मदत करतात.</li>
+                            <li><strong>New Homework</strong> मधून title, instructions, subject, class, division, due date आणि attachments सह work assign करता येते.</li>
+                            <li><strong>Division, Subject आणि Class filters</strong> योग्य class group चे homework पटकन शोधण्यासाठी मदत करतात.</li>
                             <li><strong>Due Date</strong> homework open/upcoming आहे की past due आहे ते दाखवते.</li>
                             <li><strong>Documents</strong> students साठी किती supporting files attached आहेत ते दाखवतात.</li>
                             <li><strong>Edit/Delete</strong> काळजीपूर्वक वापरा, कारण बदल students आणि parents ला दिसणाऱ्या homework वर परिणाम करतात.</li>
@@ -248,10 +257,10 @@
                     </div>
 
                     <div class="tab-pane fade feature-info-panel" id="homework-info-hindi" role="tabpanel" aria-labelledby="homework-info-hindi-tab">
-                        <p>Homework Planner selected batch/division के लिए subject और course/class details के साथ homework create, organize और track करने के लिए उपयोग होता है.</p>
+                        <p>Homework Planner selected division के लिए subject और class details के साथ homework create, organize और track करने के लिए उपयोग होता है.</p>
                         <ul>
-                            <li><strong>New Homework</strong> से title, instructions, subject, course/class, batch/division, due date और attachments के साथ work assign किया जा सकता है.</li>
-                            <li><strong>Batch, Subject और Course filters</strong> सही class group का homework जल्दी खोजने में मदद करते हैं.</li>
+                            <li><strong>New Homework</strong> से title, instructions, subject, class, division, due date और attachments के साथ work assign किया जा सकता है.</li>
+                            <li><strong>Division, Subject और Class filters</strong> सही class group का homework जल्दी खोजने में मदद करते हैं.</li>
                             <li><strong>Due Date</strong> homework open/upcoming है या past due है, यह दिखाता है.</li>
                             <li><strong>Documents</strong> students के लिए कितनी supporting files attached हैं, यह दिखाते हैं.</li>
                             <li><strong>Edit/Delete</strong> सावधानी से उपयोग करें, क्योंकि changes students और parents को दिखने वाले homework को affect करते हैं.</li>
@@ -269,7 +278,7 @@
     </div>
 </div>
 
-<div class="modal fade" id="deleteHomeworkModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="deleteHomeworkModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-danger text-white">
@@ -292,28 +301,29 @@
 </div>
 
 <script>
-    function openHomeworkWindow(element, customWidth = 900, customHeight = 720) {
-        const url = element.dataset.url;
-        const left = Math.max(0, (window.screen.width - customWidth) / 2);
-        const top = Math.max(0, (window.screen.height - customHeight) / 2);
-        const features = [`width=${customWidth}`, `height=${customHeight}`, `left=${left}`, `top=${top}`, 'scrollbars=yes', 'resizable=yes', 'location=no', 'menubar=no', 'toolbar=no', 'status=no'].join(',');
-        const newWindow = window.open(url, "homeworkWindow", features);
-        if (newWindow) {
-            newWindow.focus();
-            const checkWindow = setInterval(function () {
-                if (newWindow.closed) {
-                    clearInterval(checkWindow);
-                    window.location.reload();
-                }
-            }, 500);
+    function openHomeworkWindow(element) {
+        const url = element?.dataset?.url;
+        if (!url) return false;
+
+        if (window.UcmFormModal && typeof window.UcmFormModal.open === "function") {
+            window.UcmFormModal.open(url, {
+                size: "lg",
+                title: element.dataset.modalTitle || "Homework Form"
+            });
+            return false;
         }
+
+        window.location.href = url;
         return false;
     }
 
     function openDeleteHomeworkModal(button) {
         document.getElementById("deleteHomeworkForm").action = button.dataset.deleteUrl;
         document.getElementById("deleteHomeworkTitle").textContent = button.dataset.homeworkTitle || "This homework";
-        const modal = new bootstrap.Modal(document.getElementById("deleteHomeworkModal"));
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById("deleteHomeworkModal"), {
+            backdrop: "static",
+            keyboard: false
+        });
         modal.show();
     }
 </script>

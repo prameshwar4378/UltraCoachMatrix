@@ -4,7 +4,7 @@
 
 {% block content %}
 <style>
-    .attendance-page { --primary:#2563eb; --dark:#1e40af; --ink:#0f172a; --muted:#64748b; --line:#dbe4f0; --surface:#fff; --soft:#eff6ff; --green:#16a34a; --red:#dc2626; --amber:#d97706; }
+    .attendance-page, .export-modal { --primary:#2563eb; --dark:#1e40af; --ink:#0f172a; --muted:#64748b; --line:#dbe4f0; --surface:#fff; --soft:#eff6ff; --green:#16a34a; --red:#dc2626; --amber:#d97706; }
     .attendance-hero, .attendance-filter, .attendance-card, .stat-card, .quick-panel { background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 14px 34px rgba(15,23,42,.06); }
     .attendance-hero { padding:24px; margin-bottom:18px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:18px; align-items:center; position:relative; overflow:hidden; }
     .attendance-hero:before { content:""; position:absolute; inset:0 auto 0 0; width:7px; background:linear-gradient(180deg,#60a5fa,var(--primary)); }
@@ -58,11 +58,14 @@
     .pill-absent { background:#fee2e2; color:#991b1b; }
     .pill-late { background:#fef3c7; color:#92400e; }
     .save-bar { position:sticky; bottom:14px; z-index:4; display:flex; justify-content:flex-end; padding:14px 18px; background:rgba(255,255,255,.9); border-top:1px solid var(--line); backdrop-filter:blur(10px); }
-    .export-modal .modal-content { border:0; border-radius:14px; overflow:hidden; box-shadow:0 28px 80px rgba(15,23,42,.2); }
-    .export-modal .modal-header { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; }
-    .export-modal .modal-title { color:#fff; }
-    .export-modal .modal-body { background:#f8fafc; color:var(--ink); }
-    .export-modal .modal-footer { background:#fff; border-top:1px solid var(--line); }
+    .export-modal .modal-dialog { max-width:min(820px, calc(100vw - 24px)); margin:14px auto; }
+    .export-modal .modal-content { border:0; border-radius:14px !important; overflow:hidden; box-shadow:0 28px 80px rgba(15,23,42,.24); max-height:calc(100dvh - 28px); display:flex; flex-direction:column; }
+    .export-modal form { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; overflow:hidden; margin:0; }
+    .export-modal .modal-header { background:linear-gradient(135deg, var(--primary, #2563eb), var(--dark, #1e40af)); color:#fff; border-bottom:0; padding:16px 22px; flex:0 0 auto; }
+    .export-modal .modal-title { color:#fff !important; }
+    .export-modal .modal-header .small { color:#dbeafe !important; opacity:1 !important; margin-top:2px; }
+    .export-modal .modal-body { background:#f8fafc; color:var(--ink, #0f172a); overflow-y:auto; flex:1 1 auto; min-height:0; }
+    .export-modal .modal-footer { background:#fff; border-top:1px solid var(--line, #dbe4f0); flex:0 0 auto; padding:12px 22px; }
     .export-modal .form-label { color:var(--ink); font-weight:900; }
     .export-modal .form-control, .export-modal .form-select { background:#fff; color:var(--ink); border:1px solid #cbd5e1; }
     .export-modal .form-control:focus, .export-modal .form-select:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(37,99,235,.16); }
@@ -97,7 +100,7 @@
     <div class="attendance-hero">
         <div>
             <h2 class="hero-title">Attendance Control Desk</h2>
-            <p class="hero-subtitle">Pick a batch, mark students quickly, and save the whole day in one action.</p>
+            <p class="hero-subtitle">Pick a division, mark students quickly, and save the whole day in one action.</p>
             <div class="mt-3">
                 <button type="button" class="btn-export" data-bs-toggle="modal" data-bs-target="#attendanceExportModal">
                     <i class="bi bi-download"></i> Export Records
@@ -121,7 +124,7 @@
     {% endif %}
 
     <div class="stat-grid">
-        <div class="stat-card" style="--stat-color:#2563eb; --stat-soft:#dbeafe;"><div class="stat-icon"><i class="bi bi-people"></i></div><div class="stat-value">{{ total_students }}</div><div class="stat-label">Students in Batch</div></div>
+        <div class="stat-card" style="--stat-color:#2563eb; --stat-soft:#dbeafe;"><div class="stat-icon"><i class="bi bi-people"></i></div><div class="stat-value">{{ total_students }}</div><div class="stat-label">Students in Division</div></div>
         <div class="stat-card" style="--stat-color:#16a34a; --stat-soft:#dcfce7;"><div class="stat-icon"><i class="bi bi-check-circle"></i></div><div class="stat-value">{{ present_today }}</div><div class="stat-label">Present on Selected Date</div></div>
         <div class="stat-card" style="--stat-color:#dc2626; --stat-soft:#fee2e2;"><div class="stat-icon"><i class="bi bi-x-circle"></i></div><div class="stat-value">{{ absent_today }}</div><div class="stat-label">Absent on Selected Date</div></div>
         <div class="stat-card" style="--stat-color:#d97706; --stat-soft:#fef3c7;"><div class="stat-icon"><i class="bi bi-clock-history"></i></div><div class="stat-value">{{ late_today }}</div><div class="stat-label">Late on Selected Date</div></div>
@@ -130,13 +133,13 @@
     <div class="attendance-filter">
         <form method="get" class="row g-3 align-items-end">
             <div class="col-lg-5 col-md-6">
-                <label class="form-label">Batch</label>
+                <label class="form-label">Division</label>
                 <select name="batch" class="form-select" onchange="this.form.submit()">
-                    <option value="" {% if not selected_batch %}selected{% endif %}>Select a batch</option>
+                    <option value="" {% if not selected_batch %}selected{% endif %}>Select a division</option>
                     {% for batch in batches %}
-                        <option value="{{ batch.pk }}" {% if selected_batch and selected_batch.pk == batch.pk %}selected{% endif %}>{{ batch.name }}</option>
+                        <option value="{{ batch.pk }}" {% if selected_batch and selected_batch.pk == batch.pk %}selected{% endif %}>{{ batch.label_with_class }}</option>
                     {% empty %}
-                        <option value="">No active batches</option>
+                        <option value="">No active divisions</option>
                     {% endfor %}
                 </select>
             </div>
@@ -218,7 +221,7 @@
                                 </td>
                             </tr>
                             {% empty %}
-                            <tr><td colspan="3"><div class="empty-state">Select a batch to load students for attendance.</div></td></tr>
+                            <tr><td colspan="3"><div class="empty-state">Select a division to load students for attendance.</div></td></tr>
                             {% endfor %}
                         </tbody>
                     </table>
@@ -271,7 +274,7 @@
     </form>
 </main>
 
-<div class="modal fade export-modal" id="attendanceExportModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade export-modal" id="attendanceExportModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -281,7 +284,7 @@
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form method="get" action="{% url 'teacher:attendance_export' %}" target="_blank">
+            <form method="get" action="{% url 'teacher:attendance_export' %}" data-submit-lock="off" data-ucm-export-form="true">
                 <div class="modal-body p-4">
                     <div class="mb-4">
                         <label class="form-label fw-bold">File Format</label>
@@ -305,11 +308,11 @@
 
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label fw-bold">Batch</label>
+                            <label class="form-label fw-bold">Division</label>
                             <select name="batch" id="teacherAttendanceExportBatch" class="form-select">
-                                <option value="">All Batches</option>
+                                <option value="">All Divisions</option>
                                 {% for batch in batches %}
-                                    <option value="{{ batch.pk }}" {% if selected_batch and selected_batch.pk == batch.pk %}selected{% endif %}>{{ batch.name }}</option>
+                                    <option value="{{ batch.pk }}" {% if selected_batch and selected_batch.pk == batch.pk %}selected{% endif %}>{{ batch.label_with_class }}</option>
                                 {% endfor %}
                             </select>
                         </div>

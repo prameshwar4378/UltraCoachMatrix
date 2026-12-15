@@ -4,123 +4,1001 @@
 
 {% block content %}
 <style>
-    .session-page{max-width:1180px;margin:0 auto;color:#0f172a}
-    .session-hero{padding:26px 28px;margin-bottom:22px;border-radius:22px;color:#fff;background:linear-gradient(135deg,#0f172a,#2563eb 60%,#06b6d4);box-shadow:0 20px 48px rgba(37,99,235,.18)}
-    .session-hero h2{margin:0 0 8px;font-weight:900;letter-spacing:-.03em}
-    .session-hero p{margin:0;max-width:760px;color:rgba(255,255,255,.82)}
-    .session-grid{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:22px;align-items:start}
-    .session-card{background:#fff;border:1px solid #e2e8f0;border-radius:20px;box-shadow:0 12px 35px rgba(15,23,42,.07)}
-    .session-card-head{padding:20px 22px;border-bottom:1px solid #e2e8f0}
-    .session-card-head h3{margin:0;font-size:1.05rem;font-weight:900}
-    .session-card-body{padding:22px}
-    .session-form .form-label{font-weight:800;color:#334155}
-    .session-form .form-control{border-radius:11px;min-height:44px}
-    .field-error{margin-top:6px;color:#dc2626;font-size:.82rem;font-weight:700}
-    .session-row{padding:18px 20px;border-bottom:1px solid #edf2f7}
-    .session-row:last-child{border-bottom:0}
-    .session-row-top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
-    .session-name{font-size:1.05rem;font-weight:900}
-    .session-dates{margin-top:5px;color:#64748b;font-size:.88rem}
-    .session-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-    .session-pill{padding:5px 9px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:.76rem;font-weight:800}
-    .session-pill.active{background:#dcfce7;color:#166534}
-    .session-pill.inactive{background:#fee2e2;color:#991b1b}
-    .session-pill.current{background:#dbeafe;color:#1d4ed8}
-    .session-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-    .session-actions form{margin:0}
-    .empty-session{padding:42px 20px;text-align:center;color:#64748b}
-    @media(max-width:900px){.session-grid{grid-template-columns:1fr}}
+    .session-page {
+        --ink: #0f172a;
+        --ink-soft: #334155;
+        --muted: #64748b;
+        --line: #dbe4f0;
+        --line-soft: #e8eef6;
+        --surface: #ffffff;
+        --soft: #f8fafc;
+        --primary: #2563eb;
+        --primary-dark: #1d4ed8;
+        --secondary: #4f46e5;
+        --cyan: #0891b2;
+        --success: #16a34a;
+        --danger: #dc2626;
+        --radius-lg: 18px;
+        --radius-md: 12px;
+        --radius-sm: 10px;
+        color: var(--ink);
+        overflow-x: clip;
+        padding-bottom: 32px;
+    }
+
+    .session-page *,
+    .session-page *::before,
+    .session-page *::after {
+        box-sizing: border-box;
+    }
+
+    .session-page .pagetitle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        margin-bottom: 16px;
+    }
+
+    .session-page .pagetitle h1 {
+        margin: 0;
+        font-size: clamp(1.3rem, 2vw, 1.55rem);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #0d175d;
+    }
+
+    .session-page .pagetitle .breadcrumb {
+        margin: 0;
+        background: transparent;
+        padding: 0;
+        font-size: 0.85rem;
+    }
+
+    .session-shell {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .session-hero {
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+        padding: 22px 26px;
+        margin-bottom: 20px;
+        border-radius: var(--radius-lg);
+        color: #fff;
+        background: linear-gradient(135deg, #0f172a 0%, #1e40af 54%, #0284c7 100%);
+        box-shadow: 0 16px 38px rgba(15, 23, 42, 0.14);
+    }
+
+    .session-hero::before {
+        content: "";
+        position: absolute;
+        width: 240px;
+        height: 240px;
+        right: -70px;
+        top: -115px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(147, 197, 253, 0.34), transparent 70%);
+        z-index: -1;
+        pointer-events: none;
+    }
+
+    .session-hero::after {
+        content: "";
+        position: absolute;
+        width: 190px;
+        height: 190px;
+        left: -60px;
+        bottom: -110px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(34, 211, 238, 0.22), transparent 70%);
+        z-index: -1;
+        pointer-events: none;
+    }
+
+    .session-hero-inner {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px 20px;
+        flex-wrap: wrap;
+        min-width: 0;
+    }
+
+    .session-hero-copy {
+        min-width: 0;
+        flex: 1 1 320px;
+    }
+
+    .session-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-bottom: 10px;
+    }
+
+    .session-kicker-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #22c55e;
+        box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.22);
+        flex: 0 0 auto;
+    }
+
+    .session-hero h2 {
+        margin: 0;
+        font-size: clamp(1.35rem, 2.3vw, 1.85rem);
+        line-height: 1.15;
+        font-weight: 900;
+        letter-spacing: -0.025em;
+        color: #fff;
+        overflow-wrap: anywhere;
+    }
+
+    .session-hero p {
+        margin: 8px 0 0;
+        max-width: 720px;
+        font-size: 0.92rem;
+        line-height: 1.5;
+        color: rgba(255, 255, 255, 0.86);
+        font-weight: 500;
+    }
+
+    .session-hero-side {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        flex: 0 1 auto;
+    }
+
+    .session-hero-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        color: #fff;
+        font-size: 0.8rem;
+        font-weight: 800;
+        white-space: nowrap;
+        max-width: 100%;
+    }
+
+    .session-hero-badge span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .session-grid {
+        display: grid;
+        grid-template-columns: minmax(295px, 365px) minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+        width: 100%;
+    }
+
+    .session-card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+        overflow: hidden;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .session-form-card {
+        position: sticky;
+        top: 80px;
+    }
+
+    .session-form-card.is-editing {
+        border-color: #93c5fd;
+        box-shadow: 0 14px 34px rgba(37, 99, 235, 0.11);
+    }
+
+    .session-card-head {
+        padding: 18px 22px;
+        border-bottom: 1px solid var(--line-soft);
+        background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .session-card-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .session-card-title > div {
+        min-width: 0;
+    }
+
+    .session-card-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+        display: grid;
+        place-items: center;
+        color: #fff;
+        font-size: 1.12rem;
+        background: linear-gradient(135deg, var(--primary), var(--secondary));
+        box-shadow: 0 8px 18px rgba(37, 99, 235, 0.18);
+        flex: 0 0 auto;
+    }
+
+    .session-card-head h3 {
+        margin: 0;
+        font-size: 1.04rem;
+        font-weight: 800;
+        line-height: 1.25;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+    }
+
+    .session-card-head p {
+        margin: 2px 0 0;
+        color: var(--muted);
+        font-size: 0.82rem;
+        line-height: 1.4;
+    }
+
+    .session-count-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: var(--primary-dark);
+        font-size: 0.76rem;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .session-count-chip.is-editing {
+        background: #fef3c7;
+        border-color: #fde68a;
+        color: #92400e;
+    }
+
+    .session-card-body {
+        padding: 20px 22px;
+    }
+
+    .session-form {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        margin: 0;
+    }
+
+    .session-date-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    .session-field {
+        min-width: 0;
+    }
+
+    .session-form .form-label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--ink-soft);
+        margin-bottom: 6px;
+    }
+
+    .session-form .form-label i {
+        color: var(--primary);
+        font-size: 0.92rem;
+    }
+
+    .session-form .form-control {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 44px;
+        border: 1px solid #cbd5e1;
+        border-radius: var(--radius-sm);
+        padding: 10px 13px;
+        font-size: 0.92rem;
+        font-weight: 500;
+        color: var(--ink);
+        background-color: #fff;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .session-form .form-control:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        outline: none;
+    }
+
+    .session-field.has-error .form-control {
+        border-color: var(--danger);
+    }
+
+    .session-field.has-error .form-control:focus {
+        border-color: var(--danger);
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+    }
+
+    .session-field-hint {
+        margin-top: 5px;
+        font-size: 0.77rem;
+        color: var(--muted);
+        line-height: 1.4;
+    }
+
+    .field-error {
+        margin-top: 6px;
+        color: var(--danger);
+        font-size: 0.81rem;
+        font-weight: 700;
+        line-height: 1.35;
+    }
+
+    .session-check-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--line);
+        background: var(--soft);
+    }
+
+    .session-check-card .form-check-input {
+        width: 18px;
+        height: 18px;
+        margin: 2px 0 0;
+        flex: 0 0 auto;
+        cursor: pointer;
+        accent-color: var(--primary);
+    }
+
+    .session-check-copy {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .session-check-copy label {
+        display: block;
+        color: var(--ink);
+        font-size: 0.88rem;
+        font-weight: 800;
+        cursor: pointer;
+        margin: 0;
+    }
+
+    .session-check-copy small {
+        display: block;
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 0.77rem;
+        line-height: 1.4;
+    }
+
+    .session-form-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding-top: 4px;
+    }
+
+    .session-submit-btn {
+        min-height: 44px;
+        flex: 1 1 170px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: none;
+        border-radius: var(--radius-sm);
+        padding: 10px 18px;
+        font-weight: 700;
+        background: linear-gradient(135deg, var(--primary), var(--secondary));
+        color: #fff;
+        box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
+    }
+
+    .session-submit-btn:hover,
+    .session-submit-btn:focus {
+        color: #fff;
+        background: linear-gradient(135deg, var(--primary-dark), #4338ca);
+    }
+
+    .session-cancel-btn {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border-radius: var(--radius-sm);
+        padding: 10px 16px;
+        font-weight: 700;
+    }
+
+    .session-list {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .session-row {
+        padding: 18px 22px;
+        border-bottom: 1px solid var(--line-soft);
+        transition: background-color 0.18s ease;
+        min-width: 0;
+    }
+
+    .session-row:last-child {
+        border-bottom: 0;
+    }
+
+    .session-row:hover {
+        background: #fafcff;
+    }
+
+    .session-row.is-current {
+        background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+        box-shadow: inset 4px 0 0 var(--primary);
+    }
+
+    .session-row.is-editing {
+        background: #fffbeb;
+        box-shadow: inset 4px 0 0 #d97706;
+    }
+
+    .session-row-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px 16px;
+        flex-wrap: wrap;
+        min-width: 0;
+    }
+
+    .session-row-identity {
+        min-width: 0;
+        flex: 1 1 220px;
+    }
+
+    .session-name {
+        font-size: 1.08rem;
+        font-weight: 900;
+        color: var(--ink);
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+    }
+
+    .session-dates {
+        margin-top: 5px;
+        color: var(--muted);
+        font-size: 0.86rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .session-dates i {
+        color: var(--primary);
+        font-size: 0.88rem;
+    }
+
+    .session-status-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        flex: 0 0 auto;
+    }
+
+    .session-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .session-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        font-size: 0.76rem;
+        font-weight: 800;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
+
+    .session-pill i {
+        font-size: 0.82rem;
+    }
+
+    .session-pill.active {
+        background: #ecfdf5;
+        border-color: #bbf7d0;
+        color: #15803d;
+    }
+
+    .session-pill.inactive {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #b91c1c;
+    }
+
+    .session-pill.current {
+        background: #dbeafe;
+        border-color: #bfdbfe;
+        color: #1d4ed8;
+    }
+
+    .session-pill.editing {
+        background: #fef3c7;
+        border-color: #fde68a;
+        color: #92400e;
+    }
+
+    .session-status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        flex: 0 0 auto;
+    }
+
+    .session-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 14px;
+    }
+
+    .session-actions form {
+        margin: 0;
+        display: inline-flex;
+    }
+
+    .session-action-btn {
+        min-height: 36px;
+        padding: 6px 12px;
+        border-radius: 10px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border: 1px solid transparent;
+        background: #fff;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    }
+
+    .session-action-btn.is-edit {
+        color: #1d4ed8;
+        border-color: #bfdbfe;
+        background: #eff6ff;
+    }
+
+    .session-action-btn.is-edit:hover {
+        color: #1e40af;
+        border-color: #93c5fd;
+        background: #dbeafe;
+    }
+
+    .session-action-btn.is-current-btn {
+        color: #0369a1;
+        border-color: #bae6fd;
+        background: #f0f9ff;
+    }
+
+    .session-action-btn.is-current-btn:hover {
+        color: #075985;
+        border-color: #7dd3fc;
+        background: #e0f2fe;
+    }
+
+    .session-action-btn.is-toggle {
+        color: #334155;
+        border-color: #cbd5e1;
+        background: #f8fafc;
+    }
+
+    .session-action-btn.is-toggle:hover {
+        color: #0f172a;
+        border-color: #94a3b8;
+        background: #f1f5f9;
+    }
+
+    .session-action-btn.is-delete {
+        color: #b91c1c;
+        border-color: #fecaca;
+        background: #fff5f5;
+    }
+
+    .session-action-btn.is-delete:hover {
+        color: #991b1b;
+        border-color: #fca5a5;
+        background: #fee2e2;
+    }
+
+    .empty-session {
+        padding: 46px 24px;
+        text-align: center;
+        color: var(--muted);
+    }
+
+    .empty-session-icon {
+        width: 56px;
+        height: 56px;
+        margin: 0 auto 14px;
+        border-radius: 16px;
+        display: grid;
+        place-items: center;
+        background: #eff6ff;
+        color: var(--primary);
+        font-size: 1.5rem;
+    }
+
+    .empty-session h4 {
+        margin: 0 0 6px;
+        font-size: 1.02rem;
+        font-weight: 800;
+        color: var(--ink);
+    }
+
+    .empty-session p {
+        margin: 0 auto;
+        max-width: 380px;
+        font-size: 0.86rem;
+        line-height: 1.5;
+    }
+
+    @media (max-width: 991px) {
+        .session-grid {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 18px;
+        }
+
+        .session-form-card {
+            position: static;
+        }
+    }
+
+    @media (min-width: 576px) and (max-width: 991px) {
+        .session-date-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+    }
+
+    @media (max-width: 767px) {
+        .session-hero {
+            padding: 18px;
+            border-radius: 15px;
+        }
+
+        .session-card {
+            border-radius: 15px;
+        }
+
+        .session-card-head,
+        .session-card-body,
+        .session-row {
+            padding: 16px 18px;
+        }
+
+        .session-hero-side {
+            width: 100%;
+        }
+    }
+
+    @media (max-width: 575px) {
+        #main.session-page {
+            padding: 14px 14px 24px;
+        }
+
+        .session-form-actions {
+            flex-direction: column;
+        }
+
+        .session-submit-btn,
+        .session-cancel-btn {
+            width: 100%;
+            flex: 0 0 auto;
+        }
+
+        .session-actions {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .session-actions form,
+        .session-actions .session-action-btn {
+            width: 100%;
+        }
+    }
+
+    @media (max-width: 359px) {
+        .session-actions {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
 </style>
 
-<div class="session-page">
-    <section class="session-hero">
-        <h2>Academic Sessions</h2>
-        <p>Manage sessions for {{ institute.name }}. Courses, batches, students, fees, attendance, and exams remain connected to their original session.</p>
-    </section>
+<main id="main" class="main session-page">
+    <div class="pagetitle">
+        <h1>Academic Sessions</h1>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'school_dashboard' %}">Home</a></li>
+                <li class="breadcrumb-item">Setting</li>
+                <li class="breadcrumb-item active" aria-current="page">Academic Sessions</li>
+            </ol>
+        </nav>
+    </div>
 
-    <div class="session-grid">
-        <section class="session-card">
-            <div class="session-card-head">
-                <h3>{% if editing_session %}Edit {{ editing_session.name }}{% else %}Add Academic Session{% endif %}</h3>
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{% if 'error' in message.tags %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
-            <div class="session-card-body">
-                <form method="post" class="session-form">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="save">
-                    {% if editing_session %}<input type="hidden" name="session_id" value="{{ editing_session.pk }}">{% endif %}
-                    {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
-                    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+        {% endfor %}
+    {% endif %}
 
-                    <div class="mb-3">
-                        <label class="form-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
-                        {{ form.name }}
-                        {% for error in form.name.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    <div class="session-shell">
+        <section class="session-hero">
+            <div class="session-hero-inner">
+                <div class="session-hero-copy">
+                    <div class="session-kicker">
+                        <span class="session-kicker-dot"></span>
+                        Session Configuration
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label" for="{{ form.start_date.id_for_label }}">{{ form.start_date.label }}</label>
-                        {{ form.start_date }}
-                        {% for error in form.start_date.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label" for="{{ form.end_date.id_for_label }}">{{ form.end_date.label }}</label>
-                        {{ form.end_date }}
-                        {% for error in form.end_date.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-                    </div>
-                    <div class="form-check mb-4">
-                        {{ form.is_active }}
-                        <label class="form-check-label fw-bold" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
-                    </div>
-                    <button type="submit" class="btn btn-primary">
-                        {% if editing_session %}Update Session{% else %}Create Session{% endif %}
-                    </button>
-                    {% if editing_session %}
-                        <a href="{% url 'institute_admin:academic_session_settings' %}" class="btn btn-light border">Cancel</a>
-                    {% endif %}
-                </form>
-            </div>
-        </section>
+                    <h2>Academic Sessions</h2>
+                    <p>Manage sessions for {{ institute.name }}. Classes, divisions, students, fees, attendance, and exams remain connected to their original session.</p>
+                </div>
 
-        <section class="session-card">
-            <div class="session-card-head"><h3>Your Institute Sessions</h3></div>
-            {% for academic_session in academic_sessions %}
-                <div class="session-row">
-                    <div class="session-row-top">
-                        <div>
-                            <div class="session-name">{{ academic_session.name }}</div>
-                            <div class="session-dates">{{ academic_session.start_date|date:"d M Y" }} to {{ academic_session.end_date|date:"d M Y" }}</div>
+                <div class="session-hero-side">
+                    {% if selected_academic_year %}
+                        <div class="session-hero-badge">
+                            <i class="bi bi-calendar2-check"></i>
+                            <span>Current: {{ selected_academic_year.name }}</span>
                         </div>
-                        <span class="session-pill {% if academic_session.is_active %}active{% else %}inactive{% endif %}">
-                            {% if academic_session.is_active %}Active{% else %}Inactive{% endif %}
-                        </span>
-                    </div>
-                    <div class="session-meta">
-                        {% if selected_academic_year.pk == academic_session.pk %}<span class="session-pill current">Current session</span>{% endif %}
-                        <span class="session-pill">{{ academic_session.course_count }} course{{ academic_session.course_count|pluralize }}</span>
-                        <span class="session-pill">{{ academic_session.batch_count }} batch{{ academic_session.batch_count|pluralize:"es" }}</span>
-                        <span class="session-pill">{{ academic_session.student_count }} student record{{ academic_session.student_count|pluralize }}</span>
-                    </div>
-                    <div class="session-actions">
-                        <a class="btn btn-sm btn-outline-primary" href="?edit={{ academic_session.pk }}">Edit</a>
-                        {% if selected_academic_year.pk != academic_session.pk %}
-                        <form method="post">
-                            {% csrf_token %}<input type="hidden" name="action" value="set_current"><input type="hidden" name="session_id" value="{{ academic_session.pk }}">
-                            <button class="btn btn-sm btn-outline-info" type="submit">Set Current</button>
-                        </form>
-                        {% endif %}
-                        <form method="post">
-                            {% csrf_token %}<input type="hidden" name="action" value="toggle_active"><input type="hidden" name="session_id" value="{{ academic_session.pk }}">
-                            <button class="btn btn-sm btn-outline-secondary" type="submit">Mark {% if academic_session.is_active %}Inactive{% else %}Active{% endif %}</button>
-                        </form>
-                        <form method="post" onsubmit="return confirm('Delete {{ academic_session.name|escapejs }}? Sessions with linked academic records cannot be deleted.');">
-                            {% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="session_id" value="{{ academic_session.pk }}">
-                            <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
-                        </form>
+                    {% endif %}
+                    <div class="session-hero-badge">
+                        <i class="bi bi-collection"></i>
+                        <span>{{ academic_sessions|length }} Session{{ academic_sessions|length|pluralize }}</span>
                     </div>
                 </div>
-            {% empty %}
-                <div class="empty-session">No academic sessions found.</div>
-            {% endfor %}
+            </div>
         </section>
+
+        <div class="session-grid">
+            <section class="session-card session-form-card {% if editing_session %}is-editing{% endif %}">
+                <div class="session-card-head">
+                    <div class="session-card-title">
+                        <div class="session-card-icon">
+                            <i class="bi {% if editing_session %}bi-pencil-square{% else %}bi-calendar-plus{% endif %}"></i>
+                        </div>
+                        <div>
+                            <h3>{% if editing_session %}Edit {{ editing_session.name }}{% else %}Add Academic Session{% endif %}</h3>
+                            <p>{% if editing_session %}Update session label, date range, or active status.{% else %}Create a new academic year for your institute.{% endif %}</p>
+                        </div>
+                    </div>
+                    {% if editing_session %}
+                        <span class="session-count-chip is-editing">Editing</span>
+                    {% endif %}
+                </div>
+
+                <div class="session-card-body">
+                    <form method="post" class="session-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="save">
+                        {% if editing_session %}<input type="hidden" name="session_id" value="{{ editing_session.pk }}">{% endif %}
+                        {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+                        {% for error in form.non_field_errors %}<div class="alert alert-danger mb-0">{{ error }}</div>{% endfor %}
+
+                        <div class="session-field {% if form.name.errors %}has-error{% endif %}">
+                            <label class="form-label" for="{{ form.name.id_for_label }}">
+                                <i class="bi bi-tag"></i>
+                                {{ form.name.label }}
+                            </label>
+                            {{ form.name }}
+                            {% if form.name.errors %}
+                                {% for error in form.name.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+                            {% else %}
+                                <div class="session-field-hint">Use a clear label such as 2026-27.</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="session-date-grid">
+                            <div class="session-field {% if form.start_date.errors %}has-error{% endif %}">
+                                <label class="form-label" for="{{ form.start_date.id_for_label }}">
+                                    <i class="bi bi-calendar-event"></i>
+                                    {{ form.start_date.label }}
+                                </label>
+                                {{ form.start_date }}
+                                {% for error in form.start_date.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+                            </div>
+
+                            <div class="session-field {% if form.end_date.errors %}has-error{% endif %}">
+                                <label class="form-label" for="{{ form.end_date.id_for_label }}">
+                                    <i class="bi bi-calendar-check"></i>
+                                    {{ form.end_date.label }}
+                                </label>
+                                {{ form.end_date }}
+                                {% for error in form.end_date.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="session-check-card">
+                            {{ form.is_active }}
+                            <div class="session-check-copy">
+                                <label for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
+                                <small>Active sessions stay available for routine admissions, classes, and fee records.</small>
+                            </div>
+                        </div>
+
+                        <div class="session-form-actions">
+                            <button type="submit" class="btn btn-primary session-submit-btn">
+                                <i class="bi {% if editing_session %}bi-check2-circle{% else %}bi-plus-circle{% endif %}"></i>
+                                {% if editing_session %}Update Session{% else %}Create Session{% endif %}
+                            </button>
+                            {% if editing_session %}
+                                <a href="{% url 'institute_admin:academic_session_settings' %}" class="btn btn-light border session-cancel-btn">Cancel</a>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <section class="session-card">
+                <div class="session-card-head">
+                    <div class="session-card-title">
+                        <div class="session-card-icon">
+                            <i class="bi bi-calendar3"></i>
+                        </div>
+                        <div>
+                            <h3>Your Institute Sessions</h3>
+                            <p>Switch your active workspace session or manage session dates and status.</p>
+                        </div>
+                    </div>
+                    <span class="session-count-chip">{{ academic_sessions|length }} total</span>
+                </div>
+
+                {% if academic_sessions %}
+                    <div class="session-list">
+                        {% for academic_session in academic_sessions %}
+                            <article class="session-row {% if selected_academic_year.pk == academic_session.pk %}is-current{% endif %} {% if editing_session and editing_session.pk == academic_session.pk %}is-editing{% endif %}">
+                                <div class="session-row-top">
+                                    <div class="session-row-identity">
+                                        <div class="session-name">{{ academic_session.name }}</div>
+                                        <div class="session-dates">
+                                            <i class="bi bi-calendar-range"></i>
+                                            <span>{{ academic_session.start_date|date:"d M Y" }} to {{ academic_session.end_date|date:"d M Y" }}</span>
+                                        </div>
+                                    </div>
+                                    <div class="session-status-group">
+                                        {% if selected_academic_year.pk == academic_session.pk %}
+                                            <span class="session-pill current">
+                                                <i class="bi bi-check-circle-fill"></i>
+                                                Current session
+                                            </span>
+                                        {% endif %}
+                                        {% if editing_session and editing_session.pk == academic_session.pk %}
+                                            <span class="session-pill editing">
+                                                <i class="bi bi-pencil-fill"></i>
+                                                Editing
+                                            </span>
+                                        {% endif %}
+                                        <span class="session-pill {% if academic_session.is_active %}active{% else %}inactive{% endif %}">
+                                            <span class="session-status-dot"></span>
+                                            {% if academic_session.is_active %}Active{% else %}Inactive{% endif %}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="session-meta">
+                                    <span class="session-pill">
+                                        <i class="bi bi-journals"></i>
+                                        {{ academic_session.course_count }} class{{ academic_session.course_count|pluralize:"es" }}
+                                    </span>
+                                    <span class="session-pill">
+                                        <i class="bi bi-layers"></i>
+                                        {{ academic_session.batch_count }} division{{ academic_session.batch_count|pluralize }}
+                                    </span>
+                                    <span class="session-pill">
+                                        <i class="bi bi-people"></i>
+                                        {{ academic_session.student_count }} student record{{ academic_session.student_count|pluralize }}
+                                    </span>
+                                </div>
+
+                                <div class="session-actions">
+                                    <a class="session-action-btn is-edit" href="?edit={{ academic_session.pk }}">
+                                        <i class="bi bi-pencil"></i>
+                                        Edit
+                                    </a>
+                                    {% if selected_academic_year.pk != academic_session.pk %}
+                                        <form method="post">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="set_current">
+                                            <input type="hidden" name="session_id" value="{{ academic_session.pk }}">
+                                            <button class="session-action-btn is-current-btn" type="submit">
+                                                <i class="bi bi-check2-circle"></i>
+                                                Set Current
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                    <form method="post">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="toggle_active">
+                                        <input type="hidden" name="session_id" value="{{ academic_session.pk }}">
+                                        <button class="session-action-btn is-toggle" type="submit">
+                                            <i class="bi {% if academic_session.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
+                                            Mark {% if academic_session.is_active %}Inactive{% else %}Active{% endif %}
+                                        </button>
+                                    </form>
+                                    <form method="post" onsubmit="return confirm('Delete {{ academic_session.name|escapejs }}? Sessions with linked academic records cannot be deleted.');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="session_id" value="{{ academic_session.pk }}">
+                                        <button class="session-action-btn is-delete" type="submit">
+                                            <i class="bi bi-trash3"></i>
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-session">
+                        <div class="empty-session-icon">
+                            <i class="bi bi-calendar-x"></i>
+                        </div>
+                        <h4>No academic sessions found</h4>
+                        <p>Create your first academic session using the form to organize classes, divisions, and student records.</p>
+                    </div>
+                {% endif %}
+            </section>
+        </div>
     </div>
-</div>
+</main>
 {% endblock content %}

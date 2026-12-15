@@ -120,7 +120,7 @@ class AttendanceSaveSerializer(serializers.Serializer):
     def validate(self, attrs):
         attrs["batch_id"] = attrs.get("class_id") or attrs.get("batch_id")
         if not attrs["batch_id"]:
-            raise serializers.ValidationError({"class_id": "Class is required."})
+            raise serializers.ValidationError({"class_id": "Division is required."})
         return attrs
 
 
@@ -177,7 +177,7 @@ class HomeworkWriteSerializer(serializers.Serializer):
     def validate(self, attrs):
         attrs["batch_id"] = attrs.get("class_id") or attrs.get("batch_id")
         if not attrs["batch_id"]:
-            raise serializers.ValidationError({"class_id": "Class is required."})
+            raise serializers.ValidationError({"class_id": "Division is required."})
         return attrs
 
 

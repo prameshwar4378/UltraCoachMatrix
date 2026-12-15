@@ -647,10 +647,10 @@
                 </div>
             </div>
             <div class="retention-card">
-                <div class="retention-label"><i class="bi bi-layers"></i> Highest Exit Batch</div>
+                <div class="retention-label"><i class="bi bi-layers"></i> Highest Exit Division</div>
                 <div class="retention-value">{{ top_exit_batch.label|default:"No batch exits" }}</div>
                 <div class="retention-meta">
-                    {% if top_exit_batch %}{{ top_exit_batch.count }} exit{{ top_exit_batch.count|pluralize }} in selected filters{% else %}Batch exit analysis will appear after matching records exist.{% endif %}
+                    {% if top_exit_batch %}{{ top_exit_batch.count }} exit{{ top_exit_batch.count|pluralize }} in selected filters{% else %}Division exit analysis will appear after matching records exist.{% endif %}
                 </div>
             </div>
             <div class="retention-card">
@@ -753,7 +753,7 @@
 
             <div class="isr-panel">
                 <div class="panel-head">
-                    <h2>Class and Batch</h2>
+                    <h2>Class and Division</h2>
                     <span>Academic split</span>
                 </div>
                 <div class="chart-list">
@@ -775,7 +775,7 @@
                         <div class="chart-count">{{ row.count }}</div>
                     </div>
                     {% empty %}
-                    <div class="empty-line">No class or batch data found.</div>
+                    <div class="empty-line">No class or division data found.</div>
                     {% endfor %}
                 </div>
             </div>
@@ -796,7 +796,7 @@
                             <th>Admission No.</th>
                             <th>Student</th>
                             <th>Class</th>
-                            <th>Batch</th>
+                            <th>Division</th>
                             <th>Status</th>
                             <th>Reason</th>
                             <th>Closure Status</th>

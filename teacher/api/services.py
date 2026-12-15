@@ -1,3 +1,4 @@
+import re
 from datetime import date
 
 from django.db.models import Count, Q
@@ -114,3 +115,17 @@ def today_date():
 
 def student_display_name(student):
     return student.user.get_full_name() or student.user.username
+
+
+def natural_roll_sort_key(roll_number, admission_number="", name=""):
+    roll_text = (roll_number or "").strip()
+    adm_key = (admission_number or "").strip().lower()
+    name_key = (name or "").strip().lower()
+    if not roll_text:
+        return (1, (), adm_key, name_key)
+    parts = tuple(
+        (0, int(chunk)) if chunk.isdigit() else (1, chunk.lower())
+        for chunk in re.split(r"(\d+)", roll_text)
+        if chunk
+    )
+    return (0, parts, adm_key, name_key)

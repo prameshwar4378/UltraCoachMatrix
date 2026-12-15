@@ -45,7 +45,7 @@ class ReportCardAssessmentForm(forms.ModelForm):
     batches = forms.ModelMultipleChoiceField(
         queryset=Batch.objects.none(),
         required=False,
-        label="Classes / batches",
+        label="Classes / divisions",
         widget=forms.SelectMultiple,
     )
 
@@ -54,7 +54,7 @@ class ReportCardAssessmentForm(forms.ModelForm):
         fields = ("academic_year", "batch", "title", "assessment_date", "result_date")
         labels = {
             "academic_year": "Academic year",
-            "batch": "Class / batch",
+            "batch": "Class / division",
             "title": "Assessment name",
             "assessment_date": "Assessment date",
             "result_date": "Result date",
@@ -93,9 +93,12 @@ class ReportCardAssessmentForm(forms.ModelForm):
                 academic_years = academic_years.filter(pk=self.selected_academic_year.pk)
                 batches = batches.filter(academic_year=self.selected_academic_year)
 
+        batches = batches.prefetch_related("courses")
         self.fields["academic_year"].queryset = academic_years
         self.fields["batch"].queryset = batches
         self.fields["batches"].queryset = batches
+        self.fields["batch"].label_from_instance = lambda batch: batch.label_with_class
+        self.fields["batches"].label_from_instance = lambda batch: batch.label_with_class
         for field_name in ("academic_year", "batch"):
             _add_form_select(self.fields[field_name])
         _add_form_select(self.fields["batches"])
@@ -122,9 +125,9 @@ class ReportCardAssessmentForm(forms.ModelForm):
         elif batch:
             cleaned_data["batches"] = Batch.objects.filter(pk=batch.pk)
         elif not selected_batches:
-            self.add_error("batches", "Select at least one class / batch.")
+            self.add_error("batches", "Select at least one class / division.")
         if batch and self.user and not self.user.assigned_batches.filter(pk=batch.pk).exists():
-            self.add_error("batch", "Selected batch is not assigned to this teacher.")
+            self.add_error("batch", "Selected division is not assigned to this teacher.")
         if batch:
             self.effective_institute = batch.institute
         elif academic_year:
@@ -133,16 +136,16 @@ class ReportCardAssessmentForm(forms.ModelForm):
         if self.effective_institute and academic_year and academic_year.institute_id != self.effective_institute.pk:
             self.add_error("academic_year", "Selected academic year belongs to another institute.")
         if self.effective_institute and batch and batch.institute_id != self.effective_institute.pk:
-            self.add_error("batch", "Selected batch belongs to another institute.")
+            self.add_error("batch", "Selected division belongs to another institute.")
         if academic_year and batch and batch.academic_year_id != academic_year.pk:
-            self.add_error("batch", "Selected batch belongs to another academic year.")
+            self.add_error("batch", "Selected division belongs to another academic year.")
         if self.effective_institute and selected_batches:
             for selected_batch in selected_batches:
                 if selected_batch.institute_id != self.effective_institute.pk:
-                    self.add_error("batches", "One selected batch belongs to another institute.")
+                    self.add_error("batches", "One selected division belongs to another institute.")
                     break
                 if academic_year and selected_batch.academic_year_id != academic_year.pk:
-                    self.add_error("batches", "One selected batch belongs to another academic year.")
+                    self.add_error("batches", "One selected division belongs to another academic year.")
                     break
         if self.effective_institute:
             self.instance.institute = self.effective_institute
@@ -493,7 +496,7 @@ class BulkMarksEntryForm(forms.Form):
             get_active_student_sessions_for_assessment(assessment).values_list("pk", flat=True)
         )
         if academic_session_id not in valid_session_ids:
-            self.add_error("academic_session_id", "Student is not active in this assessment batch.")
+            self.add_error("academic_session_id", "Student is not active in this assessment division.")
 
         if is_absent:
             return cleaned_data
@@ -628,7 +631,7 @@ class ReportCardTeacherSubjectAllocationForm(forms.ModelForm):
         fields = ("academic_year", "batch", "subject", "teacher", "is_active")
         labels = {
             "academic_year": "Academic year",
-            "batch": "Class / batch",
+            "batch": "Class / division",
             "subject": "Subject",
             "teacher": "Teacher",
             "is_active": "Active allocation",
@@ -666,7 +669,8 @@ class ReportCardTeacherSubjectAllocationForm(forms.ModelForm):
                     institute=self.institute,
                     academic_year=academic_year,
                     is_active=True,
-                ).order_by("name")
+                ).prefetch_related("courses").order_by("name")
+                self.fields["batch"].label_from_instance = lambda batch: batch.label_with_class
                 self.fields["subject"].queryset = Subject.objects.filter(
                     institute=self.institute,
                     academic_year=academic_year,
@@ -704,9 +708,9 @@ class ReportCardTeacherSubjectAllocationForm(forms.ModelForm):
             self.add_error("academic_year", "Selected academic year belongs to another institute.")
         if self.institute and batch:
             if batch.institute_id != self.institute.pk:
-                self.add_error("batch", "Selected batch belongs to another institute.")
+                self.add_error("batch", "Selected division belongs to another institute.")
             if academic_year and batch.academic_year_id != academic_year.pk:
-                self.add_error("batch", "Selected batch belongs to another academic year.")
+                self.add_error("batch", "Selected division belongs to another academic year.")
         if self.institute and subject:
             if subject.institute_id != self.institute.pk:
                 self.add_error("subject", "Selected subject belongs to another institute.")
