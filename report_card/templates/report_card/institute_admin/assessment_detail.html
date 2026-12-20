@@ -4,97 +4,268 @@
 
 {% block content %}
 <style>
-    .rc-admin-main { background:#f5f7fb; min-height:calc(100vh - 80px); }
-    .rc-admin-page { --primary:#6042c8; --dark:#442c9f; --border:#e2e8f0; --muted:#64748b; color:#0f172a; }
-    .rc-hero, .rc-card, .rc-stat { background:#fff; border:1px solid var(--border); border-radius:8px; box-shadow:0 12px 35px rgba(15,23,42,.07); }
-    .rc-hero { padding:22px 24px; margin-bottom:18px; }
-    .rc-title-row { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; flex-wrap:wrap; }
-    .rc-hero h2 { margin:0 0 7px; font-size:1.45rem; font-weight:900; }
-    .rc-hero p { margin:0; color:var(--muted); font-weight:750; }
-    .rc-stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:18px; }
-    .rc-stat { padding:16px; border-top:4px solid var(--stat-color); }
-    .rc-stat-icon { width:40px; height:40px; border-radius:8px; background:var(--stat-soft); color:var(--stat-color); display:flex; align-items:center; justify-content:center; margin-bottom:10px; }
-    .rc-stat strong { display:block; font-size:1.55rem; line-height:1; font-weight:950; }
-    .rc-stat span { color:var(--muted); font-size:.84rem; font-weight:750; }
-    .rc-card { overflow:hidden; }
-    .rc-table { margin:0; }
-    .rc-table th { background:#f8fafc; color:#475569; font-size:.76rem; text-transform:uppercase; white-space:nowrap; }
-    .rc-table td, .rc-table th { padding:13px 15px; vertical-align:middle; }
-    .rc-btn { border-radius:8px; font-weight:800; }
-    .btn-gradient { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-weight:800; }
-    .btn-gradient:hover { color:#fff; transform:translateY(-1px); }
-    @media(max-width:992px){ .rc-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-    @media(max-width:576px){ .rc-stat-grid { grid-template-columns:1fr; } .rc-title-row .btn { width:100%; } }
+    .det-ops-bar {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 12px 16px;
+        margin-bottom: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
+    }
+    .det-ops-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+    @media (max-width: 767.98px) {
+        .det-ops-group { width: 100%; }
+        .det-ops-group .btn, .det-ops-group form { flex: 1 1 100%; }
+        .det-ops-group form .btn { width: 100%; }
+    }
 </style>
 
-<main id="main" class="main rc-admin-main">
-<div class="rc-admin-page">
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
     {% if messages %}
         {% for message in messages %}
-            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
         {% endfor %}
     {% endif %}
 
-    <section class="rc-hero">
-        <div class="rc-title-row">
-            <div>
-                <h2>{{ assessment.title }}</h2>
-        <p>{{ assessment.batch_name_snapshot }} | {{ assessment.get_status_display }}</p>
+    <section class="rc-hero-banner">
+        <div>
+            <div class="rc-hero-eyebrow">
+                <i class="bi bi-diagram-3"></i> Division Overview
+                <span class="rc-session-pill ms-1">{{ assessment.batch_name_snapshot }}</span>
             </div>
-            <div class="d-flex gap-2 flex-wrap">
-                <a class="btn btn-light border rc-btn" href="{% url 'report_card_admin:assessment_list' %}"><i class="bi bi-arrow-left me-1"></i> Back</a>
-                <a class="btn btn-outline-primary rc-btn" href="{% url 'report_card_admin:assessment_structure' assessment.pk %}"><i class="bi bi-list-check me-1"></i> Structure</a>
-                <a class="btn btn-outline-success rc-btn" href="{% url 'report_card_admin:completion_dashboard' assessment.pk %}"><i class="bi bi-clipboard-check me-1"></i> Completion</a>
-                <a class="btn btn-outline-dark rc-btn" href="{% url 'report_card_admin:results_preview' assessment.pk %}"><i class="bi bi-bar-chart me-1"></i> Results</a>
-                {% if can_reopen_marks_entry %}
-                    <form method="post" action="{% url 'report_card_admin:reopen_marks_entry' assessment.pk %}" class="d-inline" onsubmit="const reason = prompt('Reason for reopening marks entry?'); if (reason === null) return false; this.querySelector('[name=reason]').value = reason; return true;">
-                        {% csrf_token %}
-                        <input type="hidden" name="reason" value="">
-                        <button class="btn btn-outline-warning rc-btn" type="submit"><i class="bi bi-unlock me-1"></i> Reopen Marks</button>
-                    </form>
-                {% endif %}
-                {% if can_close_marks_entry %}
-                    <form method="post" action="{% url 'report_card_admin:close_marks_entry' assessment.pk %}" class="d-inline" onsubmit="const reason = prompt('Reason for closing marks entry and editing structure? Teachers will be blocked until marks entry is opened again.'); if (reason === null) return false; this.querySelector('[name=reason]').value = reason; return true;">
-                        {% csrf_token %}
-                        <input type="hidden" name="reason" value="">
-                        <button class="btn btn-outline-danger rc-btn" type="submit"><i class="bi bi-lock me-1"></i> Close Marks Entry</button>
-                    </form>
-                {% endif %}
-                <a class="btn btn-gradient" href="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-url="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-ucm-modal="true" data-modal-size="xl" data-modal-title="Edit Assessment" onclick="return openReportCardAssessmentWindow(this);"><i class="bi bi-pencil-square me-1"></i> Edit</a>
-                <a class="btn btn-outline-danger rc-btn" href="{% url 'report_card_admin:assessment_delete' assessment.pk %}"><i class="bi bi-trash me-1"></i> Delete</a>
-            </div>
+            <h1 class="rc-hero-title">{{ assessment.title }}</h1>
+            <p class="rc-hero-subtitle">{{ assessment.batch_name_snapshot }} &middot; Status: <strong>{{ assessment.get_status_display }}</strong></p>
+        </div>
+        <div class="rc-hero-actions">
+            <a class="btn btn-light btn-sm rc-btn" href="{% url 'report_card_admin:assessment_list' %}"><i class="bi bi-arrow-left"></i> Back</a>
+            <a class="btn btn-outline-light btn-sm rc-btn" href="{% url 'report_card_admin:assessment_classes' assessment.pk %}"><i class="bi bi-grid-3x3-gap"></i> Command Center</a>
+            <a class="btn btn-outline-light btn-sm rc-btn" href="{% url 'report_card_admin:assessment_structure' assessment.pk %}"><i class="bi bi-list-check"></i> Structure</a>
+            <a class="btn btn-outline-light btn-sm rc-btn" href="{% url 'report_card_admin:assessment_bulk_setup' assessment.pk %}"><i class="bi bi-sliders"></i> Bulk Setup &amp; Teachers</a>
+            <a class="btn btn-warning btn-sm rc-btn" href="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-url="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-ucm-modal="true" data-modal-size="xl" data-modal-title="Edit Assessment" onclick="return openReportCardAssessmentWindow(this);"><i class="bi bi-pencil-square"></i> Edit</a>
+            <a class="btn btn-outline-danger bg-white text-danger btn-sm rc-btn border-0" href="{% url 'report_card_admin:assessment_delete' assessment.pk %}"><i class="bi bi-trash"></i> Delete</a>
         </div>
     </section>
 
-    <div class="rc-stat-grid">
-        <div class="rc-stat" style="--stat-color:#6042c8; --stat-soft:#f1edff;"><div class="rc-stat-icon"><i class="bi bi-book"></i></div><strong>{{ subjects|length }}</strong><span>Subjects</span></div>
-        <div class="rc-stat" style="--stat-color:#2563eb; --stat-soft:#dbeafe;"><div class="rc-stat-icon"><i class="bi bi-people"></i></div><strong>{{ summary.student_count }}</strong><span>Students</span></div>
-        <div class="rc-stat" style="--stat-color:#dc2626; --stat-soft:#fee2e2;"><div class="rc-stat-icon"><i class="bi bi-exclamation-circle"></i></div><strong>{{ summary.missing_mark_count }}</strong><span>Missing Marks</span></div>
-        <div class="rc-stat" style="--stat-color:#16a34a; --stat-soft:#dcfce7;"><div class="rc-stat-icon"><i class="bi bi-bar-chart"></i></div><strong>{{ results.count }}</strong><span>Generated Results</span></div>
+    <div class="rc-stepper rc-stepper-6" aria-label="Division assessment progress">
+        <div class="rc-step-item {% if assessment.status == 'DRAFT' %}is-current{% else %}is-done{% endif %}">
+            <span class="rc-step-num">1</span>
+            <span class="rc-step-copy"><strong>Draft</strong><small>Exam created</small></span>
+        </div>
+        <div class="rc-step-item {% if assessment.status == 'STRUCTURE_READY' %}is-current{% elif assessment.status != 'DRAFT' %}is-done{% endif %}">
+            <span class="rc-step-num">2</span>
+            <span class="rc-step-copy"><strong>Structure Ready</strong><small>Subjects &amp; teachers</small></span>
+        </div>
+        <div class="rc-step-item {% if assessment.status == 'MARKS_ENTRY_OPEN' %}is-current{% elif assessment.status == 'MARKS_ENTRY_COMPLETED' or assessment.status == 'GENERATED' or assessment.status == 'PUBLISHED' or assessment.status == 'LOCKED' %}is-done{% endif %}">
+            <span class="rc-step-num">3</span>
+            <span class="rc-step-copy"><strong>Marks Entry</strong><small>Teachers filling</small></span>
+        </div>
+        <div class="rc-step-item {% if assessment.status == 'MARKS_ENTRY_COMPLETED' %}is-current{% elif assessment.status == 'GENERATED' or assessment.status == 'PUBLISHED' or assessment.status == 'LOCKED' %}is-done{% endif %}">
+            <span class="rc-step-num">4</span>
+            <span class="rc-step-copy"><strong>Completed</strong><small>Marks verified</small></span>
+        </div>
+        <div class="rc-step-item {% if assessment.status == 'GENERATED' %}is-current{% elif assessment.status == 'PUBLISHED' or assessment.status == 'LOCKED' %}is-done{% endif %}">
+            <span class="rc-step-num">5</span>
+            <span class="rc-step-copy"><strong>Generated</strong><small>Results ready</small></span>
+        </div>
+        <div class="rc-step-item {% if assessment.status == 'PUBLISHED' or assessment.status == 'LOCKED' %}is-current{% endif %}">
+            <span class="rc-step-num">6</span>
+            <span class="rc-step-copy"><strong>{% if assessment.status == 'LOCKED' %}Locked{% else %}Published{% endif %}</strong><small>Parent access</small></span>
+        </div>
     </div>
 
-    <section class="rc-card table-responsive">
-        <table class="table rc-table align-middle">
-            <thead><tr><th>Subject</th><th>Total Marks</th><th>Passing</th><th>Weightage</th><th>Optional</th><th>Count In Total</th></tr></thead>
-            <tbody>
-                {% for subject in subjects %}
-                    <tr>
-                        <td><strong>{{ subject.subject_name_snapshot }}</strong></td>
-                        <td>{{ subject.max_marks }}</td>
-                        <td>{{ subject.passing_marks }}</td>
-                        <td>{{ subject.weightage }}</td>
-                        <td>{{ subject.is_optional|yesno:"Yes,No" }}</td>
-                        <td>{{ subject.include_in_total|yesno:"Yes,No" }}</td>
-                    </tr>
-                {% empty %}
-                    <tr><td colspan="6" class="text-center text-muted p-4">No subjects configured yet.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="det-ops-bar">
+        <div class="det-ops-group">
+            <a class="btn btn-sm btn-outline-success rc-btn" href="{% url 'report_card_admin:completion_dashboard' assessment.pk %}"><i class="bi bi-clipboard-check"></i> Completion</a>
+            <a class="btn btn-sm btn-outline-dark rc-btn" href="{% url 'report_card_admin:results_preview' assessment.pk %}"><i class="bi bi-bar-chart"></i> Results</a>
+            {% if results %}
+                <a class="btn btn-sm btn-outline-danger rc-btn" href="{% url 'report_card_admin:results_bulk_pdf_download' assessment.pk %}"><i class="bi bi-file-earmark-pdf"></i> Bulk PDFs</a>
+            {% endif %}
+        </div>
+        <div class="det-ops-group">
+            {% if can_reopen_marks_entry %}
+                <form method="post" action="{% url 'report_card_admin:reopen_marks_entry' assessment.pk %}" class="d-inline" data-rc-reason-form data-reason-title="Reopen Marks Entry" data-reason-help="Allow assigned teachers to update or submit marks again in Android &amp; Web." data-reason-btn="Reopen Marks Entry" data-reason-tone="warning">
+                    {% csrf_token %}
+                    <input type="hidden" name="reason" value="">
+                    <button class="btn btn-sm btn-outline-warning rc-btn" type="button" data-rc-reason-trigger><i class="bi bi-unlock"></i> Reopen Marks</button>
+                </form>
+            {% endif %}
+            {% if can_close_marks_entry %}
+                <form method="post" action="{% url 'report_card_admin:close_marks_entry' assessment.pk %}" class="d-inline" data-rc-reason-form data-reason-title="Close Marks Entry" data-reason-help="Reason for closing marks entry and editing structure? Teachers will be blocked until marks entry is opened again." data-reason-btn="Close Marks Entry" data-reason-tone="danger">
+                    {% csrf_token %}
+                    <input type="hidden" name="reason" value="">
+                    <button class="btn btn-sm btn-outline-danger rc-btn" type="button" data-rc-reason-trigger><i class="bi bi-lock"></i> Close Marks Entry</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if readiness.blockers or readiness.warnings %}
+        <div class="mb-3 d-flex flex-column gap-2">
+            {% for msg in readiness.blockers %}
+                <div class="alert alert-danger py-2 px-3 mb-0 rounded-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span><i class="bi bi-x-octagon me-1"></i>{{ msg }}</span>
+                    <a href="{% url 'report_card_admin:assessment_bulk_setup' assessment.pk %}" class="btn btn-sm btn-danger rc-btn">Fix in Bulk Setup</a>
+                </div>
+            {% endfor %}
+            {% for msg in readiness.warnings %}
+                <div class="alert alert-warning py-2 px-3 mb-0 rounded-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span><i class="bi bi-exclamation-triangle me-1"></i>{{ msg }}</span>
+                    {% if readiness.unallocated_subject_count > 0 %}
+                        <a href="{% url 'report_card_admin:assessment_bulk_setup' assessment.pk %}" class="btn btn-sm btn-warning rc-btn">Assign Teachers Inline</a>
+                    {% elif not readiness.has_grade_rules %}
+                        <form method="post" action="{% url 'report_card_admin:assessment_group_action' assessment.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="apply_default_grades">
+                            <input type="hidden" name="next" value="{% url 'report_card_admin:assessment_detail' assessment.pk %}">
+                            <button type="submit" class="btn btn-sm btn-warning rc-btn">Apply Default Grades</button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="rc-kpi-row">
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head">
+                <div><div class="rc-kpi-label">Subjects (Wt: {{ total_weightage }})</div><div class="rc-kpi-val">{{ subjects|length }}</div></div>
+                <div class="rc-kpi-icon" style="background:#eef2ff; color:#4f46e5;"><i class="bi bi-book"></i></div>
+            </div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head">
+                <div><div class="rc-kpi-label">Students</div><div class="rc-kpi-val text-primary">{{ summary.student_count }}</div></div>
+                <div class="rc-kpi-icon" style="background:#dbeafe; color:#2563eb;"><i class="bi bi-people"></i></div>
+            </div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head">
+                <div><div class="rc-kpi-label">Missing Marks</div><div class="rc-kpi-val text-danger">{{ summary.missing_mark_count }}</div></div>
+                <div class="rc-kpi-icon" style="background:#fee2e2; color:#dc2626;"><i class="bi bi-exclamation-circle"></i></div>
+            </div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head">
+                <div><div class="rc-kpi-label">Generated Results</div><div class="rc-kpi-val text-success">{{ results.count }}</div></div>
+                <div class="rc-kpi-icon" style="background:#dcfce7; color:#16a34a;"><i class="bi bi-bar-chart"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <section class="rc-surface-card is-overflow-hidden">
+        <div class="rc-card-head-bar d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-journal-text text-primary me-2"></i>Configured Subjects &amp; Teachers</h6>
+            <span class="small text-muted">{{ subject_rows|length }} subject{{ subject_rows|length|pluralize }}</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table rc-data-table rc-table-mobile-cards align-middle mb-0">
+                <thead><tr><th>Subject</th><th>Total Marks</th><th>Passing</th><th>Weightage</th><th>Assigned Teacher(s)</th><th>Optional</th><th>Count In Total</th></tr></thead>
+                <tbody>
+                    {% for item in subject_rows %}
+                        {% with subject=item.subject %}
+                        <tr>
+                            <td data-label="Subject"><strong>{{ subject.subject_name_snapshot }}</strong></td>
+                            <td data-label="Total Marks">{{ subject.max_marks }}</td>
+                            <td data-label="Passing">{{ subject.passing_marks }}</td>
+                            <td data-label="Weightage">
+                                <span class="fw-bold">{{ subject.weightage }}</span>
+                                {% if subject.weightage != subject.max_marks %}
+                                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-1">Custom</span>
+                                {% endif %}
+                            </td>
+                            <td data-label="Assigned Teacher(s)">
+                                {% if item.teachers %}
+                                    <div class="d-flex flex-wrap gap-1 justify-content-end justify-content-md-start">
+                                        {% for tname in item.teachers %}<span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ tname }}</span>{% endfor %}
+                                    </div>
+                                {% else %}
+                                    <a href="{% url 'report_card_admin:assessment_bulk_setup' assessment.pk %}" class="text-danger small fw-semibold"><i class="bi bi-exclamation-circle"></i> Assign teacher</a>
+                                {% endif %}
+                            </td>
+                            <td data-label="Optional">{{ subject.is_optional|yesno:"Yes,No" }}</td>
+                            <td data-label="Count In Total">{{ subject.include_in_total|yesno:"Yes,No" }}</td>
+                        </tr>
+                        {% endwith %}
+                    {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted p-4">No subjects configured yet. <a href="{% url 'report_card_admin:assessment_bulk_setup' assessment.pk %}">Configure subjects &amp; teachers in Bulk Setup</a>.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </section>
+</div>
+
+<div class="modal fade" id="rcReasonModal" tabindex="-1" aria-labelledby="rcReasonModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-0 text-white" id="rcReasonModalHeader" style="background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);">
+                <h5 class="modal-title fw-bold" id="rcReasonModalTitle">Confirm Action</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="small text-muted mb-3" id="rcReasonModalHelp"></p>
+                <label for="rcReasonModalInput" class="form-label fw-semibold small text-dark">Reason / Audit Note (Optional)</label>
+                <input type="text" class="form-control" id="rcReasonModalInput" placeholder="Enter reason for audit trail...">
+            </div>
+            <div class="modal-footer border-0 bg-light px-4 py-3 d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary fw-bold px-4" id="rcReasonModalSubmit">Confirm</button>
+            </div>
+        </div>
+    </div>
 </div>
 </main>
 <script>
+    (function () {
+        const modalEl = document.getElementById("rcReasonModal");
+        if (!modalEl || typeof bootstrap === "undefined") return;
+        const bsModal = new bootstrap.Modal(modalEl);
+        const headerEl = document.getElementById("rcReasonModalHeader");
+        const titleEl = document.getElementById("rcReasonModalTitle");
+        const helpEl = document.getElementById("rcReasonModalHelp");
+        const inputEl = document.getElementById("rcReasonModalInput");
+        const submitEl = document.getElementById("rcReasonModalSubmit");
+        let activeForm = null;
+
+        document.querySelectorAll("[data-rc-reason-trigger]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const form = btn.closest("[data-rc-reason-form]");
+                if (!form) return;
+                activeForm = form;
+                const tone = form.getAttribute("data-reason-tone") || "primary";
+                titleEl.textContent = form.getAttribute("data-reason-title") || "Confirm Action";
+                helpEl.textContent = form.getAttribute("data-reason-help") || "";
+                submitEl.textContent = form.getAttribute("data-reason-btn") || "Confirm";
+                submitEl.className = "btn fw-bold px-4 btn-" + (tone === "danger" ? "danger" : (tone === "warning" ? "warning" : "primary"));
+                headerEl.style.background = tone === "danger"
+                    ? "linear-gradient(135deg, #991b1b 0%, #dc2626 100%)"
+                    : (tone === "warning" ? "linear-gradient(135deg, #b45309 0%, #d97706 100%)" : "linear-gradient(135deg, #4338ca 0%, #6d28d9 100%)");
+                inputEl.value = "";
+                bsModal.show();
+                setTimeout(() => inputEl.focus(), 180);
+            });
+        });
+
+        submitEl.addEventListener("click", () => {
+            if (!activeForm) return;
+            const hidden = activeForm.querySelector('[name="reason"]');
+            if (hidden) hidden.value = inputEl.value.trim();
+            bsModal.hide();
+            activeForm.submit();
+        });
+    })();
+
     function openReportCardAssessmentWindow(element, customWidth = 1080, customHeight = 820) {
         const url = (element.dataset && element.dataset.url) || element.getAttribute("href");
         if (!url) return false;

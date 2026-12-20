@@ -1,0 +1,583 @@
+{% extends base_template %}
+
+{% block title %}Height &amp; Weight{% endblock title %}
+
+{% block content %}
+<style>
+  .hw-page { color: #0f172a; }
+  .hw-toolbar {
+    background: linear-gradient(135deg, #0f766e 0%, #0d9488 55%, #115e59 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 20px 24px;
+    box-shadow: 0 12px 28px rgba(15, 118, 110, 0.18);
+    margin-bottom: 18px;
+  }
+  .hw-toolbar h2 { font-weight: 800; margin: 0 0 4px; font-size: 1.45rem; }
+  .hw-toolbar p { margin: 0; opacity: 0.92; font-size: 0.92rem; }
+  .hw-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .hw-stat-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+  .hw-stat-value { font-size: 1.65rem; font-weight: 800; color: #0f172a; line-height: 1.1; }
+  .hw-stat-label { font-size: 0.8rem; font-weight: 700; color: #64748b; text-transform: uppercase; margin-top: 4px; }
+  .hw-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    margin-bottom: 18px;
+    position: relative;
+  }
+  .hw-card:has(.choices.is-open) {
+    z-index: 45;
+    overflow: visible !important;
+  }
+  .hw-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.77rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .hw-badge-done { background: #dcfce7; color: #166534; }
+  .hw-badge-pending { background: #fef3c7; color: #92400e; }
+  .hw-badge-term1 { background: #dbeafe; color: #1d4ed8; }
+  .hw-badge-term2 { background: #ccfbf1; color: #0f766e; }
+
+  .hw-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .hw-toolbar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+  }
+  .hw-toolbar-btn-glass {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    backdrop-filter: blur(8px);
+  }
+  .hw-toolbar-btn-glass:hover,
+  .hw-toolbar-btn-glass:focus-visible {
+    background: #ffffff;
+    border-color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.16);
+    outline: none;
+  }
+  .hw-toolbar-btn-pdf:hover { color: #be123c; }
+  .hw-toolbar-btn-excel:hover { color: #15803d; }
+  .hw-toolbar-btn-primary {
+    background: #ffffff;
+    border: 1px solid #ffffff;
+    color: #0f766e;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.15);
+  }
+  .hw-toolbar-btn-primary:hover {
+    background: #f0fdfa;
+    border-color: #ccfbf1;
+    color: #115e59;
+    transform: translateY(-1px);
+  }
+
+  .hw-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) 142px;
+    gap: 12px;
+    align-items: end;
+  }
+  .hw-filter-col { min-width: 0; }
+  .hw-filter-grid .form-select,
+  .hw-filter-grid .form-control:not(.choices__input),
+  .hw-filter-grid .choices__inner {
+    height: 38px;
+    min-height: 38px;
+    border-radius: 10px;
+    font-size: 0.875rem;
+  }
+  .hw-filter-grid .choices.is-open {
+    position: relative;
+    z-index: 1080;
+  }
+  .hw-filter-grid .choices__list--dropdown {
+    z-index: 1090;
+  }
+  .hw-filter-grid .choices__list--dropdown .choices__input {
+    display: block;
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+  }
+  .hw-filter-grid .choices__list--dropdown .choices__list {
+    margin-top: 0;
+    padding-top: 2px;
+  }
+  .hw-filter-grid .choices { margin-bottom: 0; }
+  .hw-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  @media (max-width: 1279.98px) {
+    .hw-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .hw-filter-actions-col { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+    .hw-filter-actions-col .hw-filter-actions { width: 210px; }
+  }
+  @media (max-width: 767.98px) {
+    .hw-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hw-filter-actions-col .hw-filter-actions { width: 100%; }
+  }
+  @media (max-width: 575.98px) {
+    .hw-filter-grid { grid-template-columns: 1fr; }
+  }
+  .hw-filter-submit {
+    flex: 1 1 auto;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: #fff;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  .hw-filter-submit:hover { color: #fff; transform: translateY(-1px); }
+  .hw-filter-reset {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+  .hw-filter-reset:hover {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #dc2626;
+    transform: translateY(-1px);
+  }
+
+  .hw-actions-cell { white-space: nowrap; }
+  .hw-row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .hw-inline-form { display: inline-flex; align-items: center; margin: 0; padding: 0; }
+  .hw-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 13px;
+    border-radius: 9px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: #fff;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    border: 1px solid rgba(29, 78, 216, 0.25);
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
+    text-decoration: none;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  .hw-btn-primary:hover { color: #fff; transform: translateY(-1px); }
+  .hw-action-divider { width: 1px; height: 20px; background: #e2e8f0; margin: 0 2px; flex: 0 0 auto; }
+  .hw-action-icon {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    padding: 0;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.92rem;
+    line-height: 1;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+  }
+  .hw-action-icon:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12); }
+  .hw-action-pdf { background: #fff1f2; border-color: #fecdd3; color: #be123c; }
+  .hw-action-pdf:hover { background: #be123c; border-color: #be123c; color: #fff; }
+  .hw-action-excel { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+  .hw-action-excel:hover { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .hw-action-delete { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
+  .hw-action-delete:hover { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+  .hw-table thead th {
+    background: #f8fafc;
+    color: #334155;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+</style>
+
+<main id="main" class="main hw-page">
+  <div class="pagetitle">
+    <h1>Height &amp; Weight</h1>
+    <nav>
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url dashboard_url_name %}">Home</a></li>
+        <li class="breadcrumb-item active">Height &amp; Weight</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="hw-toolbar d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h2>Height &amp; Weight Dashboard</h2>
+      <p>
+        Manage First Term &amp; Second Term student height and weight sheets by class &amp; division.
+        {% if selected_year %}Session: <strong>{{ selected_year.name }}</strong>{% endif %}
+      </p>
+    </div>
+    <div class="hw-toolbar-actions">
+      <a class="hw-toolbar-btn hw-toolbar-btn-glass hw-toolbar-btn-pdf" target="_blank" rel="noopener"
+         href="?course={{ course_filter|urlencode }}&batch={{ batch_filter|urlencode }}&teacher={{ teacher_filter|urlencode }}&term={{ term_filter|urlencode }}&status={{ status_filter|urlencode }}&search={{ search_query|urlencode }}&export=pdf">
+        <i class="bi bi-file-earmark-pdf"></i><span>Export PDF (A4)</span>
+      </a>
+      <a class="hw-toolbar-btn hw-toolbar-btn-glass hw-toolbar-btn-excel"
+         href="?course={{ course_filter|urlencode }}&batch={{ batch_filter|urlencode }}&teacher={{ teacher_filter|urlencode }}&term={{ term_filter|urlencode }}&status={{ status_filter|urlencode }}&search={{ search_query|urlencode }}&export=excel">
+        <i class="bi bi-file-earmark-excel"></i><span>Export Excel</span>
+      </a>
+      {% if can_manage %}
+      <a class="hw-toolbar-btn hw-toolbar-btn-primary" href="{% url create_url_name %}">
+        <i class="bi bi-plus-circle"></i><span>New Height &amp; Weight</span>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="hw-stat-grid">
+    <div class="hw-stat-card">
+      <div class="hw-stat-value">{{ total_sheets }}</div>
+      <div class="hw-stat-label">Total Records</div>
+    </div>
+    <div class="hw-stat-card">
+      <div class="hw-stat-value text-success">{{ completed_sheets }}</div>
+      <div class="hw-stat-label">Completed</div>
+    </div>
+    <div class="hw-stat-card">
+      <div class="hw-stat-value text-warning">{{ pending_sheets }}</div>
+      <div class="hw-stat-label">Pending Entries</div>
+    </div>
+    <div class="hw-stat-card">
+      <div class="hw-stat-value text-primary">{{ total_entries_saved }}</div>
+      <div class="hw-stat-label">Students Measured</div>
+    </div>
+  </div>
+
+  <div class="hw-card">
+    <form method="get" class="hw-filter-grid">
+      <div class="hw-filter-col">
+        <label class="form-label small fw-bold text-muted mb-1" for="filterCourseSelect">Class</label>
+        <select name="course" id="filterCourseSelect" class="form-select">
+          <option value="">All Classes</option>
+          {% for course in courses %}
+            <option value="{{ course.pk }}" {% if course_filter == course.pk|stringformat:"s" %}selected{% endif %}>{{ course.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="hw-filter-col">
+        <label class="form-label small fw-bold text-muted mb-1" for="filterBatchSelect">Division</label>
+        <select name="batch" id="filterBatchSelect" class="form-select" {% if not course_filter %}disabled{% endif %}>
+          <option value="">{% if course_filter %}All Divisions{% else %}--- Select Class First ---{% endif %}</option>
+          {% for div in division_options %}
+            <option value="{{ div.id }}" data-course-ids="{{ div.course_ids }}" {% if batch_filter == div.id|stringformat:"s" %}selected{% endif %}>{{ div.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="hw-filter-col">
+        <label class="form-label small fw-bold text-muted mb-1" for="filterTeacherSelect">Teacher</label>
+        <select name="teacher" id="filterTeacherSelect" class="form-select">
+          <option value="">All Teachers</option>
+          {% for teacher in teachers %}
+            <option value="{{ teacher.pk }}" {% if teacher_filter == teacher.pk|stringformat:"s" %}selected{% endif %}>{{ teacher.get_full_name|default:teacher.username }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="hw-filter-col">
+        <label class="form-label small fw-bold text-muted mb-1" for="filterTermSelect">Term</label>
+        <select name="term" id="filterTermSelect" class="form-select">
+          <option value="">All Terms</option>
+          {% for val, label in term_choices %}
+            <option value="{{ val }}" {% if term_filter == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="hw-filter-col">
+        <label class="form-label small fw-bold text-muted mb-1" for="filterStatusSelect">Status</label>
+        <select name="status" id="filterStatusSelect" class="form-select">
+          <option value="">All Status</option>
+          <option value="completed" {% if status_filter == "completed" %}selected{% endif %}>Completed</option>
+          <option value="pending" {% if status_filter == "pending" %}selected{% endif %}>Pending</option>
+        </select>
+      </div>
+      <div class="hw-filter-col">
+        <label class="form-label small fw-bold text-muted mb-1" for="filterSearchInput">Search</label>
+        <input type="text" id="filterSearchInput" name="search" class="form-control" value="{{ search_query }}" placeholder="Title, class, teacher, student...">
+      </div>
+      <div class="hw-filter-actions-col">
+        <div class="hw-filter-actions">
+          <button type="submit" class="hw-filter-submit">
+            <i class="bi bi-funnel"></i><span>Filter</span>
+          </button>
+          <a href="{% url list_url_name %}" class="hw-filter-reset" title="Reset Filters" aria-label="Reset Filters">
+            <i class="bi bi-x-lg"></i>
+          </a>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="hw-card p-0 overflow-hidden">
+    <div class="px-3 py-3 border-bottom d-flex justify-content-between align-items-center">
+      <div class="fw-bold d-flex align-items-center gap-2">
+        <i class="bi bi-activity text-primary"></i>
+        <span>Height &amp; Weight Records</span>
+      </div>
+      <span class="small text-muted">{{ page_obj.paginator.count }} record{{ page_obj.paginator.count|pluralize }}</span>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 hw-table">
+        <thead>
+          <tr>
+            <th>Record</th>
+            <th>Class &rarr; Division</th>
+            <th>Term</th>
+            <th>Date</th>
+            <th>Progress</th>
+            <th>Avg Ht / Wt</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in sheet_rows %}
+            {% with sheet=item.sheet stats=item.stats %}
+            <tr>
+              <td>
+                <div class="fw-bold">{{ sheet.display_title }}</div>
+                <div class="small text-muted">
+                  <i class="bi bi-person-badge me-1"></i>{{ sheet.teacher_display_name }}
+                  {% if sheet.created_by_id and sheet.teacher_id and sheet.created_by_id != sheet.teacher_id %}
+                    <span class="ms-1 text-secondary">(Created by {{ sheet.created_by_display_name }})</span>
+                  {% endif %}
+                </div>
+              </td>
+              <td>
+                <span>{{ sheet.course.name }}</span>
+                <span class="text-muted">&rarr;</span>
+                <span class="badge bg-light text-dark border">{{ sheet.batch.name }}</span>
+              </td>
+              <td>
+                {% if sheet.term == "TERM_1" %}
+                  <span class="hw-badge hw-badge-term1">First Term</span>
+                {% else %}
+                  <span class="hw-badge hw-badge-term2">Second Term</span>
+                {% endif %}
+              </td>
+              <td>{{ sheet.record_date|date:"d M Y" }}</td>
+              <td>
+                {% if stats.is_completed %}
+                  <span class="hw-badge hw-badge-done"><i class="bi bi-check-circle"></i> {{ stats.recorded_count }}/{{ stats.total_students }}</span>
+                {% else %}
+                  <span class="hw-badge hw-badge-pending"><i class="bi bi-clock"></i> {{ stats.recorded_count }}/{{ stats.total_students }}</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="small">
+                  <strong>{{ stats.avg_height_display }}</strong>
+                  <span class="text-muted mx-1">/</span>
+                  <strong>{{ stats.avg_weight_display }}</strong>
+                </div>
+              </td>
+              <td class="hw-actions-cell text-end">
+                <div class="hw-row-actions">
+                  {% if can_manage %}
+                  <a href="{% url edit_url_name sheet.pk %}" class="hw-btn-primary">
+                    <i class="bi bi-pencil-square"></i><span>Update Data</span>
+                  </a>
+                  {% endif %}
+                  <a href="{% url export_url_name sheet.pk %}?format=pdf" target="_blank" rel="noopener" class="hw-action-icon hw-action-pdf" title="Export A4 PDF" aria-label="Export A4 PDF">
+                    <i class="bi bi-file-earmark-pdf"></i>
+                  </a>
+                  <a href="{% url export_url_name sheet.pk %}?format=excel" class="hw-action-icon hw-action-excel" title="Export A4 Excel" aria-label="Export A4 Excel">
+                    <i class="bi bi-file-earmark-excel"></i>
+                  </a>
+                  {% if can_manage %}
+                  <span class="hw-action-divider" aria-hidden="true"></span>
+                  <form method="post" action="{% url delete_url_name sheet.pk %}" class="hw-inline-form" onsubmit="return confirm('Delete {{ sheet.display_title|escapejs }} ({{ sheet.course.name|escapejs }} - {{ sheet.batch.name|escapejs }}) and its measurements?');">
+                    {% csrf_token %}
+                    <button type="submit" class="hw-action-icon hw-action-delete" title="Delete Record" aria-label="Delete Record">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endwith %}
+          {% empty %}
+            <tr>
+              <td colspan="7" class="text-center py-5 text-muted">
+                <i class="bi bi-activity fs-2 d-block mb-2"></i>
+                No height &amp; weight records found for the selected filters.
+                {% if can_manage %}
+                <div class="mt-3">
+                  <a href="{% url create_url_name %}" class="hw-btn-primary">
+                    <i class="bi bi-plus-circle"></i><span>Create First Record</span>
+                  </a>
+                </div>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+      <div class="p-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="small text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        <div class="btn-group btn-group-sm">
+          {% if page_obj.has_previous %}
+            <a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}&course={{ course_filter|urlencode }}&batch={{ batch_filter|urlencode }}&teacher={{ teacher_filter|urlencode }}&term={{ term_filter|urlencode }}&status={{ status_filter|urlencode }}&search={{ search_query|urlencode }}">Previous</a>
+          {% endif %}
+          {% if page_obj.has_next %}
+            <a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}&course={{ course_filter|urlencode }}&batch={{ batch_filter|urlencode }}&teacher={{ teacher_filter|urlencode }}&term={{ term_filter|urlencode }}&status={{ status_filter|urlencode }}&search={{ search_query|urlencode }}">Next</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</main>
+
+<script>
+(function () {
+  var courseSelect = document.getElementById("filterCourseSelect");
+  var batchSelect = document.getElementById("filterBatchSelect");
+  if (!courseSelect || !batchSelect) return;
+
+  var allDivisionOptions = Array.from(batchSelect.options)
+    .filter(function (opt) { return Boolean(opt.value); })
+    .map(function (opt) {
+      return {
+        value: opt.value,
+        label: opt.textContent,
+        courseIds: (opt.dataset.courseIds || "").split(",").filter(Boolean)
+      };
+    });
+
+  function syncDivisions() {
+    var selectedCourse = courseSelect.value;
+    var previousBatch = batchSelect.value;
+    batchSelect.innerHTML = "";
+
+    var placeholder = document.createElement("option");
+    placeholder.value = "";
+    if (!selectedCourse) {
+      placeholder.textContent = "--- Select Class First ---";
+      batchSelect.appendChild(placeholder);
+      batchSelect.value = "";
+      batchSelect.disabled = true;
+      if (typeof window.syncSearchableDropdown === "function") {
+        window.syncSearchableDropdown(batchSelect);
+      }
+      return;
+    }
+
+    placeholder.textContent = "All Divisions";
+    batchSelect.appendChild(placeholder);
+
+    var matching = allDivisionOptions.filter(function (item) {
+      return item.courseIds.indexOf(selectedCourse) !== -1;
+    });
+    var restored = false;
+    matching.forEach(function (item) {
+      var opt = document.createElement("option");
+      opt.value = item.value;
+      opt.textContent = item.label;
+      opt.dataset.courseIds = item.courseIds.join(",");
+      if (String(item.value) === String(previousBatch)) {
+        opt.selected = true;
+        restored = true;
+      }
+      batchSelect.appendChild(opt);
+    });
+    if (!restored) {
+      batchSelect.value = "";
+    }
+    batchSelect.disabled = matching.length === 0;
+    if (typeof window.syncSearchableDropdown === "function") {
+      window.syncSearchableDropdown(batchSelect);
+    }
+  }
+
+  courseSelect.addEventListener("change", syncDivisions);
+  syncDivisions();
+})();
+</script>
+{% endblock content %}

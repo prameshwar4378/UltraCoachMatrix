@@ -1,4 +1,5 @@
 {% extends "institute_admin/base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Leads{% endblock title %}
 
@@ -794,6 +795,7 @@
                 <i class="bi bi-download"></i> Export
             </button>
 
+            {% if request.user|has_feature:"operations.front_office_manage" %}
             <a href="javascript:void(0);"
                data-url="{% url 'institute_admin:lead_create' %}"
                data-modal-title="Add Lead"
@@ -801,6 +803,7 @@
                onclick="return openLeadWindow(this);">
                 <i class="bi bi-plus-circle"></i> Add Lead
             </a>
+            {% endif %}
         </div>
     </div>
 
@@ -958,6 +961,7 @@
                                 </td>
 
                                 <td class="text-end text-nowrap">
+                                    {% if request.user|has_feature:"operations.front_office_manage" %}
                                     <div class="lead-action-wrap">
                                         {% if lead.status != "CONVERTED" and not lead.converted_student %}
                                             {% if lead.interested_class and lead.interested_batch %}
@@ -1000,6 +1004,9 @@
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </div>
+                                    {% else %}
+                                        <span class="text-muted small">View only</span>
+                                    {% endif %}
                                 </td>
                             </tr>
                         {% empty %}
@@ -1009,6 +1016,7 @@
                                         <i class="bi bi-people"></i>
                                         <h5>No Leads Found</h5>
                                         <p>New enquiries and admission leads will appear here.</p>
+                                        {% if request.user|has_feature:"operations.front_office_manage" %}
                                         <a href="javascript:void(0);"
                                            data-url="{% url 'institute_admin:lead_create' %}"
                                            data-modal-title="Add Lead"
@@ -1016,6 +1024,7 @@
                                            onclick="return openLeadWindow(this);">
                                             <i class="bi bi-plus-circle"></i> Add First Lead
                                         </a>
+                                        {% endif %}
                                     </div>
                                 </td>
                             </tr>

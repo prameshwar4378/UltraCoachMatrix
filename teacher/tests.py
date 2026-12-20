@@ -1,19 +1,22 @@
+from datetime import date, timedelta
+from decimal import Decimal
 import json
-from datetime import timedelta
 from io import BytesIO
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from openpyxl import Workbook, load_workbook
 
+from accountant.models import FeeCategory, FeeInvoice, Payment
 from institute_admin.models import AcademicYear, Batch, Course, Notice, NoticeRead, Subject
 from report_card.models import ReportCardAssessment, ReportCardTeacherSubjectAllocation
 from report_card.services import add_assessment_subject, create_assessment, open_marks_entry
-from student_parent.models import StudentAcademicSession, StudentEnrollment, StudentProfile
+from student_parent.models import GuardianProfile, StudentAcademicSession, StudentEnrollment, StudentProfile
 from super_admin.mobile_auth import create_access_token
 from super_admin.models import Institute, UserProfile
 from teacher.forms import TeacherExamForm, TeacherHomeworkForm
@@ -374,6 +377,124 @@ class TeacherMobileReadApiTests(TestCase):
         )
         self.assertEqual(private.status_code, 404)
 
+    def test_student_detail_includes_profile_photo_contacts_parents_and_fees(self):
+        png_bytes = (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\rIDATx\x9cc```\x00\x00\x00"
+            b"\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+        self.student_user.email = "student.profile@example.com"
+        self.student_user.save(update_fields=["email"])
+        user_profile = self.student_user.profile
+        user_profile.phone = "9876543210"
+        user_profile.save(update_fields=["phone"])
+
+        self.course.fee_amount = Decimal("10000.00")
+        self.course.save(update_fields=["fee_amount"])
+        fee_category = FeeCategory.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="Bus Fee",
+        )
+        enrollment = self.session.enrollments.filter(batch=self.batch).first()
+        tuition_invoice = FeeInvoice.objects.create(
+            institute=self.institute,
+            student=self.student,
+            academic_session=self.session,
+            enrollment=enrollment,
+            batch=self.batch,
+            title="Annual Tuition",
+            amount=Decimal("10000.00"),
+            due_date=date(2026, 6, 15),
+        )
+        bus_invoice = FeeInvoice.objects.create(
+            institute=self.institute,
+            student=self.student,
+            academic_session=self.session,
+            category=fee_category,
+            title="Bus Q1",
+            amount=Decimal("2000.00"),
+            due_date=date(2026, 7, 1),
+        )
+        Payment.objects.create(
+            invoice=tuition_invoice,
+            amount=Decimal("7500.00"),
+            paid_on=date(2026, 6, 10),
+            method=Payment.Method.UPI,
+            receipt_number="RCP-1001",
+            status=Payment.Status.ACTIVE,
+        )
+        Payment.objects.create(
+            invoice=bus_invoice,
+            amount=Decimal("500.00"),
+            paid_on=date(2026, 6, 12),
+            method=Payment.Method.CASH,
+            status=Payment.Status.VOIDED,
+        )
+
+        with TemporaryDirectory() as media_dir, override_settings(MEDIA_ROOT=media_dir):
+            self.student.middle_name = "Kumar"
+            self.student.roll_number = "05"
+            self.student.gender = StudentProfile.Gender.MALE
+            self.student.date_of_birth = date(2012, 8, 14)
+            self.student.blood_group = "O+"
+            self.student.mother_tongue = "Hindi"
+            self.student.nationality = "Indian"
+            self.student.emergency_contact_number = "9998887776"
+            self.student.current_house_number = "12"
+            self.student.current_street_area = "MG Road"
+            self.student.current_village_city = "Pune"
+            self.student.current_state = "Maharashtra"
+            self.student.current_pin_code = "411001"
+            self.student.father_name = "Rajesh Kumar"
+            self.student.father_mobile_number = "9123456789"
+            self.student.father_email = "rajesh@example.com"
+            self.student.father_occupation = "Engineer"
+            self.student.mother_name = "Sunita Devi"
+            self.student.mother_mobile_number = "9123456788"
+            self.student.guardian_address = "12 MG Road, Pune"
+            self.student.profile_image = SimpleUploadedFile("avatar.png", png_bytes, content_type="image/png")
+            self.student.save()
+
+            GuardianProfile.objects.create(
+                student=self.student,
+                name="Rajesh Kumar",
+                relation="Father",
+                phone="9123456789",
+                email="rajesh@example.com",
+                is_primary=True,
+            )
+
+            detail = self.get_json(f"/api/mobile/teacher/classes/{self.batch.pk}/students/{self.session.pk}/")
+
+        self.assertEqual(detail["full_name"], "Mobile Kumar Student")
+        self.assertEqual(detail["roll_number"], "05")
+        self.assertEqual(detail["email"], "student.profile@example.com")
+        self.assertEqual(detail["phone"], "9876543210")
+        self.assertEqual(detail["emergency_contact_number"], "9998887776")
+        self.assertEqual(detail["gender"], "Male")
+        self.assertEqual(detail["date_of_birth"], "2012-08-14")
+        self.assertEqual(detail["blood_group"], "O+")
+        self.assertIn("12, MG Road, Pune", detail["current_address"])
+        self.assertTrue(detail["profile_image_url"].endswith(".png"))
+        self.assertEqual(detail["courses"], ["Science"])
+
+        self.assertEqual(detail["parent_details"]["father_name"], "Rajesh Kumar")
+        self.assertEqual(detail["parent_details"]["father_mobile_number"], "9123456789")
+        self.assertEqual(detail["parent_details"]["mother_name"], "Sunita Devi")
+        self.assertEqual(len(detail["guardians"]), 1)
+        self.assertEqual(detail["guardians"][0]["relation"], "Father")
+
+        fee = detail["fee_summary"]
+        self.assertEqual(fee["total_fee_amount"], 12000.0)
+        self.assertEqual(fee["total_paid_amount"], 7500.0)
+        self.assertEqual(fee["total_due_amount"], 4500.0)
+        self.assertEqual(fee["status"], "PARTIAL")
+        self.assertEqual(fee["active_payment_count"], 1)
+        self.assertEqual(len(fee["items"]), 2)
+        self.assertEqual(fee["recent_payments"][0]["receipt_number"], "RCP-1001")
+        self.assertEqual(fee["recent_payments"][0]["method"], "UPI")
+
     def test_attendance_supports_search_status_and_pagination(self):
         self.student.roll_number = "03"
         self.student.save(update_fields=["roll_number"])
@@ -412,6 +533,52 @@ class TeacherMobileReadApiTests(TestCase):
         search = self.get_json("/api/mobile/teacher/attendance/?search=M201")
         self.assertEqual(search["meta"]["count"], 1)
         self.assertEqual(search["rows"][0]["student_name"], "Alpha Present")
+
+    def test_class_students_and_attendance_sort_roll_numbers_naturally(self):
+        self.student.roll_number = "10"
+        self.student.save(update_fields=["roll_number"])
+        one_student, one_session = self._create_extra_student("roll-one", "First", "Learner", "M301")
+        two_student, two_session = self._create_extra_student("roll-two", "Second", "Learner", "M302")
+        blank_student, blank_session = self._create_extra_student("roll-blank", "Blank", "Learner", "M303")
+        one_student.roll_number = "1"
+        two_student.roll_number = "2"
+        blank_student.roll_number = ""
+        one_student.save(update_fields=["roll_number"])
+        two_student.save(update_fields=["roll_number"])
+        blank_student.save(update_fields=["roll_number"])
+
+        students_payload = self.get_json(f"/api/mobile/teacher/classes/{self.batch.pk}/students/?page_size=25")
+        self.assertEqual(
+            [row["roll_number"] for row in students_payload["results"]],
+            ["1", "2", "10", ""],
+        )
+
+        target_date = "2026-07-15"
+        save_response = self.post_json(
+            "/api/mobile/teacher/attendance/",
+            {
+                "class_id": self.batch.pk,
+                "date": target_date,
+                "rows": [
+                    {"academic_session_id": self.session.pk, "status": Attendance.Status.LATE, "note": "Roll ten"},
+                    {"academic_session_id": one_session.pk, "status": Attendance.Status.PRESENT, "note": ""},
+                    {"academic_session_id": two_session.pk, "status": Attendance.Status.ABSENT, "note": "Leave"},
+                    {"academic_session_id": blank_session.pk, "status": Attendance.Status.PRESENT, "note": ""},
+                ],
+            },
+        )
+        self.assertEqual(save_response.status_code, 200)
+
+        saved_payload = self.get_json(
+            f"/api/mobile/teacher/attendance/?class_id={self.batch.pk}&date={target_date}&page_size=25"
+        )
+        self.assertEqual(saved_payload["total"], 4)
+        self.assertEqual(
+            [row["roll_number"] for row in saved_payload["rows"]],
+            ["1", "2", "10", ""],
+        )
+        self.assertEqual(saved_payload["rows"][1]["note"], "Leave")
+        self.assertEqual(saved_payload["rows"][2]["status"], Attendance.Status.LATE)
 
     def test_reports_return_summaries_and_export_hooks(self):
         self.attendance.date = "2026-07-10"
@@ -2228,3 +2395,353 @@ class ExamYearScopeTests(TestCase):
         self.assertRedirects(response, reverse("teacher:exam_submissions", args=[self.exam_a.pk]))
         self.assertFalse(ExamAttempt.objects.filter(pk=attempt.pk).exists())
         self.assertFalse(ExamResult.objects.filter(exam=self.exam_a, student=self.student).exists())
+
+
+class AcademicYearRangeDefaultAndSwitchTests(TestCase):
+    def setUp(self):
+        today = timezone.localdate()
+        self.institute = Institute.objects.create(name="Session Range School", code="srs")
+        self.past_year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="Past Session",
+            start_date=today - timedelta(days=400),
+            end_date=today - timedelta(days=30),
+            is_active=True,
+        )
+        self.current_year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="Current Session",
+            start_date=today - timedelta(days=10),
+            end_date=today + timedelta(days=120),
+            is_active=False,
+        )
+        self.teacher_user = User.objects.create_user(username="srs-teacher", password="pass")
+        UserProfile.objects.create(
+            user=self.teacher_user,
+            institute=self.institute,
+            role=UserProfile.Role.TEACHER,
+        )
+        self.past_batch = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.past_year,
+            name="Past Div",
+        )
+        self.past_batch.teachers.add(self.teacher_user)
+        self.current_batch = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.current_year,
+            name="Current Div",
+        )
+        self.current_batch.teachers.add(self.teacher_user)
+
+    def _auth_headers(self):
+        return {"HTTP_AUTHORIZATION": f"Bearer {create_access_token(self.teacher_user)}"}
+
+    def test_academic_years_api_exposes_dates_and_current_flag_and_switches_user_selection(self):
+        years_resp = self.client.get("/api/mobile/teacher/academic-years/", **self._auth_headers())
+        self.assertEqual(years_resp.status_code, 200)
+        results = years_resp.json()["results"]
+        by_id = {item["id"]: item for item in results}
+        self.assertTrue(by_id[self.current_year.pk]["is_current"])
+        self.assertFalse(by_id[self.past_year.pk]["is_current"])
+        self.assertEqual(
+            by_id[self.current_year.pk]["start_date"],
+            self.current_year.start_date.isoformat(),
+        )
+        self.assertEqual(
+            by_id[self.current_year.pk]["end_date"],
+            self.current_year.end_date.isoformat(),
+        )
+
+        # Default (no academic_year_id) resolves by today's date range, ignoring old active flag.
+        default_dashboard = self.client.get("/api/mobile/teacher/dashboard/", **self._auth_headers())
+        self.assertEqual(default_dashboard.status_code, 200)
+        default_batches = [b["name"] for b in default_dashboard.json()["assigned_batches"]]
+        self.assertEqual(default_batches, ["Current Div"])
+
+        # Switching to past_year (or any valid session, active or inactive) respects user choice.
+        past_dashboard = self.client.get(
+            f"/api/mobile/teacher/dashboard/?academic_year_id={self.past_year.pk}",
+            **self._auth_headers(),
+        )
+        self.assertEqual(past_dashboard.status_code, 200)
+        past_batches = [b["name"] for b in past_dashboard.json()["assigned_batches"]]
+        self.assertEqual(past_batches, ["Past Div"])
+
+        # Even if current_year is marked inactive, selecting it explicitly remains active.
+        current_dashboard = self.client.get(
+            f"/api/mobile/teacher/dashboard/?academic_year_id={self.current_year.pk}",
+            **self._auth_headers(),
+        )
+        self.assertEqual(current_dashboard.status_code, 200)
+        current_batches = [b["name"] for b in current_dashboard.json()["assigned_batches"]]
+        self.assertEqual(current_batches, ["Current Div"])
+
+
+class DashboardTodayUpdatesTests(TestCase):
+    def setUp(self):
+        self.today = timezone.localdate()
+        self.institute = Institute.objects.create(name="Updates Academy", code="updates")
+        self.year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2026-27",
+            start_date=self.today - timedelta(days=30),
+            end_date=self.today + timedelta(days=300),
+            is_active=True,
+        )
+        self.other_year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2025-26",
+            start_date=self.today - timedelta(days=400),
+            end_date=self.today - timedelta(days=31),
+            is_active=False,
+        )
+        self.teacher_user = User.objects.create_user(
+            username="updates-teacher",
+            password="pass",
+            first_name="Updates",
+            last_name="Teacher",
+        )
+        UserProfile.objects.create(
+            user=self.teacher_user,
+            institute=self.institute,
+            role=UserProfile.Role.TEACHER,
+        )
+        self.course_assigned = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="Class 10",
+        )
+        self.course_other = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="Class 9",
+        )
+        self.course_past = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.other_year,
+            name="Class 10",
+        )
+        self.assigned_batch = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="A",
+        )
+        self.assigned_batch.courses.add(self.course_assigned)
+        self.assigned_batch.teachers.add(self.teacher_user)
+
+        self.unassigned_batch = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="B",
+        )
+        self.unassigned_batch.courses.add(self.course_other)
+
+        self.past_batch = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.other_year,
+            name="Old-A",
+        )
+        self.past_batch.courses.add(self.course_past)
+        self.past_batch.teachers.add(self.teacher_user)
+
+    def _auth_headers(self):
+        return {"HTTP_AUTHORIZATION": f"Bearer {create_access_token(self.teacher_user)}"}
+
+    def _create_enrolled_student(
+        self,
+        *,
+        username,
+        first_name,
+        last_name,
+        admission_number,
+        roll_number,
+        batch,
+        course,
+        academic_year,
+        dob,
+        is_active=True,
+    ):
+        user = User.objects.create_user(
+            username=username,
+            password="pass",
+            first_name=first_name,
+            last_name=last_name,
+        )
+        UserProfile.objects.create(
+            user=user,
+            institute=self.institute,
+            role=UserProfile.Role.STUDENT_PARENT,
+        )
+        student = StudentProfile.objects.create(
+            institute=self.institute,
+            academic_year=academic_year,
+            user=user,
+            admission_number=admission_number,
+            roll_number=roll_number,
+            date_of_birth=dob,
+            is_active=is_active,
+        )
+        session = StudentAcademicSession.objects.create(
+            institute=self.institute,
+            student=student,
+            academic_year=academic_year,
+            admission_number=admission_number,
+        )
+        enrollment = StudentEnrollment.objects.create(
+            student=student,
+            academic_session=session,
+            batch=batch,
+        )
+        enrollment.courses.add(course)
+        return student
+
+    def test_empty_today_updates_return_empty_lists(self):
+        resp = self.client.get("/api/mobile/teacher/dashboard/", **self._auth_headers())
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        self.assertEqual(payload["today_birthdays"], [])
+        self.assertEqual(payload["today_notices"], [])
+
+    def test_today_birthdays_and_notices_scoped_to_allocated_classes_and_today(self):
+        dob_today = self.today.replace(year=max(self.today.year - 14, 2000))
+        other_day = self.today + timedelta(days=1)
+        if other_day.month == self.today.month and other_day.day == self.today.day:
+            other_day = self.today - timedelta(days=2)
+        dob_other_day = other_day.replace(year=max(other_day.year - 14, 2000))
+
+        self._create_enrolled_student(
+            username="bday-assigned",
+            first_name="Aarav",
+            last_name="Patel",
+            admission_number="B101",
+            roll_number="5",
+            batch=self.assigned_batch,
+            course=self.course_assigned,
+            academic_year=self.year,
+            dob=dob_today,
+        )
+        self._create_enrolled_student(
+            username="bday-unassigned",
+            first_name="Riya",
+            last_name="Verma",
+            admission_number="B102",
+            roll_number="6",
+            batch=self.unassigned_batch,
+            course=self.course_other,
+            academic_year=self.year,
+            dob=dob_today,
+        )
+        self._create_enrolled_student(
+            username="bday-inactive",
+            first_name="Inactive",
+            last_name="Student",
+            admission_number="B103",
+            roll_number="7",
+            batch=self.assigned_batch,
+            course=self.course_assigned,
+            academic_year=self.year,
+            dob=dob_today,
+            is_active=False,
+        )
+        self._create_enrolled_student(
+            username="other-day-student",
+            first_name="Not",
+            last_name="Birthday",
+            admission_number="B104",
+            roll_number="8",
+            batch=self.assigned_batch,
+            course=self.course_assigned,
+            academic_year=self.year,
+            dob=dob_other_day,
+        )
+        self._create_enrolled_student(
+            username="bday-past-year",
+            first_name="PastYear",
+            last_name="Student",
+            admission_number="B105",
+            roll_number="1",
+            batch=self.past_batch,
+            course=self.course_past,
+            academic_year=self.other_year,
+            dob=dob_today,
+        )
+
+        # Notice 1: Created & published today for allocated batch -> visible
+        allocated_notice = Notice.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            title="Class 10 PTM Today",
+            message="PTM at 3 PM",
+            audience=Notice.Audience.EVERYONE,
+            priority=Notice.Priority.IMPORTANT,
+            is_published=True,
+        )
+        allocated_notice.target_batches.add(self.assigned_batch)
+
+        # Notice 2: Published today for unassigned batch -> excluded
+        unassigned_notice = Notice.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            title="Class 9 Assembly",
+            message="Only Class 9",
+            audience=Notice.Audience.TEACHERS,
+            is_published=True,
+        )
+        unassigned_notice.target_batches.add(self.unassigned_batch)
+
+        # Notice 3: Scheduled yesterday -> excluded
+        yesterday_notice = Notice.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            title="Yesterday Update",
+            message="Old update",
+            audience=Notice.Audience.TEACHERS,
+            publish_at=timezone.now() - timedelta(days=1),
+            is_published=True,
+        )
+        yesterday_notice.target_batches.add(self.assigned_batch)
+
+        # Notice 4: Future scheduled -> excluded
+        future_notice = Notice.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            title="Tomorrow Update",
+            message="Future update",
+            audience=Notice.Audience.TEACHERS,
+            publish_at=timezone.now() + timedelta(days=1),
+            is_published=True,
+        )
+        future_notice.target_batches.add(self.assigned_batch)
+
+        resp = self.client.get("/api/mobile/teacher/dashboard/", **self._auth_headers())
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+
+        birthday_names = [item["name"] for item in payload["today_birthdays"]]
+        self.assertEqual(birthday_names, ["Aarav Patel"])
+        self.assertEqual(payload["today_birthdays"][0]["division_label"], "A (Class 10)")
+        self.assertEqual(payload["today_birthdays"][0]["roll_number"], "5")
+
+        reminder_names = [item["name"] for item in payload["birthday_reminders"]]
+        self.assertEqual(reminder_names, ["Aarav Patel", "Not Birthday"])
+        self.assertEqual(payload["birthday_reminders"][1]["birth_month"], dob_other_day.month)
+        self.assertEqual(payload["birthday_reminders"][1]["birth_day"], dob_other_day.day)
+        self.assertEqual(payload["academic_year_id"], self.year.pk)
+
+        notice_titles = [item["title"] for item in payload["today_notices"]]
+        self.assertEqual(notice_titles, ["Class 10 PTM Today"])
+        self.assertEqual(payload["today_notices"][0]["target_label"], "A (Class 10)")
+
+        # Switched past session shows only past session allocated birthdays & not current year notice.
+        past_resp = self.client.get(
+            f"/api/mobile/teacher/dashboard/?academic_year_id={self.other_year.pk}",
+            **self._auth_headers(),
+        )
+        self.assertEqual(past_resp.status_code, 200)
+        past_payload = past_resp.json()
+        self.assertEqual(
+            [item["name"] for item in past_payload["today_birthdays"]],
+            ["PastYear Student"],
+        )
+        self.assertEqual(past_payload["today_notices"], [])

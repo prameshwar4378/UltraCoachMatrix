@@ -1,0 +1,98 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Effective Permissions · {{ target_user.username }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.3/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{% static 'css/ucm-form-modal.css' %}?v=20261213-13">
+</head>
+<body class="ucm-modal-page" data-ucm-page-backdrop>
+<div class="ucm-modal-dialog is-lg" style="max-width: min(980px, 95vw);" data-ucm-page-dialog data-ucm-theme="blue">
+    <div class="ucm-modal-root" data-ucm-modal-root>
+        <div class="ucm-modal-head">
+            <div class="ucm-modal-head-copy">
+                <div class="ucm-modal-title-row">
+                    <span class="ucm-modal-badge" aria-hidden="true"><i class="bi bi-eye"></i></span>
+                    <h3 class="ucm-modal-title">{{ target_user.get_full_name|default:target_user.username }} — Access Summary</h3>
+                </div>
+                <p class="ucm-modal-subtitle">
+                    @{{ target_user.username }} · {{ role_label }} · {{ active_count }} / {{ total_feature_count }} features enabled
+                </p>
+            </div>
+            <a href="{% url 'institute_admin:user_list' %}" class="ucm-modal-close" aria-label="Close" title="Close">&#10005;</a>
+        </div>
+
+        <div class="ucm-modal-body" data-ucm-modal-scroll>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                {% if is_master_admin %}
+                    <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle px-3 py-2 rounded-pill">
+                        <i class="bi bi-shield-fill-check me-1"></i> Master Admin (Full Access)
+                    </span>
+                {% elif access_profile and access_profile.custom_role %}
+                    <span class="badge bg-indigo-subtle text-dark border px-3 py-2 rounded-pill" style="background:#eef2ff; border-color:#c7d2fe;">
+                        <i class="bi bi-diagram-2 me-1"></i> Role: {{ access_profile.custom_role.name }}
+                    </span>
+                    {% if access_profile.override_role_features %}
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2 rounded-pill">
+                            <i class="bi bi-sliders me-1"></i> Custom Override Active
+                        </span>
+                    {% else %}
+                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-2 rounded-pill">
+                            <i class="bi bi-link-45deg me-1"></i> Inheriting Role Template
+                        </span>
+                    {% endif %}
+                {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis border px-3 py-2 rounded-pill">
+                        Custom Per-User Permissions
+                    </span>
+                {% endif %}
+
+                {% if is_teaching_faculty %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2 rounded-pill">
+                        <i class="bi bi-person-workspace me-1"></i> Teaching Faculty (Appears in Academic Dropdowns)
+                    </span>
+                {% endif %}
+            </div>
+
+            <div class="row g-3">
+                {% for group in grouped_permissions %}
+                    <div class="col-md-6">
+                        <div class="card h-100 border rounded-4 shadow-sm">
+                            <div class="card-header bg-light border-bottom d-flex justify-content-between align-items-center py-2 px-3">
+                                <span class="fw-bold small"><i class="bi {{ group.icon }} me-1"></i> {{ group.label }}</span>
+                                <span class="badge bg-white text-dark border">{{ group.enabled_count }} / {{ group.features|length }}</span>
+                            </div>
+                            <div class="card-body p-2">
+                                {% for feat in group.features %}
+                                    <div class="d-flex align-items-start gap-2 p-2 rounded-3 {% if feat.enabled %}bg-success-subtle bg-opacity-25{% else %}opacity-50{% endif %} mb-1">
+                                        {% if feat.enabled %}
+                                            <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                                        {% else %}
+                                            <i class="bi bi-dash-circle text-muted mt-1"></i>
+                                        {% endif %}
+                                        <div>
+                                            <div class="fw-bold" style="font-size:.82rem;">{{ feat.label }}</div>
+                                            <div class="text-muted" style="font-size:.7rem;">{{ feat.key }}</div>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="ucm-modal-foot">
+            <a href="{% url 'institute_admin:user_update' target_profile.pk %}" class="btn btn-primary fw-bold px-3">
+                <i class="bi bi-pencil-square me-1"></i> Edit Access
+            </a>
+            <a href="{% url 'institute_admin:user_list' %}" class="ucm-btn-cancel ucm-modal-cancel">Close</a>
+        </div>
+    </div>
+</div>
+</body>
+</html>

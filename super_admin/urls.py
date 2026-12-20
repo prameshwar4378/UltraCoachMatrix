@@ -1,8 +1,12 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from . import views
 
 urlpatterns = [
+    path("home/", views.app_home, name="app_home"),
+    path("home/api/data/", views.app_home_data, name="app_home_data"),
+    path("home", RedirectView.as_view(pattern_name="app_home", permanent=False)),
     path("dashboard/", views.role_home, name="dashboard"),
     path("login/", views.RoleLoginView.as_view(), name="login"),
     path("logout/", views.RoleLogoutView.as_view(), name="logout"),

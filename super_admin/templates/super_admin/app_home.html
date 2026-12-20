@@ -1,0 +1,167 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home | {{ institute.name }} - UltraCoachMatrix</title>
+  <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+  <link rel="stylesheet" href="{% static 'css/ucm-home.css' %}?v=20261220-1">
+</head>
+<body>
+  <div class="hm-container" id="hmApp" data-api-url="{{ home_data_url }}">
+    <header class="hm-hero">
+      <div class="hm-brand">
+        <div class="hm-logo">
+          {% if institute.logo %}
+            <img src="{{ institute.logo.url }}" alt="{{ institute.name }}" loading="eager">
+          {% else %}
+            {{ institute.name|slice:":1"|upper }}
+          {% endif %}
+        </div>
+        <div class="hm-brand-meta">
+          <h1 class="hm-school-name">{{ institute.name }}</h1>
+          <p class="hm-greeting">{{ greeting }}, <strong>{{ user_display_name }}</strong> &middot; {{ today|date:"l, d F Y" }}</p>
+          <div class="hm-pills">
+            {% if academic_year %}
+              <span class="hm-pill">
+                <svg class="hm-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4H1z"/></svg>
+                Session {{ academic_year.name }}
+              </span>
+            {% endif %}
+            <span class="hm-pill">
+              <svg class="hm-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2a.5.5 0 0 0 0 1h3a.5.5 0 0 0 0-1h-3zM11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/><path d="M4.5 0A2.5 2.5 0 0 0 2 2.5V14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V2.5A2.5 2.5 0 0 0 11.5 0h-7zM3 2.5A1.5 1.5 0 0 1 4.5 1h7A1.5 1.5 0 0 1 13 2.5v10.795a4.2 4.2 0 0 0-.776-.492C11.392 12.387 10.063 12 8 12s-3.392.387-4.224.803a4.2 4.2 0 0 0-.776.492V2.5z"/></svg>
+              {{ user_role_label }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hm-hero-actions">
+        <a href="{{ dashboard_url }}" class="hm-btn-dashboard">
+          <span>Open Dashboard</span>
+          <svg class="hm-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0zM4.5 7.5a.5.5 0 0 0 0 1h5.793l-2.147 2.146a.5.5 0 0 0 .708.708l3-3a.5.5 0 0 0 0-.708l-3-3a.5.5 0 1 0-.708.708L10.293 7.5H4.5z"/></svg>
+        </a>
+        <form method="post" action="{% url 'logout' %}" style="margin:0;">
+          {% csrf_token %}
+          <button type="submit" class="hm-btn-logout">
+            <svg class="hm-svg" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M10 12.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 .5.5v2a.5.5 0 0 0 1 0v-2A1.5 1.5 0 0 0 9.5 2h-8A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h8a1.5 1.5 0 0 0 1.5-1.5v-2a.5.5 0 0 0-1 0v2z"/><path fill-rule="evenodd" d="M15.854 8.354a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708.708L14.293 7.5H5.5a.5.5 0 0 0 0 1h8.793l-2.147 2.146a.5.5 0 0 0 .708.708l3-3z"/></svg>
+            <span>Logout</span>
+          </button>
+        </form>
+      </div>
+    </header>
+
+    <div id="hmAlerts" aria-live="polite"></div>
+
+    <div class="hm-grid">
+      <section class="hm-card" aria-label="Official Notifications">
+        <div class="hm-card-head">
+          <div class="hm-card-title-wrap">
+            <div class="hm-card-icon hm-icon-blue">
+              <svg class="hm-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 2.5a1.5 1.5 0 0 1 3 0v11a1.5 1.5 0 0 1-3 0v-11zm-1 .724c-2.067.95-4.539 1.481-7 1.656v6.237a25.222 25.222 0 0 1 1.088.085c2.053.204 4.038.668 5.912 1.56V3.224zm-8 7.841V4.934c-.68.027-1.399.043-2.008.053A2.02 2.02 0 0 0 0 7v2c0 1.106.896 1.996 1.994 2.009a68.14 68.14 0 0 1 .496.008 64 64 0 0 1 1.51.048zm1.39 1.081c.285.021.569.047.85.078l.253 1.69a1 1 0 0 1-.983 1.187h-.548a1 1 0 0 1-.916-.599l-1.314-2.48a65.81 65.81 0 0 1 1.692.064c.327.017.65.037.966.06z"/></svg>
+            </div>
+            <div>
+              <h2 class="hm-card-title">Official Notifications</h2>
+              <p class="hm-card-sub">Board notifications, Government GR circulars &amp; software updates</p>
+            </div>
+          </div>
+          <div class="hm-head-right">
+            <span class="hm-badge hm-cat-GENERAL" id="hmNotifCount">Loading...</span>
+            <button type="button" class="hm-refresh-btn js-hm-refresh" title="Refresh data" aria-label="Refresh data">
+              <svg class="hm-svg" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1z"/><path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="hm-card-body">
+          <div class="hm-chips is-hidden" id="hmNotifTabs"></div>
+          <div id="hmNotifBody">
+            <div class="hm-skel-stack" aria-busy="true">
+              <div class="hm-skel-box"></div>
+              <div class="hm-skel-box"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="hm-card" aria-label="Student Birthdays">
+        <div class="hm-card-head">
+          <div class="hm-card-title-wrap">
+            <div class="hm-card-icon hm-icon-pink">
+              <svg class="hm-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5a2.5 2.5 0 0 1 5 0 2.5 2.5 0 0 1 5 0v.006c0 .07 0 .27-.038.494H15a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h2.038A2.968 2.968 0 0 1 3 2.506V2.5zm1.068.5H7v-.5a1.5 1.5 0 1 0-3 0c0 .085.002.274.045.43a.522.522 0 0 0 .023.07zM9 3h2.932a.56.56 0 0 0 .023-.07c.043-.156.045-.345.045-.43a1.5 1.5 0 0 0-3 0V3zm6 4v7.5a1.5 1.5 0 0 1-1.5 1.5H9V7h6zM2.5 16A1.5 1.5 0 0 1 1 14.5V7h6v9H2.5z"/></svg>
+            </div>
+            <div>
+              <h2 class="hm-card-title">Student Birthdays</h2>
+              <p class="hm-card-sub">All active students across the school</p>
+            </div>
+          </div>
+          <div class="hm-head-right">
+            <span class="hm-badge hm-cat-HOLIDAY_ALERT" id="hmBdayCount">Loading...</span>
+            <button type="button" class="hm-refresh-btn js-hm-refresh" title="Refresh data" aria-label="Refresh data">
+              <svg class="hm-svg" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1z"/><path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="hm-card-body">
+          <div class="hm-chips" id="hmBdayTabs"></div>
+          <div id="hmBdayBody">
+            <div class="hm-skel-stack" aria-busy="true">
+              <div class="hm-skel-box hm-skel-row"></div>
+              <div class="hm-skel-box hm-skel-row"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="hm-card hm-mt is-hidden" id="hmNoticesSection" aria-label="Latest School Notices">
+      <div class="hm-card-head">
+        <div class="hm-card-title-wrap">
+          <div class="hm-card-icon hm-icon-teal">
+            <svg class="hm-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 10.5a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1h-2a.5.5 0 0 1-.5-.5zm0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5zm0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5zm0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5z"/><path d="M3 0h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-1h1v1a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v1H1V2a2 2 0 0 1 2-2z"/></svg>
+          </div>
+          <div>
+            <h2 class="hm-card-title">Recent School Notices</h2>
+            <p class="hm-card-sub">Internal notices published by {{ institute.name }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="hm-card-body">
+        <div class="hm-notices-grid" id="hmNoticesGrid"></div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="hm-footer">
+    <div class="hm-footer-inner">
+      <span>&copy; <strong>UltraCoachMatrix</strong> &middot; Developed by ULTOXY TECHNOLOGIES</span>
+      <div class="hm-footer-links">
+        <a href="{{ app_download_url }}">Download Mobile Apps</a>
+        <a href="{{ support_url }}">Support</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="hm-modal-backdrop" id="hmNotifModal" role="dialog" aria-modal="true" aria-labelledby="hmNotifModalTitle">
+    <div class="hm-modal">
+      <div class="hm-modal-head">
+        <div>
+          <h3 id="hmNotifModalTitle">Notification Details</h3>
+          <div class="hm-modal-meta" id="hmNotifModalMeta"></div>
+        </div>
+        <button type="button" class="hm-modal-close" id="hmNotifModalClose" aria-label="Close">&times;</button>
+      </div>
+      <div class="hm-modal-body" id="hmNotifModalBody"></div>
+      <div class="hm-modal-foot">
+        <a id="hmNotifModalPdf" href="#" target="_blank" rel="noopener" class="hm-act-btn hm-act-pdf is-hidden">Download PDF</a>
+        <a id="hmNotifModalLink" href="#" target="_blank" rel="noopener noreferrer" class="hm-act-btn hm-act-link is-hidden">Open Link</a>
+        <button type="button" class="hm-act-btn" id="hmNotifModalCloseBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{% static 'js/ucm-home.js' %}?v=20261220-1" defer></script>
+</body>
+</html>

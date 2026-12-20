@@ -1,817 +1,2341 @@
 {% extends "institute_admin/base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Security Settings{% endblock title %}
 
 {% block content %}
 <style>
-    .security-page {
-        --ink:#0f172a;
-        --muted:#64748b;
-        --line:#e2e8f0;
-        --soft:#f8fafc;
-        --primary:#4f46e5;
-        --primary-dark:#3730a3;
-        --danger:#dc2626;
-        --success:#16a34a;
-        --warning:#f59e0b;
-        --radius:18px;
-        --shadow:0 18px 45px rgba(15,23,42,.08);
-        color:var(--ink);
+    .sec-page {
+        --sec-ink: #0f172a;
+        --sec-muted: #64748b;
+        --sec-line: #e2e8f0;
+        --sec-surface: #ffffff;
+        --sec-soft: #f8fafc;
+        --sec-primary: #4f46e5;
+        --sec-primary-dark: #3730a3;
+        --sec-primary-soft: #eef2ff;
+        --sec-success: #059669;
+        --sec-success-bg: #ecfdf5;
+        --sec-warning: #d97706;
+        --sec-warning-bg: #fffbeb;
+        --sec-danger: #dc2626;
+        --sec-danger-bg: #fef2f2;
+        --sec-radius: 16px;
+        --sec-shadow: 0 10px 28px rgba(15, 23, 42, 0.055);
+        color: var(--sec-ink);
+        padding-bottom: 36px;
     }
 
-    .security-page * {
-        box-sizing:border-box;
+    .sec-page *,
+    .sec-page *::before,
+    .sec-page *::after {
+        box-sizing: border-box;
     }
 
-    .security-hero {
-        position:relative;
-        overflow:hidden;
-        border-radius:24px;
-        padding:28px;
-        margin-bottom:22px;
+    /* Compact Studio Hero */
+    .sec-hero {
+        position: relative;
+        overflow: hidden;
+        border-radius: 18px;
+        padding: 18px 24px;
+        margin-bottom: 16px;
         background:
-            radial-gradient(circle at top right, rgba(99,102,241,.32), transparent 34%),
-            linear-gradient(135deg, #111827 0%, #312e81 48%, #4f46e5 100%);
-        box-shadow:var(--shadow);
-        color:#fff;
+            radial-gradient(circle at 92% 18%, rgba(129, 140, 248, 0.32), transparent 38%),
+            linear-gradient(135deg, #0f172a 0%, #312e81 52%, #4f46e5 100%);
+        box-shadow: 0 14px 30px rgba(49, 46, 129, 0.2);
+        color: #ffffff;
     }
 
-    .security-hero::before {
-        content:"";
-        position:absolute;
-        inset:auto -70px -90px auto;
-        width:250px;
-        height:250px;
-        border-radius:50%;
-        background:rgba(255,255,255,.12);
+    .sec-hero::after {
+        content: "";
+        position: absolute;
+        right: -55px;
+        bottom: -75px;
+        width: 210px;
+        height: 210px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.08);
+        pointer-events: none;
     }
 
-    .security-hero-content {
-        position:relative;
-        z-index:1;
-        display:flex;
-        justify-content:space-between;
-        align-items:flex-start;
-        gap:18px;
-        flex-wrap:wrap;
+    .sec-hero-inner {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
     }
 
-    .security-hero h1 {
-        margin:0;
-        font-size:clamp(1.55rem, 3vw, 2.3rem);
-        font-weight:900;
-        letter-spacing:-.04em;
+    .sec-breadcrumb {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.74);
+        margin-bottom: 6px;
+        list-style: none;
+        padding: 0;
     }
 
-    .security-hero p {
-        max-width:620px;
-        margin:9px 0 0;
-        color:rgba(255,255,255,.78);
-        font-size:.96rem;
+    .sec-breadcrumb a {
+        color: rgba(255, 255, 255, 0.88);
+        text-decoration: none;
     }
 
-    .security-hero-badge {
-        display:inline-flex;
-        align-items:center;
-        gap:8px;
-        padding:10px 14px;
-        border:1px solid rgba(255,255,255,.22);
-        border-radius:999px;
-        background:rgba(255,255,255,.12);
-        backdrop-filter:blur(12px);
-        font-weight:800;
-        white-space:nowrap;
+    .sec-breadcrumb a:hover {
+        text-decoration: underline;
     }
 
-    .security-page .breadcrumb {
-        margin-top:14px;
-        margin-bottom:0;
+    .sec-hero-title-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
     }
 
-    .security-page .breadcrumb a,
-    .security-page .breadcrumb .active {
-        color:rgba(255,255,255,.85);
+    .sec-hero h1 {
+        margin: 0;
+        font-size: clamp(1.32rem, 2.2vw, 1.72rem);
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        color: #ffffff;
     }
 
-    .security-summary {
-        display:grid;
-        grid-template-columns:repeat(3,minmax(0,1fr));
-        gap:16px;
-        margin-bottom:20px;
+    .sec-help-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.36);
+        background: rgba(255, 255, 255, 0.14);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.78rem;
+        font-weight: 800;
+        cursor: pointer;
+        transition: 0.18s ease;
     }
 
-    .security-card,
-    .security-panel {
-        background:rgba(255,255,255,.95);
-        border:1px solid rgba(226,232,240,.9);
-        border-radius:var(--radius);
-        box-shadow:0 14px 34px rgba(15,23,42,.06);
+    .sec-help-btn:hover {
+        background: rgba(255, 255, 255, 0.28);
+        transform: scale(1.06);
     }
 
-    .security-card {
-        position:relative;
-        overflow:hidden;
-        padding:22px;
-        transition:.25s ease;
+    .sec-hero p {
+        margin: 4px 0 0;
+        max-width: 640px;
+        color: rgba(255, 255, 255, 0.82);
+        font-size: 0.86rem;
+        line-height: 1.45;
     }
 
-    .security-card:hover {
-        transform:translateY(-4px);
-        box-shadow:var(--shadow);
+    .sec-hero-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
     }
 
-    .security-card::after {
-        content:"";
-        position:absolute;
-        right:-30px;
-        top:-30px;
-        width:100px;
-        height:100px;
-        border-radius:50%;
-        background:rgba(79,70,229,.1);
+    .sec-hero-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(8px);
+        color: #ffffff;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: 0.18s ease;
     }
 
-    .security-card-icon {
-        width:44px;
-        height:44px;
-        display:grid;
-        place-items:center;
-        border-radius:14px;
-        background:linear-gradient(135deg, rgba(79,70,229,.16), rgba(14,165,233,.12));
-        color:var(--primary);
-        font-size:1.25rem;
-        margin-bottom:15px;
+    .sec-hero-pill:hover {
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
     }
 
-    .security-label {
-        color:var(--muted);
-        font-size:.74rem;
-        font-weight:900;
-        text-transform:uppercase;
-        letter-spacing:.08em;
+    .sec-live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #34d399;
+        box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.28);
     }
 
-    .security-value {
-        margin-top:7px;
-        color:var(--ink);
-        font-size:1.65rem;
-        line-height:1;
-        font-weight:950;
-        letter-spacing:-.04em;
+    /* Compact 4-Tile KPI Strip */
+    .sec-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
     }
 
-    .security-grid {
-        display:grid;
-        grid-template-columns:minmax(310px,.85fr) minmax(0,1.3fr);
-        gap:20px;
-        align-items:start;
+    .sec-kpi-card {
+        background: var(--sec-surface);
+        border: 1px solid var(--sec-line);
+        border-radius: 14px;
+        padding: 13px 15px;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.035);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+        min-width: 0;
     }
 
-    .security-panel {
-        padding:22px;
-        margin-bottom:20px;
+    .sec-kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--sec-shadow);
     }
 
-    .panel-header {
-        display:flex;
-        align-items:flex-start;
-        justify-content:space-between;
-        gap:14px;
-        margin-bottom:18px;
+    .sec-kpi-icon {
+        width: 42px;
+        height: 42px;
+        flex: 0 0 42px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        font-size: 1.15rem;
     }
 
-    .panel-title-wrap {
-        display:flex;
-        gap:12px;
-        align-items:flex-start;
+    .sec-kpi-icon.is-emerald { background: #ecfdf5; color: #059669; }
+    .sec-kpi-icon.is-amber { background: #fffbeb; color: #d97706; }
+    .sec-kpi-icon.is-indigo { background: #eef2ff; color: #4f46e5; }
+    .sec-kpi-icon.is-violet { background: #f5f3ff; color: #7c3aed; }
+
+    .sec-kpi-body {
+        min-width: 0;
+        flex: 1;
     }
 
-    .panel-icon {
-        width:42px;
-        height:42px;
-        flex:0 0 42px;
-        display:grid;
-        place-items:center;
-        border-radius:14px;
-        background:#eef2ff;
-        color:var(--primary);
-        font-size:1.15rem;
+    .sec-kpi-label {
+        font-size: 0.7rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--sec-muted);
     }
 
-    .security-panel h2 {
-        margin:0;
-        color:var(--ink);
-        font-size:1.08rem;
-        font-weight:900;
-        letter-spacing:-.02em;
+    .sec-kpi-value {
+        margin-top: 2px;
+        font-size: 1.38rem;
+        font-weight: 850;
+        line-height: 1.15;
+        color: var(--sec-ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
-    .security-panel p {
-        margin:5px 0 0;
-        color:var(--muted);
-        font-size:.92rem;
-        line-height:1.55;
+    .sec-kpi-sub {
+        margin-top: 2px;
+        font-size: 0.74rem;
+        color: var(--sec-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
-    .security-field {
-        margin-bottom:15px;
+    /* Quick Steps Bar */
+    .sec-steps-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+        margin-bottom: 16px;
+        background: var(--sec-surface);
+        border: 1px solid var(--sec-line);
+        border-radius: 12px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.025);
     }
 
-    .security-field label {
-        display:block;
-        margin-bottom:7px;
-        color:#334155;
-        font-weight:800;
-        font-size:.88rem;
+    .sec-steps-list {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
     }
 
-    .security-field input,
-    .security-field select,
-    .security-field textarea {
-        width:100%;
-        min-height:44px;
-        border:1px solid #dbe4f0;
-        border-radius:12px;
-        padding:10px 13px;
-        background:#fff;
-        color:var(--ink);
-        outline:none;
-        transition:.2s ease;
+    .sec-step-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #334155;
+        font-size: 0.76rem;
+        font-weight: 700;
+        text-decoration: none;
+        transition: 0.16s ease;
     }
 
-    .security-field input:focus,
-    .security-field select:focus,
-    .security-field textarea:focus {
-        border-color:var(--primary);
-        box-shadow:0 0 0 4px rgba(79,70,229,.12);
+    .sec-step-chip:hover {
+        background: var(--sec-primary-soft);
+        border-color: #c7d2fe;
+        color: var(--sec-primary-dark);
     }
 
-    .security-field ul.errorlist {
-        margin:7px 0 0;
-        padding:0;
-        list-style:none;
-        color:#b91c1c;
-        font-size:.83rem;
-        font-weight:700;
+    .sec-step-num {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--sec-primary);
+        color: #ffffff;
+        font-size: 0.68rem;
+        font-weight: 800;
+        display: inline-grid;
+        place-items: center;
     }
 
-    .security-button {
-        display:inline-flex;
-        align-items:center;
-        justify-content:center;
-        gap:8px;
-        min-height:42px;
-        padding:10px 16px;
-        border:0;
-        border-radius:12px;
-        background:linear-gradient(135deg, var(--primary), #7c3aed);
-        color:#fff;
-        font-weight:900;
-        cursor:pointer;
-        box-shadow:0 12px 22px rgba(79,70,229,.22);
-        transition:.22s ease;
+    .sec-guide-trigger {
+        border: 0;
+        background: transparent;
+        color: var(--sec-primary);
+        font-size: 0.78rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+        padding: 4px 6px;
+        border-radius: 8px;
     }
 
-    .security-button:hover {
-        transform:translateY(-2px);
-        box-shadow:0 16px 28px rgba(79,70,229,.28);
+    .sec-guide-trigger:hover {
+        background: var(--sec-primary-soft);
     }
 
-    .security-button.secondary {
-        border:1px solid rgba(220,38,38,.25);
-        background:#fff;
-        color:#b91c1c;
-        box-shadow:none;
+    /* Main Proportional Workspace Grid */
+    .sec-workspace-grid {
+        display: grid;
+        grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
+        gap: 18px;
+        align-items: stretch;
+        margin-bottom: 18px;
     }
 
-    .security-button.secondary:hover {
-        background:#fef2f2;
+    .sec-workspace-grid > .sec-panel {
+        display: flex;
+        flex-direction: column;
     }
 
-    .security-note {
-        margin-top:15px;
-        padding:14px;
-        border:1px solid #e2e8f0;
-        border-radius:14px;
-        background:linear-gradient(135deg, #f8fafc, #ffffff);
-        color:#475569;
-        font-size:.88rem;
-        line-height:1.55;
+    .sec-workspace-grid > .sec-panel .sec-inline-note {
+        margin-top: auto;
+        padding-top: 9px;
     }
 
-    .browser-reset-card {
-        margin-top:16px;
-        padding:16px;
-        border:1px solid rgba(245,158,11,.28);
-        border-radius:16px;
-        background:linear-gradient(135deg, #fffbeb, #ffffff);
+    .sec-hygiene-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 18px;
     }
 
-    .browser-reset-card strong {
-        display:block;
-        color:#92400e;
-        font-weight:950;
-        margin-bottom:5px;
+    .sec-hygiene-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0;
     }
 
-    .browser-reset-card p {
-        margin:0 0 12px;
-        color:#64748b;
-        font-size:.88rem;
-        line-height:1.55;
+    .sec-panel {
+        background: var(--sec-surface);
+        border: 1px solid var(--sec-line);
+        border-radius: var(--sec-radius);
+        box-shadow: var(--sec-shadow);
+        padding: 18px 20px;
+        min-width: 0;
     }
 
-    .browser-reset-status {
-        display:none;
-        margin-top:10px;
-        color:#92400e;
-        font-size:.83rem;
-        font-weight:900;
+    .sec-panel-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
     }
 
-    .browser-reset-status.show {
-        display:block;
+    .sec-panel-title-wrap {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        min-width: 0;
     }
 
-    .security-table-wrap {
-        width:100%;
-        overflow-x:auto;
-        border:1px solid #e5edf7;
-        border-radius:16px;
+    .sec-panel-icon {
+        width: 38px;
+        height: 38px;
+        flex: 0 0 38px;
+        border-radius: 11px;
+        background: var(--sec-primary-soft);
+        color: var(--sec-primary);
+        display: grid;
+        place-items: center;
+        font-size: 1.05rem;
     }
 
-    .security-table {
-        width:100%;
-        border-collapse:separate;
-        border-spacing:0;
-        min-width:720px;
+    .sec-panel-icon.is-amber { background: #fffbeb; color: #d97706; }
+    .sec-panel-icon.is-slate { background: #f1f5f9; color: #334155; }
+
+    .sec-panel-kicker {
+        display: inline-block;
+        font-size: 0.68rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--sec-primary);
+        margin-bottom: 1px;
     }
 
-    .security-table th,
-    .security-table td {
-        padding:14px 15px;
-        border-bottom:1px solid #edf2f7;
-        text-align:left;
-        vertical-align:middle;
+    .sec-panel h2 {
+        margin: 0;
+        font-size: 1.03rem;
+        font-weight: 850;
+        letter-spacing: -0.02em;
+        color: var(--sec-ink);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
     }
 
-    .security-table th {
-        position:sticky;
-        top:0;
-        background:#f8fafc;
-        color:#475569;
-        font-size:.72rem;
-        text-transform:uppercase;
-        letter-spacing:.08em;
-        font-weight:950;
-        z-index:1;
+    .sec-panel-sub {
+        margin: 3px 0 0;
+        color: var(--sec-muted);
+        font-size: 0.82rem;
+        line-height: 1.42;
     }
 
-    .security-table tr:last-child td {
-        border-bottom:0;
+    .sec-count-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: #eef2ff;
+        color: #3730a3;
+        font-size: 0.72rem;
+        font-weight: 800;
     }
 
-    .security-table tbody tr {
-        transition:.18s ease;
+    /* Update Password Form */
+    .sec-alert-errors {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        font-size: 0.8rem;
+        font-weight: 700;
+        margin-bottom: 12px;
     }
 
-    .security-table tbody tr:hover {
-        background:#fafbff;
+    .sec-field {
+        margin-bottom: 12px;
     }
 
-    .security-status {
-        display:inline-flex;
-        align-items:center;
-        gap:6px;
-        padding:6px 10px;
-        border-radius:999px;
-        font-size:.78rem;
-        font-weight:900;
-        white-space:nowrap;
+    .sec-field label {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 0.8rem;
+        font-weight: 800;
+        color: #334155;
     }
 
-    .security-status.active {
-        background:#dcfce7;
-        color:#166534;
+    .sec-pass-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
     }
 
-    .security-status.inactive {
-        background:#fee2e2;
-        color:#991b1b;
+    .sec-pass-wrap input {
+        width: 100%;
+        height: 40px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 8px 40px 8px 12px;
+        font-size: 0.87rem;
+        color: var(--sec-ink);
+        background: #ffffff;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        outline: none;
     }
 
-    .security-link {
-        color:var(--primary);
-        font-weight:900;
-        text-decoration:none;
+    .sec-pass-wrap input:focus {
+        border-color: var(--sec-primary);
+        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
     }
 
-    .security-link:hover {
-        text-decoration:underline;
+    .sec-pass-toggle {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 28px;
+        height: 28px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: #64748b;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition: 0.16s ease;
     }
 
-    .security-sessions {
-        margin-top:0;
+    .sec-pass-toggle:hover {
+        background: #f1f5f9;
+        color: var(--sec-ink);
     }
 
-    .device-name {
-        display:flex;
-        align-items:center;
-        flex-wrap:wrap;
-        gap:8px;
-        color:var(--ink);
-        font-weight:950;
+    .sec-field ul.errorlist {
+        margin: 5px 0 0;
+        padding: 0;
+        list-style: none;
+        color: #b91c1c;
+        font-size: 0.77rem;
+        font-weight: 700;
     }
 
-    .device-meta {
-        margin-top:4px;
-        color:var(--muted);
-        font-size:.84rem;
+    .sec-pass-meter {
+        margin: 2px 0 14px;
+        padding: 10px 12px;
+        border-radius: 11px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
     }
 
-    .current-device {
-        display:inline-flex;
-        padding:4px 9px;
-        border-radius:999px;
-        background:#dcfce7;
-        color:#166534;
-        font-size:.7rem;
-        font-weight:950;
+    .sec-pass-meter-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: #475569;
+        margin-bottom: 6px;
     }
 
-    .session-signout {
-        display:inline-flex;
-        align-items:center;
-        justify-content:center;
-        padding:8px 12px;
-        border:1px solid rgba(220,38,38,.28);
-        border-radius:10px;
-        background:#fff;
-        color:#b91c1c;
-        font-size:.8rem;
-        font-weight:900;
-        cursor:pointer;
-        white-space:nowrap;
-        transition:.2s ease;
+    .sec-meter-track {
+        height: 5px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+        margin-bottom: 8px;
     }
 
-    .session-signout:hover {
-        background:#fef2f2;
-        transform:translateY(-1px);
+    .sec-meter-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: #94a3b8;
+        transition: width 0.22s ease, background-color 0.22s ease;
     }
 
-    .user-cell strong {
-        display:block;
-        color:var(--ink);
-        font-weight:950;
+    .sec-pass-rules {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
     }
 
-    .user-cell small {
-        color:var(--muted);
-        font-weight:700;
+    .sec-pass-rule {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.71rem;
+        font-weight: 700;
+        color: #64748b;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        padding: 2px 8px;
+        transition: 0.16s ease;
     }
 
-    .danger-panel {
-        border-color:rgba(220,38,38,.16);
-        background:linear-gradient(135deg, #fff, #fff7f7);
+    .sec-pass-rule.is-met {
+        color: #065f46;
+        background: #ecfdf5;
+        border-color: #a7f3d0;
     }
 
-    @media(max-width:992px) {
-        .security-grid {
-            grid-template-columns:1fr;
+    .sec-btn-primary {
+        width: 100%;
+        min-height: 41px;
+        border: 0;
+        border-radius: 10px;
+        padding: 9px 16px;
+        background: linear-gradient(135deg, #4f46e5, #4338ca);
+        color: #ffffff;
+        font-size: 0.87rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        box-shadow: 0 8px 18px rgba(79, 70, 229, 0.22);
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .sec-btn-primary:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 12px 22px rgba(79, 70, 229, 0.28);
+    }
+
+    .sec-inline-note {
+        margin-top: 10px;
+        padding: 9px 11px;
+        border-radius: 10px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        font-size: 0.76rem;
+        line-height: 1.45;
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+    }
+
+    /* Maintenance / Browser Actions */
+    .sec-action-box {
+        padding: 13px 14px;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        background: #fafbfc;
+    }
+
+    .sec-action-box + .sec-action-box {
+        margin-top: 10px;
+    }
+
+    .sec-action-box.is-amber {
+        border-color: rgba(245, 158, 11, 0.32);
+        background: linear-gradient(135deg, #fffdf5, #ffffff);
+    }
+
+    .sec-action-box-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 4px;
+    }
+
+    .sec-action-box-head strong {
+        font-size: 0.85rem;
+        font-weight: 850;
+        color: var(--sec-ink);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .sec-action-box p {
+        margin: 0 0 10px;
+        font-size: 0.77rem;
+        color: var(--sec-muted);
+        line-height: 1.45;
+    }
+
+    .sec-btn-outline-danger,
+    .sec-btn-outline-amber {
+        width: 100%;
+        min-height: 37px;
+        border-radius: 9px;
+        padding: 7px 12px;
+        font-size: 0.81rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        cursor: pointer;
+        transition: 0.16s ease;
+    }
+
+    .sec-btn-outline-danger {
+        border: 1px solid #fecaca;
+        background: #ffffff;
+        color: #b91c1c;
+    }
+
+    .sec-btn-outline-danger:hover {
+        background: #fef2f2;
+        border-color: #f87171;
+    }
+
+    .sec-btn-outline-amber {
+        border: 1px solid #fcd34d;
+        background: #ffffff;
+        color: #92400e;
+    }
+
+    .sec-btn-outline-amber:hover {
+        background: #fffbeb;
+        border-color: #f59e0b;
+    }
+
+    .sec-reset-status {
+        display: none;
+        margin-top: 8px;
+        color: #92400e;
+        font-size: 0.76rem;
+        font-weight: 800;
+    }
+
+    .sec-reset-status.show {
+        display: block;
+    }
+
+    /* Toolbar for Tables */
+    .sec-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 10px 12px;
+        margin-bottom: 12px;
+        border-radius: 12px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+    }
+
+    .sec-filter-pills {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 9px;
+        padding: 3px;
+        flex-wrap: wrap;
+    }
+
+    .sec-pill-btn {
+        border: 0;
+        background: transparent;
+        color: #475569;
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 5px 10px;
+        border-radius: 7px;
+        cursor: pointer;
+        transition: 0.15s ease;
+        white-space: nowrap;
+    }
+
+    .sec-pill-btn:hover {
+        color: var(--sec-primary);
+    }
+
+    .sec-pill-btn.is-active {
+        background: var(--sec-primary);
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+    }
+
+    .sec-toolbar-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        flex: 1;
+        justify-content: flex-end;
+    }
+
+    .sec-search-box {
+        position: relative;
+        min-width: 190px;
+        flex: 1 1 200px;
+        max-width: 280px;
+    }
+
+    .sec-search-box i {
+        position: absolute;
+        left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 0.82rem;
+        pointer-events: none;
+    }
+
+    .sec-search-box input {
+        width: 100%;
+        height: 35px;
+        padding: 6px 10px 6px 30px;
+        border: 1px solid #cbd5e1;
+        border-radius: 9px;
+        background: #ffffff;
+        color: var(--sec-ink);
+        font-size: 0.81rem;
+        outline: none;
+        transition: 0.16s ease;
+    }
+
+    .sec-search-box input:focus {
+        border-color: var(--sec-primary);
+        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+    }
+
+    .sec-select {
+        height: 35px;
+        padding: 4px 28px 4px 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 9px;
+        background-color: #ffffff;
+        color: #334155;
+        font-size: 0.79rem;
+        font-weight: 700;
+        outline: none;
+        cursor: pointer;
+    }
+
+    .sec-select:focus {
+        border-color: var(--sec-primary);
+        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+    }
+
+    /* Clean SaaS Tables */
+    .sec-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background: #ffffff;
+    }
+
+    .sec-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0;
+    }
+
+    .sec-table thead th {
+        padding: 10px 13px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        color: #475569;
+        font-size: 0.7rem;
+        font-weight: 850;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+        text-align: left;
+    }
+
+    .sec-table thead th.text-end,
+    .sec-table tbody td.text-end {
+        text-align: right;
+    }
+
+    .sec-table tbody td {
+        padding: 10px 13px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+        font-size: 0.84rem;
+        color: #1e293b;
+    }
+
+    .sec-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .sec-table tbody tr:hover {
+        background: #fafbff;
+    }
+
+    .sec-table tbody tr.is-row-hidden {
+        display: none !important;
+    }
+
+    .sec-device-cell {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 175px;
+    }
+
+    .sec-device-ico {
+        width: 34px;
+        height: 34px;
+        flex: 0 0 34px;
+        border-radius: 10px;
+        background: #f1f5f9;
+        color: #475569;
+        display: grid;
+        place-items: center;
+        font-size: 0.98rem;
+    }
+
+    .sec-device-ico.is-current {
+        background: #ecfdf5;
+        color: #059669;
+    }
+
+    .sec-device-title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        font-weight: 800;
+        color: var(--sec-ink);
+        line-height: 1.25;
+    }
+
+    .sec-device-meta {
+        font-size: 0.75rem;
+        color: var(--sec-muted);
+        margin-top: 2px;
+    }
+
+    .sec-badge-current {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: #dcfce7;
+        color: #166534;
+        font-size: 0.67rem;
+        font-weight: 850;
+    }
+
+    .sec-ip-chip {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 7px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #334155;
+        font-size: 0.77rem;
+        font-weight: 700;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        white-space: nowrap;
+    }
+
+    .sec-dt {
+        font-size: 0.8rem;
+        color: #334155;
+        white-space: nowrap;
+    }
+
+    .sec-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .sec-status-pill .sec-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+    }
+
+    .sec-status-pill.is-active {
+        background: #ecfdf5;
+        color: #065f46;
+    }
+
+    .sec-status-pill.is-active .sec-dot {
+        background: #10b981;
+    }
+
+    .sec-status-pill.is-inactive {
+        background: #fef2f2;
+        color: #991b1b;
+    }
+
+    .sec-status-pill.is-inactive .sec-dot {
+        background: #ef4444;
+    }
+
+    .sec-btn-row-signout {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 10px;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #b91c1c;
+        font-size: 0.76rem;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: 0.16s ease;
+    }
+
+    .sec-btn-row-signout:hover {
+        background: #fef2f2;
+        border-color: #f87171;
+    }
+
+    .sec-btn-header-signout {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border: 1px solid #fecaca;
+        border-radius: 9px;
+        background: #fef2f2;
+        color: #b91c1c;
+        font-size: 0.77rem;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: 0.16s ease;
+    }
+
+    .sec-btn-header-signout:hover {
+        background: #fee2e2;
+    }
+
+    /* User Directory Cells */
+    .sec-user-cell {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 185px;
+    }
+
+    .sec-user-avatar {
+        width: 34px;
+        height: 34px;
+        flex: 0 0 34px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #eef2ff, #e0e7ff);
+        color: #3730a3;
+        font-size: 0.84rem;
+        font-weight: 850;
+        display: grid;
+        place-items: center;
+    }
+
+    .sec-user-avatar.is-inactive {
+        background: #f1f5f9;
+        color: #64748b;
+    }
+
+    .sec-user-name {
+        font-weight: 800;
+        color: var(--sec-ink);
+        line-height: 1.2;
+    }
+
+    .sec-user-handle {
+        font-size: 0.74rem;
+        color: var(--sec-muted);
+        font-weight: 600;
+    }
+
+    .sec-role-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 9px;
+        border-radius: 7px;
+        background: #f1f5f9;
+        color: #334155;
+        font-size: 0.75rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .sec-btn-link-manage {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 12px;
+        border-radius: 9px;
+        border: 1px solid #c7d2fe;
+        background: #eef2ff;
+        color: #3730a3;
+        font-size: 0.78rem;
+        font-weight: 800;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: 0.16s ease;
+    }
+
+    .sec-btn-link-manage:hover {
+        background: #e0e7ff;
+        color: #312e81;
+    }
+
+    /* Pagination Footer */
+    .sec-pagination-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+    }
+
+    .sec-pagination-info {
+        font-size: 0.77rem;
+        font-weight: 700;
+        color: var(--sec-muted);
+    }
+
+    .sec-pagination-btns {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+    }
+
+    .sec-page-btn {
+        min-width: 32px;
+        height: 32px;
+        padding: 0 9px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.77rem;
+        font-weight: 750;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: 0.15s ease;
+    }
+
+    .sec-page-btn:hover:not(:disabled) {
+        border-color: var(--sec-primary);
+        color: var(--sec-primary);
+    }
+
+    .sec-page-btn.is-active {
+        background: var(--sec-primary);
+        border-color: var(--sec-primary);
+        color: #ffffff;
+    }
+
+    .sec-page-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    .sec-empty-cell {
+        text-align: center !important;
+        padding: 26px 16px !important;
+        color: var(--sec-muted) !important;
+    }
+
+    .sec-modal .modal-header {
+        background: linear-gradient(135deg, #1e1b4b, #4338ca);
+        color: #ffffff;
+        border-bottom: 0;
+        padding: 15px 20px;
+    }
+
+    .sec-modal .btn-close {
+        filter: invert(1) brightness(1.8);
+    }
+
+    /* Responsive Tablet & Laptop Breakpoints */
+    @media (max-width: 1120px) {
+        .sec-workspace-grid {
+            grid-template-columns: 1fr;
         }
     }
 
-    @media(max-width:768px) {
-        .security-hero {
-            padding:22px;
-            border-radius:18px;
+    @media (max-width: 991px) {
+        .sec-kpi-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
-        .security-summary {
-            grid-template-columns:1fr;
-        }
-
-        .security-panel {
-            padding:18px;
-        }
-
-        .panel-header {
-            flex-direction:column;
+        .sec-hygiene-grid {
+            grid-template-columns: 1fr;
         }
     }
 
-    @media(max-width:520px) {
-        .security-hero-badge {
-            width:100%;
-            justify-content:center;
+    /* Responsive Mobile Card Tables */
+    @media (max-width: 767px) {
+        .sec-hero {
+            padding: 16px;
+            border-radius: 14px;
         }
 
-        .security-button,
-        .security-button.secondary {
-            width:100%;
+        .sec-panel {
+            padding: 15px;
+            border-radius: 14px;
+        }
+
+        .sec-toolbar-right {
+            width: 100%;
+            justify-content: stretch;
+        }
+
+        .sec-search-box {
+            max-width: none;
+            flex: 1 1 100%;
+        }
+
+        .sec-table-wrap {
+            border: 0;
+            background: transparent;
+            overflow: visible;
+        }
+
+        .sec-table thead {
+            display: none;
+        }
+
+        .sec-table,
+        .sec-table tbody,
+        .sec-table tr,
+        .sec-table td {
+            display: block;
+            width: 100%;
+        }
+
+        .sec-table tbody tr {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+        }
+
+        .sec-table tbody tr:last-child {
+            margin-bottom: 0;
+        }
+
+        .sec-table tbody td {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 6px 0;
+            border-bottom: 1px dashed #e2e8f0;
+            text-align: right !important;
+        }
+
+        .sec-table tbody td:first-child {
+            text-align: left !important;
+            padding-top: 2px;
+            padding-bottom: 8px;
+        }
+
+        .sec-table tbody td:last-child {
+            border-bottom: 0;
+            padding-bottom: 2px;
+        }
+
+        .sec-table tbody td:not([colspan]):not(:first-child)::before {
+            content: attr(data-label);
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--sec-muted);
+            text-align: left;
+            flex-shrink: 0;
+        }
+
+        .sec-table tbody td.sec-primary-cell::before {
+            display: none;
+        }
+
+        .sec-table tbody td.sec-empty-cell {
+            display: block;
+            border-bottom: 0;
+            text-align: center !important;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .sec-kpi-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .sec-hero-actions {
+            width: 100%;
+        }
+
+        .sec-hero-pill {
+            flex: 1;
+            justify-content: center;
         }
     }
 </style>
 
-<main id="main" class="main security-page">
-    <div class="security-hero">
-        <div class="security-hero-content">
+<main id="main" class="main sec-page">
+    <!-- Compact Studio Hero -->
+    <section class="sec-hero">
+        <div class="sec-hero-inner">
             <div>
-                <h1>Security Settings</h1>
-                <p>Manage password protection, logged-in devices, active sessions, and institute account access from one secure dashboard.</p>
-                <nav>
-                    <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="{% url 'school_dashboard' %}">Home</a></li>
-                        <li class="breadcrumb-item active">Security Settings</li>
-                    </ol>
-                </nav>
-            </div>
-            <div class="security-hero-badge">
-                <i class="bi bi-shield-lock-fill"></i>
-                Secure Control Panel
-            </div>
-        </div>
-    </div>
-
-    <div class="security-summary">
-        <section class="security-card">
-            <div class="security-card-icon"><i class="bi bi-person-check-fill"></i></div>
-            <div class="security-label">Active Accounts</div>
-            <div class="security-value">{{ active_user_count }}</div>
-        </section>
-
-        <section class="security-card">
-            <div class="security-card-icon"><i class="bi bi-person-x-fill"></i></div>
-            <div class="security-label">Inactive Accounts</div>
-            <div class="security-value">{{ inactive_user_count }}</div>
-        </section>
-
-        <section class="security-card">
-            <div class="security-card-icon"><i class="bi bi-laptop-fill"></i></div>
-            <div class="security-label">Your Active Sessions</div>
-            <div class="security-value">{{ session_count }}</div>
-        </section>
-    </div>
-
-    <section class="security-panel security-sessions">
-        <div class="panel-header">
-            <div class="panel-title-wrap">
-                <div class="panel-icon"><i class="bi bi-display"></i></div>
-                <div>
-                    <h2>Logged In Devices</h2>
-                    <p>Review browser sessions using your account and remove any device you do not recognize.</p>
+                <ol class="sec-breadcrumb">
+                    <li><a href="{% url 'school_dashboard' %}">Home</a></li>
+                    <li>/</li>
+                    <li>Setting</li>
+                    <li>/</li>
+                    <li>Security Settings</li>
+                </ol>
+                <div class="sec-hero-title-row">
+                    <h1>Security Settings</h1>
+                    <button type="button"
+                            class="sec-help-btn"
+                            data-bs-toggle="modal"
+                            data-bs-target="#securityGuideModal"
+                            title="How Security Settings Work"
+                            aria-label="How Security Settings Work">
+                        ?
+                    </button>
                 </div>
+                <p>Update password protection, review logged-in browser sessions, and audit {{ institute.name }} portal access.</p>
             </div>
-        </div>
 
-        <div class="security-table-wrap">
-            <table class="security-table">
-                <thead>
-                    <tr>
-                        <th>Device</th>
-                        <th>IP Address</th>
-                        <th>Login Time</th>
-                        <th>Last Activity</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for session in web_sessions %}
-                        <tr>
-                            <td>
-                                <div class="device-name">
-                                    {{ session.browser }}
-                                    {% if session.is_current %}<span class="current-device">Current</span>{% endif %}
-                                </div>
-                                <div class="device-meta">{{ session.operating_system }} · {{ session.device_type }}</div>
-                            </td>
-                            <td>{{ session.ip_address }}</td>
-                            <td>{{ session.login_at|date:"d M Y, h:i A"|default:"Not recorded" }}</td>
-                            <td>{{ session.last_activity|date:"d M Y, h:i A"|default:"Not recorded" }}</td>
-                            <td>
-                                {% if session.is_current %}
-                                    <span class="security-status active">In use</span>
-                                {% else %}
-                                    <form method="post">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="action" value="logout_session">
-                                        <input type="hidden" name="session_identifier" value="{{ session.identifier }}">
-                                        <button class="session-signout" type="submit">Sign Out</button>
-                                    </form>
-                                {% endif %}
-                            </td>
-                        </tr>
-                    {% empty %}
-                        <tr><td colspan="5">No active browser sessions found.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
-        <div class="security-note">
-            Device and browser names are detected from the browser information provided during use.
-            IP addresses may represent a shared network or internet provider.
+            <div class="sec-hero-actions">
+                <a href="#changePasswordSection" class="sec-hero-pill">
+                    <i class="bi bi-key-fill"></i> Password
+                </a>
+                <a href="#sessionsPanel" class="sec-hero-pill">
+                    <i class="bi bi-laptop"></i> Devices ({{ session_count }})
+                </a>
+                <span class="sec-hero-pill">
+                    <span class="sec-live-dot"></span> Secure Control Panel
+                </span>
+            </div>
         </div>
     </section>
 
-    <div class="security-grid">
-        <div>
-            <section class="security-panel">
-                <div class="panel-header">
-                    <div class="panel-title-wrap">
-                        <div class="panel-icon"><i class="bi bi-key-fill"></i></div>
+    <!-- Executive Security Summary Strip -->
+    <section class="sec-kpi-grid" aria-label="Security Overview">
+        <article class="sec-kpi-card">
+            <div class="sec-kpi-icon is-emerald"><i class="bi bi-person-check-fill"></i></div>
+            <div class="sec-kpi-body">
+                <div class="sec-kpi-label">Active Accounts</div>
+                <div class="sec-kpi-value">{{ active_user_count }}</div>
+                <div class="sec-kpi-sub">Enabled login access</div>
+            </div>
+        </article>
+
+        <article class="sec-kpi-card">
+            <div class="sec-kpi-icon is-amber"><i class="bi bi-person-x-fill"></i></div>
+            <div class="sec-kpi-body">
+                <div class="sec-kpi-label">Inactive Accounts</div>
+                <div class="sec-kpi-value">{{ inactive_user_count }}</div>
+                <div class="sec-kpi-sub">Suspended or disabled</div>
+            </div>
+        </article>
+
+        <article class="sec-kpi-card">
+            <div class="sec-kpi-icon is-indigo"><i class="bi bi-laptop-fill"></i></div>
+            <div class="sec-kpi-body">
+                <div class="sec-kpi-label">Your Active Sessions</div>
+                <div class="sec-kpi-value">{{ session_count }}</div>
+                <div class="sec-kpi-sub">Browsers currently signed in</div>
+            </div>
+        </article>
+
+        <article class="sec-kpi-card">
+            <div class="sec-kpi-icon is-violet"><i class="bi bi-shield-lock-fill"></i></div>
+            <div class="sec-kpi-body">
+                <div class="sec-kpi-label">Signed In Admin</div>
+                <div class="sec-kpi-value" style="font-size:1.05rem;">@{{ request.user.username }}</div>
+                <div class="sec-kpi-sub">Last: {{ request.user.last_login|date:"d M, h:i A"|default:"Active session" }}</div>
+            </div>
+        </article>
+    </section>
+
+    <!-- Quick Step Bar -->
+    <div class="sec-steps-bar">
+        <div class="sec-steps-list">
+            <a href="#changePasswordSection" class="sec-step-chip">
+                <span class="sec-step-num">1</span> Update Admin Password
+            </a>
+            <a href="#sessionsPanel" class="sec-step-chip">
+                <span class="sec-step-num">2</span> Verify Logged-In Devices
+            </a>
+            <a href="#accountsPanel" class="sec-step-chip">
+                <span class="sec-step-num">3</span> Audit Institute Accounts
+            </a>
+        </div>
+        <button type="button" class="sec-guide-trigger" data-bs-toggle="modal" data-bs-target="#securityGuideModal">
+            <i class="bi bi-info-circle"></i> Step-by-step guide
+        </button>
+    </div>
+
+    <!-- Primary Proportional Workspace: Password Controls + Logged In Devices Table -->
+    <div class="sec-workspace-grid">
+        <!-- Step 1: Update Password -->
+        <section class="sec-panel" id="changePasswordSection">
+                <div class="sec-panel-head">
+                    <div class="sec-panel-title-wrap">
+                        <div class="sec-panel-icon"><i class="bi bi-key-fill"></i></div>
                         <div>
-                            <h2>Change Password</h2>
-                            <p>Use a strong password that is not shared with another account.</p>
+                            <span class="sec-panel-kicker">Step 1 · Credentials</span>
+                            <h2>Update Password</h2>
+                            <p class="sec-panel-sub">Use a unique password not shared across other accounts.</p>
                         </div>
                     </div>
                 </div>
 
-                <form method="post">
+                {% if password_form.errors or password_form.non_field_errors %}
+                    <div class="sec-alert-errors" id="passwordErrorBanner">
+                        <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+                        <div>
+                            <div>Please correct the password details below.</div>
+                            {% for err in password_form.non_field_errors %}
+                                <div>{{ err }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                <form method="post" id="changePasswordForm">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="change_password">
 
-                    <div class="security-field">
+                    <div class="sec-field">
                         {{ password_form.current_password.label_tag }}
-                        {{ password_form.current_password }}
+                        <div class="sec-pass-wrap">
+                            {{ password_form.current_password }}
+                            <button type="button" class="sec-pass-toggle" data-target="id_current_password" aria-label="Toggle current password visibility">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
                         {{ password_form.current_password.errors }}
                     </div>
 
-                    <div class="security-field">
+                    <div class="sec-field">
                         {{ password_form.new_password.label_tag }}
-                        {{ password_form.new_password }}
+                        <div class="sec-pass-wrap">
+                            {{ password_form.new_password }}
+                            <button type="button" class="sec-pass-toggle" data-target="id_new_password" aria-label="Toggle new password visibility">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
                         {{ password_form.new_password.errors }}
                     </div>
 
-                    <div class="security-field">
+                    <div class="sec-field">
                         {{ password_form.confirm_password.label_tag }}
-                        {{ password_form.confirm_password }}
+                        <div class="sec-pass-wrap">
+                            {{ password_form.confirm_password }}
+                            <button type="button" class="sec-pass-toggle" data-target="id_confirm_password" aria-label="Toggle confirm password visibility">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
                         {{ password_form.confirm_password.errors }}
                     </div>
 
-                    <button class="security-button" type="submit">
-                        <i class="bi bi-shield-check"></i>
-                        Change Password
-                    </button>
-                </form>
-
-                <div class="security-note">Changing your password keeps this browser signed in.</div>
-            </section>
-
-            <section class="security-panel danger-panel">
-                <div class="panel-header">
-                    <div class="panel-title-wrap">
-                        <div class="panel-icon"><i class="bi bi-box-arrow-right"></i></div>
-                        <div>
-                            <h2>Browser Sessions</h2>
-                            <p>Sign out your account from every other browser or device.</p>
+                    <div class="sec-pass-meter" id="secPassMeter">
+                        <div class="sec-pass-meter-top">
+                            <span>Password strength</span>
+                            <span id="secPassStrengthLabel">Enter new password</span>
+                        </div>
+                        <div class="sec-meter-track">
+                            <div class="sec-meter-fill" id="secPassMeterFill"></div>
+                        </div>
+                        <div class="sec-pass-rules">
+                            <span class="sec-pass-rule" id="ruleLen"><i class="bi bi-circle"></i> 8+ chars</span>
+                            <span class="sec-pass-rule" id="ruleMix"><i class="bi bi-circle"></i> Letter & number</span>
+                            <span class="sec-pass-rule" id="ruleMatch"><i class="bi bi-circle"></i> Passwords match</span>
                         </div>
                     </div>
-                </div>
 
-                <form method="post">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="logout_other_sessions">
-                    <button class="security-button secondary" type="submit">
-                        <i class="bi bi-power"></i>
-                        Sign Out Other Sessions
+                    <button class="sec-btn-primary" type="submit">
+                        <i class="bi bi-shield-check"></i> Update Password
                     </button>
                 </form>
 
-                <div class="security-note">
-                    Current login: {{ request.user.username }}<br>
-                    Last login: {{ request.user.last_login|date:"d M Y, h:i A"|default:"Not available" }}
-                </div>
-
-                <div class="browser-reset-card">
-                    <strong><i class="bi bi-browser-chrome"></i> Reset This Browser</strong>
-                    <p>Clear this browser's saved app data, cache storage, local/session storage, accessible cookies, and sign out this device.</p>
-                    <form id="browserDataResetForm" method="post">
-                        {% csrf_token %}
-                        <input type="hidden" name="action" value="reset_browser_data">
-                        <button id="browserDataResetButton" class="security-button secondary" type="submit">
-                            <i class="bi bi-trash3"></i>
-                            Reset Cache & Cookies
-                        </button>
-                    </form>
-                    <div id="browserDataResetStatus" class="browser-reset-status">Clearing browser data...</div>
+                <div class="sec-inline-note">
+                    <i class="bi bi-info-circle-fill text-primary mt-1"></i>
+                    <span>Updating your password rotates your credentials while keeping this browser signed in.</span>
                 </div>
             </section>
-        </div>
 
-        <section class="security-panel">
-            <div class="panel-header">
-                <div class="panel-title-wrap">
-                    <div class="panel-icon"><i class="bi bi-people-fill"></i></div>
+        <!-- Step 2: Logged In Devices Table -->
+        <section class="sec-panel" id="sessionsPanel">
+            <div class="sec-panel-head">
+                <div class="sec-panel-title-wrap">
+                    <div class="sec-panel-icon"><i class="bi bi-display"></i></div>
                     <div>
-                        <h2>Institute Account Access</h2>
-                        <p>Review who can sign in to {{ institute.name }}.</p>
+                        <span class="sec-panel-kicker">Step 2 · Active Browsers</span>
+                        <h2>
+                            Logged In Devices
+                            <span class="sec-count-badge">{{ session_count }} active</span>
+                        </h2>
+                        <p class="sec-panel-sub">Inspect browser sessions using your account and sign out unrecognized logins.</p>
                     </div>
+                </div>
+
+                {% if session_count > 1 %}
+                    <button type="button"
+                            class="sec-btn-header-signout"
+                            onclick="requestLogoutOtherSessions()">
+                        <i class="bi bi-power"></i> Sign Out Other Devices ({{ session_count|add:"-1" }})
+                    </button>
+                {% endif %}
+            </div>
+
+            <div class="sec-toolbar">
+                <div class="sec-filter-pills" id="sessionFilterPills">
+                    <button type="button" class="sec-pill-btn is-active" data-session-filter="all">All ({{ session_count }})</button>
+                    <button type="button" class="sec-pill-btn" data-session-filter="current">This Device</button>
+                    <button type="button" class="sec-pill-btn" data-session-filter="other">Other Devices</button>
+                </div>
+
+                <div class="sec-toolbar-right">
+                    <div class="sec-search-box">
+                        <i class="bi bi-search"></i>
+                        <input type="search" id="sessionSearchInput" placeholder="Search browser, OS, IP..." autocomplete="off">
+                    </div>
+                    <select id="sessionPageSize" class="sec-select" data-searchable="false" aria-label="Devices per page">
+                        <option value="5" selected>5 / page</option>
+                        <option value="10">10 / page</option>
+                        <option value="25">25 / page</option>
+                    </select>
                 </div>
             </div>
 
-            <div class="security-table-wrap">
-                <table class="security-table">
+            <div class="sec-table-wrap">
+                <table class="sec-table" id="sessionsTable">
                     <thead>
                         <tr>
-                            <th>User</th>
-                            <th>Role</th>
-                            <th>Last Login</th>
-                            <th>Status</th>
+                            <th>Device &amp; Browser</th>
+                            <th>IP Address</th>
+                            <th>Login Time</th>
+                            <th>Last Activity</th>
+                            <th class="text-end">Action</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        {% for profile in institute_users %}
-                            <tr>
-                                <td class="user-cell">
-                                    <strong>{{ profile.user.get_full_name|default:profile.user.username }}</strong>
-                                    <small>@{{ profile.user.username }}</small>
+                    <tbody id="sessionsTableBody">
+                        {% for session in web_sessions %}
+                            <tr data-session-row="true"
+                                data-is-current="{% if session.is_current %}true{% else %}false{% endif %}"
+                                data-browser-name="{{ session.browser|lower }}"
+                                data-device-kind="{{ session.device_type|lower }}"
+                                data-search="{{ session.browser|lower }} {{ session.operating_system|lower }} {{ session.device_type|lower }} {{ session.ip_address|lower }} {{ session.login_at|date:'d M Y, h:i A'|lower }}">
+                                <td class="sec-primary-cell" data-label="Device">
+                                    <div class="sec-device-cell">
+                                        <div class="sec-device-ico {% if session.is_current %}is-current{% endif %}" data-device-icon>
+                                            <i class="bi bi-laptop"></i>
+                                        </div>
+                                        <div>
+                                            <div class="sec-device-title">
+                                                <span>{{ session.browser }}</span>
+                                                {% if session.is_current %}
+                                                    <span class="sec-badge-current">Current</span>
+                                                {% endif %}
+                                            </div>
+                                            <div class="sec-device-meta">{{ session.operating_system }} · {{ session.device_type }}</div>
+                                        </div>
+                                    </div>
                                 </td>
-                                <td>{{ profile.get_role_display }}</td>
-                                <td>{{ profile.user.last_login|date:"d M Y, h:i A"|default:"Never" }}</td>
-                                <td>
-                                    {% if profile.user.is_active %}
-                                        <span class="security-status active">Active</span>
+                                <td data-label="IP Address">
+                                    <span class="sec-ip-chip">{{ session.ip_address }}</span>
+                                </td>
+                                <td data-label="Login Time">
+                                    <span class="sec-dt">{{ session.login_at|date:"d M Y, h:i A"|default:"Not recorded" }}</span>
+                                </td>
+                                <td data-label="Last Activity">
+                                    <span class="sec-dt">{{ session.last_activity|date:"d M Y, h:i A"|default:"Not recorded" }}</span>
+                                </td>
+                                <td class="text-end" data-label="Action">
+                                    {% if session.is_current %}
+                                        <span class="sec-status-pill is-active"><span class="sec-dot"></span>In use</span>
                                     {% else %}
-                                        <span class="security-status inactive">Inactive</span>
+                                        <form method="post" class="d-inline m-0">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="logout_session">
+                                            <input type="hidden" name="session_identifier" value="{{ session.identifier }}">
+                                            <button class="sec-btn-row-signout" type="submit">
+                                                <i class="bi bi-box-arrow-right"></i> Sign Out
+                                            </button>
+                                        </form>
                                     {% endif %}
                                 </td>
                             </tr>
                         {% empty %}
-                            <tr><td colspan="4">No institute users found.</td></tr>
+                            <tr>
+                                <td colspan="5" class="sec-empty-cell">No active browser sessions found.</td>
+                            </tr>
                         {% endfor %}
+                        <tr id="sessionsEmptyFilterRow" class="is-row-hidden">
+                            <td colspan="5" class="sec-empty-cell">
+                                No sessions match your current filter.
+                                <button type="button" class="btn btn-link btn-sm fw-bold p-0 ms-1" onclick="resetSessionFilters()">Reset</button>
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
 
-            <div class="security-note">
-                Account activation and role changes are managed from
-                <a class="security-link" href="{% url 'institute_admin:user_list' %}">User Management</a>.
+            <div class="sec-pagination-bar" id="sessionsPaginationBar">
+                <div class="sec-pagination-info" id="sessionsPaginationInfo">Showing 0 devices</div>
+                <div class="sec-pagination-btns" id="sessionsPaginationBtns"></div>
+            </div>
+
+            <div class="sec-inline-note">
+                <i class="bi bi-globe text-muted mt-1"></i>
+                <span>Browser and OS names come from user-agent headers. Public IP addresses may represent a shared campus Wi-Fi or ISP network.</span>
             </div>
         </section>
     </div>
+
+    <!-- Browser & Session Hygiene Controls -->
+    <section class="sec-hygiene-grid" id="browserControlsPanel" aria-label="Browser and session controls">
+        <div class="sec-panel sec-hygiene-card">
+            <div class="sec-panel-head" style="margin-bottom:0;">
+                <div class="sec-panel-title-wrap">
+                    <div class="sec-panel-icon" style="background:#fef2f2; color:#dc2626;"><i class="bi bi-power"></i></div>
+                    <div>
+                        <span class="sec-panel-kicker" style="color:#b91c1c;">Session Hygiene</span>
+                        <h2>
+                            End Other Sessions
+                            <span class="sec-count-badge" style="background:#fef2f2; color:#991b1b;">
+                                {% if session_count > 1 %}{{ session_count|add:"-1" }} other{% else %}0 other{% endif %}
+                            </span>
+                        </h2>
+                        <p class="sec-panel-sub">Sign out your account from every other browser or mobile device while staying signed in here.</p>
+                    </div>
+                </div>
+            </div>
+            <form id="logoutOtherSessionsForm" method="post" style="margin:0;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="logout_other_sessions">
+                <button id="logoutOtherSessionsButton"
+                        class="sec-btn-outline-danger"
+                        type="submit"
+                        data-other-count="{% if session_count > 1 %}{{ session_count|add:'-1' }}{% else %}0{% endif %}">
+                    <i class="bi bi-box-arrow-right"></i> Sign Out Other Sessions
+                </button>
+            </form>
+        </div>
+
+        <div class="sec-panel sec-hygiene-card" style="border-color:rgba(245,158,11,.35); background:linear-gradient(135deg,#fffdf6,#ffffff);">
+            <div class="sec-panel-head" style="margin-bottom:0;">
+                <div class="sec-panel-title-wrap">
+                    <div class="sec-panel-icon is-amber"><i class="bi bi-browser-chrome"></i></div>
+                    <div>
+                        <span class="sec-panel-kicker" style="color:#b45309;">Shared Computer Cleanup</span>
+                        <h2>Reset This Browser</h2>
+                        <p class="sec-panel-sub">Clear local storage, app cache, accessible cookies, and immediately sign out this device.</p>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <form id="browserDataResetForm" method="post" style="margin:0;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="reset_browser_data">
+                    <button id="browserDataResetButton" class="sec-btn-outline-amber" type="submit">
+                        <i class="bi bi-trash3"></i> Reset Cache & Cookies
+                    </button>
+                </form>
+                <div id="browserDataResetStatus" class="sec-reset-status">Clearing browser data and signing out...</div>
+            </div>
+        </div>
+    </section>
+
+    {% if request.user|has_feature:"admin.users" %}
+    <!-- Step 3: Full-Width Institute Account Access Directory -->
+    <section class="sec-panel" id="accountsPanel">
+        <div class="sec-panel-head">
+            <div class="sec-panel-title-wrap">
+                <div class="sec-panel-icon is-slate"><i class="bi bi-people-fill"></i></div>
+                <div>
+                    <span class="sec-panel-kicker">Step 3 · Portal Directory</span>
+                    <h2>
+                        Institute Account Access
+                        <span class="sec-count-badge">{{ active_user_count|add:inactive_user_count }} accounts</span>
+                    </h2>
+                    <p class="sec-panel-sub">Search and audit every user authorized to access {{ institute.name }}.</p>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="sec-status-pill is-active"><span class="sec-dot"></span>{{ active_user_count }} Active</span>
+                <span class="sec-status-pill is-inactive"><span class="sec-dot"></span>{{ inactive_user_count }} Inactive</span>
+                <a class="sec-btn-link-manage" href="{% url 'institute_admin:user_list' %}">
+                    <i class="bi bi-sliders2"></i> User Management <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+
+        <div class="sec-toolbar">
+            <div class="sec-filter-pills" id="userStatusPills">
+                <button type="button" class="sec-pill-btn is-active" data-user-status="all">All</button>
+                <button type="button" class="sec-pill-btn" data-user-status="active">Active ({{ active_user_count }})</button>
+                <button type="button" class="sec-pill-btn" data-user-status="inactive">Inactive ({{ inactive_user_count }})</button>
+            </div>
+
+            <div class="sec-toolbar-right">
+                <div class="sec-search-box">
+                    <i class="bi bi-search"></i>
+                    <input type="search" id="userSearchInput" placeholder="Search name or @username..." autocomplete="off">
+                </div>
+                <select id="userRoleFilter" class="sec-select" data-searchable="false" aria-label="Filter by role">
+                    <option value="all">All Roles</option>
+                </select>
+                <select id="userPageSize" class="sec-select" data-searchable="false" aria-label="Accounts per page">
+                    <option value="10" selected>10 / page</option>
+                    <option value="25">25 / page</option>
+                    <option value="50">50 / page</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="sec-table-wrap">
+            <table class="sec-table" id="usersTable">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Role</th>
+                        <th>Last Login</th>
+                        <th class="text-end">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                    {% for profile in institute_users %}
+                        {% with role_display=profile.effective_role_display %}
+                        <tr data-user-row="true"
+                            data-status="{% if profile.user.is_active %}active{% else %}inactive{% endif %}"
+                            data-role="{{ role_display }}"
+                            data-search="{{ profile.user.get_full_name|default:profile.user.username|lower }} {{ profile.user.username|lower }} {{ role_display|lower }}">
+                            <td class="sec-primary-cell" data-label="User">
+                                <div class="sec-user-cell">
+                                    <div class="sec-user-avatar {% if not profile.user.is_active %}is-inactive{% endif %}">
+                                        {{ profile.user.get_full_name|default:profile.user.username|slice:":1"|upper }}
+                                    </div>
+                                    <div>
+                                        <div class="sec-user-name">{{ profile.user.get_full_name|default:profile.user.username }}</div>
+                                        <div class="sec-user-handle">@{{ profile.user.username }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td data-label="Role">
+                                <span class="sec-role-pill">{{ role_display }}</span>
+                            </td>
+                            <td data-label="Last Login">
+                                <span class="sec-dt">{{ profile.user.last_login|date:"d M Y, h:i A"|default:"Never" }}</span>
+                            </td>
+                            <td class="text-end" data-label="Status">
+                                {% if profile.user.is_active %}
+                                    <span class="sec-status-pill is-active"><span class="sec-dot"></span>Active</span>
+                                {% else %}
+                                    <span class="sec-status-pill is-inactive"><span class="sec-dot"></span>Inactive</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endwith %}
+                    {% empty %}
+                        <tr>
+                            <td colspan="4" class="sec-empty-cell">No institute users found.</td>
+                        </tr>
+                    {% endfor %}
+                    <tr id="usersEmptyFilterRow" class="is-row-hidden">
+                        <td colspan="4" class="sec-empty-cell">
+                            No accounts match your search or filters.
+                            <button type="button" class="btn btn-link btn-sm fw-bold p-0 ms-1" onclick="resetUserFilters()">Clear filters</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="sec-pagination-bar" id="usersPaginationBar">
+            <div class="sec-pagination-info" id="usersPaginationInfo">Showing 0 accounts</div>
+            <div class="sec-pagination-btns" id="usersPaginationBtns"></div>
+        </div>
+    </section>
+    {% endif %}
 </main>
+
+<!-- Step-by-step Help Guide Modal -->
+<div class="modal fade sec-modal" id="securityGuideModal" tabindex="-1" aria-labelledby="securityGuideModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px; overflow:hidden;">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold mb-0" id="securityGuideModalLabel">
+                    <i class="bi bi-shield-lock me-2"></i> Security Controls Guide
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="d-grid gap-3">
+                    <div class="p-3 rounded-3 border bg-light">
+                        <div class="fw-bold text-dark mb-1">1. Update Password</div>
+                        <div class="small text-muted">Enter your current password and choose a strong new password (8+ chars with letters and numbers). Your active browser stays signed in.</div>
+                    </div>
+                    <div class="p-3 rounded-3 border bg-light">
+                        <div class="fw-bold text-dark mb-1">2. Review Logged In Devices</div>
+                        <div class="small text-muted">Filter by Current vs Other Devices. Click <strong>Sign Out</strong> on any individual session or use <strong>Sign Out Other Devices</strong> to revoke all other logins at once.</div>
+                    </div>
+                    <div class="p-3 rounded-3 border bg-light">
+                        <div class="fw-bold text-dark mb-1">3. Audit Institute Accounts &amp; Browser Cache</div>
+                        <div class="small text-muted">Use Search, Role, and Active/Inactive filters to inspect portal users. On shared computers, click <strong>Reset Cache &amp; Cookies</strong> before leaving.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0 px-4 pb-3">
+                <button type="button" class="btn btn-primary btn-sm px-3 fw-bold" data-bs-dismiss="modal">Got it</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Confirm Sign Out Other Sessions Modal -->
+<div class="modal fade sec-modal" id="secLogoutOtherModal" tabindex="-1" aria-labelledby="secLogoutOtherModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px; overflow:hidden;">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold mb-0" id="secLogoutOtherModalLabel">
+                    <i class="bi bi-power me-2"></i> Sign Out Other Sessions
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="mb-0 text-secondary">
+                    End <strong id="secLogoutOtherCountText">all other active browser sessions</strong> immediately? Your current browser session will remain signed in.
+                </p>
+            </div>
+            <div class="modal-footer border-top bg-light">
+                <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger btn-sm fw-bold px-3" id="secConfirmLogoutOtherBtn">
+                    <i class="bi bi-box-arrow-right me-1"></i> Yes, Sign Out Others
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Confirm Reset Browser Cache & Cookies Modal -->
+<div class="modal fade sec-modal" id="secBrowserResetModal" tabindex="-1" aria-labelledby="secBrowserResetModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px; overflow:hidden;">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold mb-0" id="secBrowserResetModalLabel">
+                    <i class="bi bi-trash3 me-2"></i> Reset This Browser
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="text-secondary mb-2">Proceeding will clean this browser and end your current session:</p>
+                <ul class="small text-muted ps-3 mb-0">
+                    <li>Clears localStorage, sessionStorage &amp; cached app files</li>
+                    <li>Deletes session and CSRF cookies on this device</li>
+                    <li>Signs you out and returns to login/home</li>
+                </ul>
+            </div>
+            <div class="modal-footer border-top bg-light">
+                <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-warning btn-sm fw-bold px-3" id="secConfirmBrowserResetBtn">
+                    <i class="bi bi-trash3 me-1"></i> Clear Data &amp; Sign Out
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
-    (function () {
-        const form = document.getElementById("browserDataResetForm");
-        const button = document.getElementById("browserDataResetButton");
-        const status = document.getElementById("browserDataResetStatus");
+(function () {
+    "use strict";
 
-        async function clearBrowserData() {
-            try { localStorage.clear(); } catch (error) {}
-            try { sessionStorage.clear(); } catch (error) {}
-
-            if ("caches" in window) {
-                try {
-                    const cacheNames = await caches.keys();
-                    await Promise.all(cacheNames.map(function (cacheName) { return caches.delete(cacheName); }));
-                } catch (error) {}
+    // 1. Password visibility toggles & live readiness meter
+    document.querySelectorAll(".sec-pass-toggle").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            var input = document.getElementById(btn.getAttribute("data-target"));
+            if (!input) return;
+            var isHidden = input.type === "password";
+            input.type = isHidden ? "text" : "password";
+            var icon = btn.querySelector("i");
+            if (icon) {
+                icon.className = isHidden ? "bi bi-eye-slash" : "bi bi-eye";
             }
+        });
+    });
 
-            if (navigator.serviceWorker) {
-                try {
-                    const registrations = await navigator.serviceWorker.getRegistrations();
-                    await Promise.all(registrations.map(function (registration) { return registration.unregister(); }));
-                } catch (error) {}
-            }
+    var newPassInput = document.getElementById("id_new_password");
+    var confirmPassInput = document.getElementById("id_confirm_password");
+    var meterFill = document.getElementById("secPassMeterFill");
+    var meterLabel = document.getElementById("secPassStrengthLabel");
+    var ruleLen = document.getElementById("ruleLen");
+    var ruleMix = document.getElementById("ruleMix");
+    var ruleMatch = document.getElementById("ruleMatch");
 
-            if (window.indexedDB && indexedDB.databases) {
-                try {
-                    const databases = await indexedDB.databases();
-                    await Promise.all(
-                        databases
-                            .filter(function (database) { return database && database.name; })
-                            .map(function (database) {
-                                return new Promise(function (resolve) {
-                                    const request = indexedDB.deleteDatabase(database.name);
-                                    request.onsuccess = request.onerror = request.onblocked = resolve;
-                                });
-                            })
-                    );
-                } catch (error) {}
-            }
+    function updateRuleBadge(el, ok) {
+        if (!el) return;
+        el.classList.toggle("is-met", ok);
+        var icon = el.querySelector("i");
+        if (icon) {
+            icon.className = ok ? "bi bi-check-circle-fill" : "bi bi-circle";
         }
+    }
 
-        if (!form) {
+    function updatePasswordMeter() {
+        if (!newPassInput || !meterFill || !meterLabel) return;
+        var val = newPassInput.value || "";
+        var confirmVal = confirmPassInput ? (confirmPassInput.value || "") : "";
+        var hasLen = val.length >= 8;
+        var hasMix = /[A-Za-z]/.test(val) && /[0-9!@#$%^&*(),.?":{}|<>]/.test(val);
+        var hasMatch = Boolean(val) && val === confirmVal;
+
+        updateRuleBadge(ruleLen, hasLen);
+        updateRuleBadge(ruleMix, hasMix);
+        updateRuleBadge(ruleMatch, hasMatch);
+
+        if (!val) {
+            meterFill.style.width = "0%";
+            meterFill.style.backgroundColor = "#94a3b8";
+            meterLabel.textContent = "Enter new password";
+            meterLabel.style.color = "#475569";
             return;
         }
 
-        form.addEventListener("submit", async function (event) {
-            event.preventDefault();
-            if (!confirm("Reset cache and cookies for this browser? You will be signed out from this device.")) {
-                return;
+        var score = 0;
+        if (val.length >= 8) score += 1;
+        if (/[A-Z]/.test(val) && /[a-z]/.test(val)) score += 1;
+        if (/[0-9]/.test(val)) score += 1;
+        if (/[^A-Za-z0-9]/.test(val)) score += 1;
+
+        if (score <= 1) {
+            meterFill.style.width = "30%";
+            meterFill.style.backgroundColor = "#ef4444";
+            meterLabel.textContent = "Weak";
+            meterLabel.style.color = "#dc2626";
+        } else if (score <= 3) {
+            meterFill.style.width = "68%";
+            meterFill.style.backgroundColor = "#f59e0b";
+            meterLabel.textContent = "Fair";
+            meterLabel.style.color = "#b45309";
+        } else {
+            meterFill.style.width = "100%";
+            meterFill.style.backgroundColor = "#10b981";
+            meterLabel.textContent = "Strong";
+            meterLabel.style.color = "#059669";
+        }
+    }
+
+    if (newPassInput) newPassInput.addEventListener("input", updatePasswordMeter);
+    if (confirmPassInput) confirmPassInput.addEventListener("input", updatePasswordMeter);
+
+    // 2. Smart browser/device icon decoration for sessions table
+    document.querySelectorAll("#sessionsTableBody tr[data-session-row='true']").forEach(function (row) {
+        var iconEl = row.querySelector("[data-device-icon] i");
+        if (!iconEl) return;
+        var browser = row.getAttribute("data-browser-name") || "";
+        var kind = row.getAttribute("data-device-kind") || "";
+        if (browser.indexOf("chrome") !== -1) {
+            iconEl.className = "bi bi-browser-chrome";
+        } else if (browser.indexOf("firefox") !== -1) {
+            iconEl.className = "bi bi-browser-firefox";
+        } else if (browser.indexOf("edge") !== -1) {
+            iconEl.className = "bi bi-browser-edge";
+        } else if (browser.indexOf("safari") !== -1) {
+            iconEl.className = "bi bi-browser-safari";
+        } else if (kind.indexOf("mobile") !== -1) {
+            iconEl.className = "bi bi-phone";
+        } else if (kind.indexOf("tablet") !== -1) {
+            iconEl.className = "bi bi-tablet";
+        } else {
+            iconEl.className = "bi bi-globe2";
+        }
+    });
+
+    // 3. Generic client-side filter + pagination helper
+    function renderPageButtons(container, totalPages, currentPage, onSelect) {
+        if (!container) return;
+        container.innerHTML = "";
+        if (totalPages <= 1) return;
+
+        function makeBtn(label, targetPage, disabled, active) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "sec-page-btn" + (active ? " is-active" : "");
+            btn.textContent = label;
+            btn.disabled = Boolean(disabled);
+            if (!disabled && !active) {
+                btn.addEventListener("click", function () {
+                    onSelect(targetPage);
+                });
             }
-            if (button) {
-                button.disabled = true;
-                button.innerHTML = '<i class="bi bi-hourglass-split"></i> Resetting...';
-            }
-            if (status) {
-                status.classList.add("show");
-            }
-            await clearBrowserData();
-            form.submit();
+            return btn;
+        }
+
+        container.appendChild(makeBtn("Prev", currentPage - 1, currentPage <= 1, false));
+
+        var startPage = Math.max(1, currentPage - 2);
+        var endPage = Math.min(totalPages, startPage + 4);
+        startPage = Math.max(1, endPage - 4);
+
+        for (var p = startPage; p <= endPage; p++) {
+            container.appendChild(makeBtn(String(p), p, false, p === currentPage));
+        }
+
+        container.appendChild(makeBtn("Next", currentPage + 1, currentPage >= totalPages, false));
+    }
+
+    // 4. Logged In Devices Table Controller
+    var sessionState = {
+        filter: "all",
+        query: "",
+        page: 1,
+        pageSize: 5
+    };
+
+    var sessionRows = Array.prototype.slice.call(
+        document.querySelectorAll("#sessionsTableBody tr[data-session-row='true']")
+    );
+    var sessionsEmptyRow = document.getElementById("sessionsEmptyFilterRow");
+    var sessionsInfoEl = document.getElementById("sessionsPaginationInfo");
+    var sessionsBtnsEl = document.getElementById("sessionsPaginationBtns");
+    var sessionSearchInput = document.getElementById("sessionSearchInput");
+    var sessionPageSizeSelect = document.getElementById("sessionPageSize");
+
+    function updateSessionsTable() {
+        var matching = sessionRows.filter(function (row) {
+            var isCurrent = row.getAttribute("data-is-current") === "true";
+            var text = row.getAttribute("data-search") || "";
+            if (sessionState.filter === "current" && !isCurrent) return false;
+            if (sessionState.filter === "other" && isCurrent) return false;
+            if (sessionState.query && text.indexOf(sessionState.query) === -1) return false;
+            return true;
         });
-    })();
+
+        var total = matching.length;
+        var totalPages = Math.max(1, Math.ceil(total / sessionState.pageSize));
+        if (sessionState.page > totalPages) sessionState.page = totalPages;
+
+        var startIdx = (sessionState.page - 1) * sessionState.pageSize;
+        var endIdx = startIdx + sessionState.pageSize;
+
+        sessionRows.forEach(function (row) {
+            row.classList.add("is-row-hidden");
+        });
+        matching.forEach(function (row, idx) {
+            if (idx >= startIdx && idx < endIdx) {
+                row.classList.remove("is-row-hidden");
+            }
+        });
+
+        if (sessionsEmptyRow) {
+            sessionsEmptyRow.classList.toggle("is-row-hidden", !(sessionRows.length > 0 && total === 0));
+        }
+
+        if (sessionsInfoEl) {
+            if (total === 0) {
+                sessionsInfoEl.textContent = "Showing 0 devices";
+            } else {
+                sessionsInfoEl.textContent = "Showing " + (startIdx + 1) + "–" + Math.min(endIdx, total) + " of " + total + " devices";
+            }
+        }
+
+        renderPageButtons(sessionsBtnsEl, totalPages, sessionState.page, function (nextPage) {
+            sessionState.page = nextPage;
+            updateSessionsTable();
+        });
+    }
+
+    document.querySelectorAll("#sessionFilterPills .sec-pill-btn").forEach(function (pill) {
+        pill.addEventListener("click", function () {
+            document.querySelectorAll("#sessionFilterPills .sec-pill-btn").forEach(function (b) {
+                b.classList.remove("is-active");
+            });
+            pill.classList.add("is-active");
+            sessionState.filter = pill.getAttribute("data-session-filter") || "all";
+            sessionState.page = 1;
+            updateSessionsTable();
+        });
+    });
+
+    if (sessionSearchInput) {
+        sessionSearchInput.addEventListener("input", function () {
+            sessionState.query = (sessionSearchInput.value || "").trim().toLowerCase();
+            sessionState.page = 1;
+            updateSessionsTable();
+        });
+    }
+
+    if (sessionPageSizeSelect) {
+        sessionPageSizeSelect.addEventListener("change", function () {
+            sessionState.pageSize = parseInt(sessionPageSizeSelect.value, 10) || 5;
+            sessionState.page = 1;
+            updateSessionsTable();
+        });
+    }
+
+    window.resetSessionFilters = function () {
+        sessionState.filter = "all";
+        sessionState.query = "";
+        sessionState.page = 1;
+        if (sessionSearchInput) sessionSearchInput.value = "";
+        document.querySelectorAll("#sessionFilterPills .sec-pill-btn").forEach(function (b) {
+            b.classList.toggle("is-active", b.getAttribute("data-session-filter") === "all");
+        });
+        updateSessionsTable();
+    };
+
+    updateSessionsTable();
+
+    // 5. Institute Account Access Table Controller
+    var userState = {
+        status: "all",
+        role: "all",
+        query: "",
+        page: 1,
+        pageSize: 10
+    };
+
+    var userRows = Array.prototype.slice.call(
+        document.querySelectorAll("#usersTableBody tr[data-user-row='true']")
+    );
+    var usersEmptyRow = document.getElementById("usersEmptyFilterRow");
+    var usersInfoEl = document.getElementById("usersPaginationInfo");
+    var usersBtnsEl = document.getElementById("usersPaginationBtns");
+    var userSearchInput = document.getElementById("userSearchInput");
+    var userRoleFilter = document.getElementById("userRoleFilter");
+    var userPageSizeSelect = document.getElementById("userPageSize");
+
+    // Populate unique roles dynamically in display order
+    if (userRoleFilter) {
+        var seenRoles = {};
+        userRows.forEach(function (row) {
+            var roleName = (row.getAttribute("data-role") || "").trim();
+            if (roleName && !seenRoles[roleName]) {
+                seenRoles[roleName] = true;
+                var opt = document.createElement("option");
+                opt.value = roleName;
+                opt.textContent = roleName;
+                userRoleFilter.appendChild(opt);
+            }
+        });
+    }
+
+    function updateUsersTable() {
+        var matching = userRows.filter(function (row) {
+            var status = row.getAttribute("data-status") || "";
+            var role = row.getAttribute("data-role") || "";
+            var text = row.getAttribute("data-search") || "";
+            if (userState.status !== "all" && status !== userState.status) return false;
+            if (userState.role !== "all" && role !== userState.role) return false;
+            if (userState.query && text.indexOf(userState.query) === -1) return false;
+            return true;
+        });
+
+        var total = matching.length;
+        var totalPages = Math.max(1, Math.ceil(total / userState.pageSize));
+        if (userState.page > totalPages) userState.page = totalPages;
+
+        var startIdx = (userState.page - 1) * userState.pageSize;
+        var endIdx = startIdx + userState.pageSize;
+
+        userRows.forEach(function (row) {
+            row.classList.add("is-row-hidden");
+        });
+        matching.forEach(function (row, idx) {
+            if (idx >= startIdx && idx < endIdx) {
+                row.classList.remove("is-row-hidden");
+            }
+        });
+
+        if (usersEmptyRow) {
+            usersEmptyRow.classList.toggle("is-row-hidden", !(userRows.length > 0 && total === 0));
+        }
+
+        if (usersInfoEl) {
+            if (total === 0) {
+                usersInfoEl.textContent = "Showing 0 accounts";
+            } else {
+                usersInfoEl.textContent = "Showing " + (startIdx + 1) + "–" + Math.min(endIdx, total) + " of " + total + " accounts";
+            }
+        }
+
+        renderPageButtons(usersBtnsEl, totalPages, userState.page, function (nextPage) {
+            userState.page = nextPage;
+            updateUsersTable();
+        });
+    }
+
+    document.querySelectorAll("#userStatusPills .sec-pill-btn").forEach(function (pill) {
+        pill.addEventListener("click", function () {
+            document.querySelectorAll("#userStatusPills .sec-pill-btn").forEach(function (b) {
+                b.classList.remove("is-active");
+            });
+            pill.classList.add("is-active");
+            userState.status = pill.getAttribute("data-user-status") || "all";
+            userState.page = 1;
+            updateUsersTable();
+        });
+    });
+
+    if (userSearchInput) {
+        userSearchInput.addEventListener("input", function () {
+            userState.query = (userSearchInput.value || "").trim().toLowerCase();
+            userState.page = 1;
+            updateUsersTable();
+        });
+    }
+
+    if (userRoleFilter) {
+        userRoleFilter.addEventListener("change", function () {
+            userState.role = userRoleFilter.value || "all";
+            userState.page = 1;
+            updateUsersTable();
+        });
+    }
+
+    if (userPageSizeSelect) {
+        userPageSizeSelect.addEventListener("change", function () {
+            userState.pageSize = parseInt(userPageSizeSelect.value, 10) || 10;
+            userState.page = 1;
+            updateUsersTable();
+        });
+    }
+
+    window.resetUserFilters = function () {
+        userState.status = "all";
+        userState.role = "all";
+        userState.query = "";
+        userState.page = 1;
+        if (userSearchInput) userSearchInput.value = "";
+        if (userRoleFilter) userRoleFilter.value = "all";
+        document.querySelectorAll("#userStatusPills .sec-pill-btn").forEach(function (b) {
+            b.classList.toggle("is-active", b.getAttribute("data-user-status") === "all");
+        });
+        updateUsersTable();
+    };
+
+    updateUsersTable();
+
+    // 6. Clean Modal Confirmations for Logout Other Sessions & Browser Reset
+    var logoutOtherForm = document.getElementById("logoutOtherSessionsForm");
+    var logoutOtherBtn = document.getElementById("logoutOtherSessionsButton");
+    var logoutOtherModalEl = document.getElementById("secLogoutOtherModal");
+    var confirmLogoutOtherBtn = document.getElementById("secConfirmLogoutOtherBtn");
+    var logoutOtherCountText = document.getElementById("secLogoutOtherCountText");
+
+    window.requestLogoutOtherSessions = function () {
+        if (!logoutOtherForm) return;
+        var count = parseInt(logoutOtherBtn ? logoutOtherBtn.getAttribute("data-other-count") : "0", 10) || 0;
+        if (logoutOtherCountText) {
+            logoutOtherCountText.textContent = count > 0
+                ? (count + " other active browser session" + (count === 1 ? "" : "s"))
+                : "all other active browser sessions";
+        }
+        if (logoutOtherModalEl && window.bootstrap && window.bootstrap.Modal) {
+            window.bootstrap.Modal.getOrCreateInstance(logoutOtherModalEl).show();
+        } else {
+            HTMLFormElement.prototype.submit.call(logoutOtherForm);
+        }
+    };
+
+    if (logoutOtherForm) {
+        logoutOtherForm.addEventListener("submit", function (event) {
+            if (logoutOtherModalEl && window.bootstrap && window.bootstrap.Modal) {
+                event.preventDefault();
+                window.requestLogoutOtherSessions();
+            }
+        });
+    }
+
+    if (confirmLogoutOtherBtn && logoutOtherForm) {
+        confirmLogoutOtherBtn.addEventListener("click", function () {
+            confirmLogoutOtherBtn.disabled = true;
+            HTMLFormElement.prototype.submit.call(logoutOtherForm);
+        });
+    }
+
+    // 7. Reset Browser Cache & Cookies handler (preserving existing cleanup logic)
+    var resetForm = document.getElementById("browserDataResetForm");
+    var resetBtn = document.getElementById("browserDataResetButton");
+    var resetStatus = document.getElementById("browserDataResetStatus");
+    var resetModalEl = document.getElementById("secBrowserResetModal");
+    var confirmResetBtn = document.getElementById("secConfirmBrowserResetBtn");
+
+    async function clearBrowserData() {
+        try { localStorage.clear(); } catch (error) {}
+        try { sessionStorage.clear(); } catch (error) {}
+
+        if ("caches" in window) {
+            try {
+                var cacheNames = await caches.keys();
+                await Promise.all(cacheNames.map(function (cacheName) { return caches.delete(cacheName); }));
+            } catch (error) {}
+        }
+
+        if (navigator.serviceWorker) {
+            try {
+                var registrations = await navigator.serviceWorker.getRegistrations();
+                await Promise.all(registrations.map(function (registration) { return registration.unregister(); }));
+            } catch (error) {}
+        }
+
+        if (window.indexedDB && indexedDB.databases) {
+            try {
+                var databases = await indexedDB.databases();
+                await Promise.all(
+                    databases
+                        .filter(function (database) { return database && database.name; })
+                        .map(function (database) {
+                            return new Promise(function (resolve) {
+                                var request = indexedDB.deleteDatabase(database.name);
+                                request.onsuccess = request.onerror = request.onblocked = resolve;
+                            });
+                        })
+                );
+            } catch (error) {}
+        }
+    }
+
+    async function executeBrowserReset() {
+        if (resetBtn) {
+            resetBtn.disabled = true;
+            resetBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Resetting...';
+        }
+        if (confirmResetBtn) {
+            confirmResetBtn.disabled = true;
+            confirmResetBtn.innerHTML = '<i class="bi bi-hourglass-split me-1"></i> Clearing...';
+        }
+        if (resetStatus) {
+            resetStatus.classList.add("show");
+        }
+        await clearBrowserData();
+        HTMLFormElement.prototype.submit.call(resetForm);
+    }
+
+    if (resetForm) {
+        resetForm.addEventListener("submit", function (event) {
+            event.preventDefault();
+            if (resetModalEl && window.bootstrap && window.bootstrap.Modal) {
+                window.bootstrap.Modal.getOrCreateInstance(resetModalEl).show();
+            } else if (window.confirm("Reset cache and cookies for this browser? You will be signed out from this device.")) {
+                executeBrowserReset();
+            }
+        });
+    }
+
+    if (confirmResetBtn && resetForm) {
+        confirmResetBtn.addEventListener("click", function () {
+            executeBrowserReset();
+        });
+    }
+})();
 </script>
 {% endblock content %}

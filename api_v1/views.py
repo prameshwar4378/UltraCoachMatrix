@@ -94,7 +94,21 @@ def dashboard_summary(request):
     active_batches = Batch.objects.filter(institute=institute).count()
     active_courses = Course.objects.filter(institute=institute).count()
 
-    recent_students_qs = StudentProfile.objects.filter(institute=institute).order_by("-id")[:5]
+    recent_students_qs = (
+        StudentProfile.objects.filter(institute=institute)
+        .select_related("user")
+        .only(
+            "id",
+            "gr_number_udise",
+            "current_class",
+            "division",
+            "is_active",
+            "user__first_name",
+            "user__last_name",
+            "user__username",
+        )
+        .order_by("-id")[:5]
+    )
     recent_students = [
         {
             "id": st.id,

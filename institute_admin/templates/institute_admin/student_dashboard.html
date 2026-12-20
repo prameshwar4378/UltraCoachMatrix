@@ -1,4 +1,5 @@
 {% extends "institute_admin/base.html" %}
+{% load rbac_tags fee_tags %}
 
 {% block title %}Student Dashboard{% endblock title %}
 
@@ -27,13 +28,13 @@
 
     @media (min-width: 1200px) {
         body:not(.toggle-sidebar) #main.main.student-dashboard {
-            width: calc(100vw - 300px) !important;
-            max-width: calc(100vw - 300px) !important;
+            width: calc(100vw - var(--ucm-sidebar-width, 280px)) !important;
+            max-width: calc(100vw - var(--ucm-sidebar-width, 280px)) !important;
         }
 
         body.toggle-sidebar #main.main.student-dashboard {
-            width: 100% !important;
-            max-width: 100% !important;
+            width: calc(100vw - var(--ucm-sidebar-rail-width, 76px)) !important;
+            max-width: calc(100vw - var(--ucm-sidebar-rail-width, 76px)) !important;
         }
     }
 
@@ -1859,11 +1860,13 @@
                     <span class="pill pill-orange">{{ documents|length }} Document(s)</span>
                 </div>
             </div>
+            {% has_any_feature request.user "fees.view" "fees.collect" "fees.cancel_refund" as can_see_fees %}
+            {% has_any_feature request.user "academics.attendance_view" "academics.attendance_mark" as can_see_attendance %}
             <div class="hero-actions">
                 <a href="{% url 'institute_admin:student_admission_form' student.pk %}" target="_blank" class="btn btn-light border btn-soft">
                     <i class="bi bi-journal-text"></i> Admission Form
                 </a>
-                {% if is_school_institute %}
+                {% if is_school_institute and request.user|has_feature:"students.documents" %}
                     <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_tc_generate' student.pk %}" class="btn btn-light border btn-soft" onclick="openStudentDashboardWindow(this, 820, 720)">
                         <i class="bi bi-file-earmark-medical"></i> Generate TC
                     </a>
@@ -1871,20 +1874,26 @@
                         <i class="bi bi-award"></i> Generate Bonafide
                     </a>
                 {% endif %}
+                {% if request.user|has_feature:"students.manage" %}
                 <a href="javascript:void(0);" data-url="{% url 'institute_admin:enrollment_create' %}?student={{ student.pk }}" class="btn btn-main" onclick="openStudentDashboardWindow(this)">
                     <i class="bi bi-diagram-3"></i> Add Enrollment
                 </a>
+                {% endif %}
+                {% if request.user|has_feature:"fees.collect" %}
                 <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_add_fee' student.pk %}" class="btn btn-main btn-add-fee" onclick="openStudentDashboardWindow(this, 760, 620)">
                     <i class="bi bi-plus-circle"></i> Add Additional Fee
                 </a>
                 <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_receive_fee' student.pk %}" class="btn btn-main" onclick="openStudentDashboardWindow(this)">
                     <i class="bi bi-cash-stack"></i> Receive Fee
                 </a>
+                {% endif %}
             </div>
         </div>
     </div>
 
+    {% if can_see_fees or can_see_attendance %}
     <div class="summary-grid">
+        {% if can_see_fees %}
         <div class="summary-card" style="--card-color: var(--teal); --card-soft: #ccfbf1;">
             <div class="summary-icon"><i class="bi bi-cash-coin"></i></div>
             <div><div class="summary-value">{{ total_fee_amount }}</div><div class="summary-label">Total Fees</div></div>
@@ -1897,12 +1906,16 @@
             <div class="summary-icon"><i class="bi bi-hourglass-split"></i></div>
             <div><div class="summary-value">{{ total_due_amount }}</div><div class="summary-label">Due Amount</div></div>
         </div>
+        {% endif %}
+        {% if can_see_attendance %}
         <div class="summary-card" style="--card-color: var(--green); --card-soft: #dcfce7;">
             <div class="summary-icon"><i class="bi bi-check2-square"></i></div>
             <div><div class="summary-value">{{ attendance_percentage }}%</div><div class="summary-label">Attendance</div></div>
         </div>
+        {% endif %}
     </div>
-    {% if overpaid_amount %}
+    {% endif %}
+    {% if can_see_fees and overpaid_amount %}
         <div class="alert alert-warning border-0 shadow-sm">
             <i class="bi bi-exclamation-triangle me-1"></i>
             Historical payments are higher than total fees by {{ overpaid_amount }}. New receive-fee validation now blocks extra collection.
@@ -1916,15 +1929,24 @@
         <button type="button" class="tab-card" style="--tab-color: var(--violet); --tab-soft: #f5f3ff;" data-tab-target="enrollment">
             <i class="bi bi-diagram-3"></i><strong>Enrollment</strong><span>Division classes</span>
         </button>
+        {% if can_see_fees %}
         <button type="button" class="tab-card" style="--tab-color: var(--orange); --tab-soft: #fff7ed;" data-tab-target="fees">
             <i class="bi bi-receipt"></i><strong>Fees</strong><span>Invoice due</span>
         </button>
         <button type="button" class="tab-card" style="--tab-color: var(--blue); --tab-soft: #eff6ff;" data-tab-target="payment">
             <i class="bi bi-wallet2"></i><strong>Payment</strong><span>Receipts</span>
         </button>
+        {% endif %}
+        {% if can_see_attendance %}
         <button type="button" class="tab-card" style="--tab-color: var(--green); --tab-soft: #f0fdf4;" data-tab-target="attendance">
             <i class="bi bi-check2-square"></i><strong>Attendance</strong><span>Presence</span>
         </button>
+        {% endif %}
+        {% if can_view_health %}
+        <button type="button" class="tab-card" style="--tab-color: #0d9488; --tab-soft: #f0fdfa;" data-tab-target="health">
+            <i class="bi bi-activity"></i><strong>Height &amp; Weight</strong><span>Term 1 &amp; 2</span>
+        </button>
+        {% endif %}
     </div>
 
     <div class="tab-pane active" data-tab-pane="profile">
@@ -1990,7 +2012,9 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
+                        {% if request.user|has_feature:"students.manage" %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=basic" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                        {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="true" aria-label="Toggle Student Basic Information"><i class="bi bi-chevron-down"></i></button>
                     </div>
                 </div>
@@ -2046,7 +2070,9 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
+                        {% if request.user|has_feature:"students.manage" %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=login" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                        {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle Student Login"><i class="bi bi-chevron-down"></i></button>
                     </div>
                 </div>
@@ -2082,7 +2108,9 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
+                        {% if request.user|has_feature:"students.manage" %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=parent" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                        {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Parent Guardian Details"><i class="bi bi-chevron-down"></i></button>
                     </div>
                 </div>
@@ -2136,7 +2164,9 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
+                        {% if request.user|has_feature:"students.manage" %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=address" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                        {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Address Information"><i class="bi bi-chevron-down"></i></button>
                     </div>
                 </div>
@@ -2185,7 +2215,9 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
+                        {% if request.user|has_feature:"students.manage" %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=academic" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
+                        {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Academic Information"><i class="bi bi-chevron-down"></i></button>
                     </div>
                 </div>
@@ -2235,7 +2267,9 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
+                        {% if request.user|has_feature:"students.documents" %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_bonafide_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 780, 620)"><i class="bi bi-plus-circle"></i> Generate Bonafide</a>
+                        {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle Bonafide Certificate Details"><i class="bi bi-chevron-down"></i></button>
                     </div>
                 </div>
@@ -2277,7 +2311,9 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
+                        {% if request.user|has_feature:"students.documents" %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_id_card_update' student.pk %}" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 720, 520)"><i class="bi bi-pencil-square"></i> Update ID Card</a>
+                        {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle ID Card Details"><i class="bi bi-chevron-down"></i></button>
                     </div>
                 </div>
@@ -2313,7 +2349,9 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
+                        {% if request.user|has_feature:"students.documents" %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_tc_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 820, 720)"><i class="bi bi-plus-circle"></i> Generate TC</a>
+                        {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle Latest TC Summary"><i class="bi bi-chevron-down"></i></button>
                     </div>
                 </div>
@@ -2360,7 +2398,9 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
+                        {% if request.user|has_feature:"students.documents" %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_bonafide_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 780, 620)"><i class="bi bi-plus-circle"></i> Generate Bonafide</a>
+                        {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Bonafide Certificate Records"><i class="bi bi-chevron-down"></i></button>
                     </div>
                 </div>
@@ -2392,6 +2432,7 @@
                                     {% endif %}
                                 </td>
                                 <td data-label="Actions" class="text-end">
+                                    {% if request.user|has_feature:"students.documents" %}
                                     <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
                                         <a href="{% url 'institute_admin:student_bonafide_print' bonafide.pk %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Download Bonafide</a>
                                         {% if bonafide.status == "GENERATED" %}
@@ -2401,6 +2442,9 @@
                                             </form>
                                         {% endif %}
                                     </div>
+                                    {% else %}
+                                        <span class="text-muted small">-</span>
+                                    {% endif %}
                                 </td>
                             </tr>
                             {% empty %}
@@ -2429,7 +2473,9 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
+                        {% if request.user|has_feature:"students.documents" %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_tc_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 820, 720)"><i class="bi bi-plus-circle"></i> Generate TC</a>
+                        {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Transfer Certificate Records"><i class="bi bi-chevron-down"></i></button>
                     </div>
                 </div>
@@ -2463,6 +2509,7 @@
                                     {% endif %}
                                 </td>
                                 <td data-label="Actions" class="text-end">
+                                    {% if request.user|has_feature:"students.documents" %}
                                     <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
                                         <a href="{% url 'institute_admin:student_tc_print' tc.pk %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Download TC</a>
                                         {% if tc.status == "GENERATED" %}
@@ -2472,6 +2519,9 @@
                                             </form>
                                         {% endif %}
                                     </div>
+                                    {% else %}
+                                        <span class="text-muted small">-</span>
+                                    {% endif %}
                                 </td>
                             </tr>
                             {% empty %}
@@ -2501,7 +2551,9 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
+                        {% if request.user|has_feature:"students.documents" %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_document_upload' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 720, 620)"><i class="bi bi-plus-circle"></i> Upload</a>
+                        {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Documents to Collect and Store"><i class="bi bi-chevron-down"></i></button>
                     </div>
                 </div>
@@ -2528,14 +2580,22 @@
                                 <td data-label="Actions" class="text-end">
                                     {% if row.document %}
                                         <div class="d-inline-flex gap-2">
+                                            {% if request.user|has_feature:"students.documents" %}
                                             <a href="{{ row.document.file.url }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right"></i> View</a>
                                             <form method="post" action="{% url 'institute_admin:student_document_delete' row.document.pk %}" class="m-0" onsubmit="return confirm('Delete this document record?');">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Delete</button>
                                             </form>
+                                            {% else %}
+                                            <span class="text-muted small">-</span>
+                                            {% endif %}
                                         </div>
                                     {% else %}
+                                        {% if request.user|has_feature:"students.documents" %}
                                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_document_upload' student.pk %}?document_type={{ row.document_type|urlencode }}&amp;document_title={{ row.label|urlencode }}" class="btn btn-sm btn-outline-primary" onclick="openStudentDashboardWindow(this, 720, 620)"><i class="bi bi-upload"></i> Upload</a>
+                                        {% else %}
+                                        <span class="text-muted small">-</span>
+                                        {% endif %}
                                     {% endif %}
                                 </td>
                             </tr>
@@ -2555,7 +2615,9 @@
         <div class="content-panel" style="--panel-color: var(--violet); --panel-soft: #f5f3ff;">
             <div class="panel-header">
                 <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-diagram-3"></i></div><div><div class="section-title-row"><h5 class="panel-title">Enrollments</h5><button type="button" class="section-info-btn" data-feature-info="enrollments" aria-label="Enrollments help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Division and class mapping</div></div></div>
+                {% if request.user|has_feature:"students.manage" %}
                 <a href="javascript:void(0);" data-url="{% url 'institute_admin:enrollment_create' %}?student={{ student.pk }}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this)"><i class="bi bi-plus-circle"></i> Add</a>
+                {% endif %}
             </div>
             <div class="table-responsive">
                 <table class="table table-modern align-middle">
@@ -2582,10 +2644,14 @@
                                 {% endif %}
                             </td>
                             <td data-label="Actions" class="text-end">
+                                {% if request.user|has_feature:"students.manage" %}
                                 <div class="d-inline-flex gap-1">
                                     <a href="javascript:void(0);" data-url="{% url 'institute_admin:enrollment_update' enrollment.pk %}" class="btn btn-sm btn-outline-warning action-btn" onclick="openStudentDashboardWindow(this)" title="Edit"><i class="bi bi-pencil-square"></i></a>
                                     <button type="button" class="btn btn-sm btn-outline-danger action-btn" data-delete-url="{% url 'institute_admin:enrollment_delete' enrollment.pk %}" data-enrollment-name="{{ student_full_name }} - {{ enrollment.batch.name }}" onclick="openStudentEnrollmentDeleteModal(this)" title="Delete"><i class="bi bi-trash"></i></button>
                                 </div>
+                                {% else %}
+                                    <span class="text-muted small">-</span>
+                                {% endif %}
                             </td>
                         </tr>
                         {% empty %}
@@ -2597,14 +2663,17 @@
         </div>
     </div>
 
+    {% if can_see_fees %}
     <div class="tab-pane" data-tab-pane="fees">
         <div class="content-panel" style="--panel-color: var(--orange); --panel-soft: #fff7ed;">
             <div class="panel-header">
                 <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-receipt"></i></div><div><div class="section-title-row"><h5 class="panel-title">Fees</h5><button type="button" class="section-info-btn" data-feature-info="fees" aria-label="Fees help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Invoices, received amount and due amount</div></div></div>
+                {% if request.user|has_feature:"fees.collect" %}
                 <div class="d-flex gap-2 flex-wrap">
                     <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_add_fee' student.pk %}" class="btn btn-sm btn-main btn-add-fee" onclick="openStudentDashboardWindow(this, 760, 620)"><i class="bi bi-plus-circle"></i> Add Additional Fee</a>
                     <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_receive_fee' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this)"><i class="bi bi-wallet2"></i> Receive Fee</a>
                 </div>
+                {% endif %}
             </div>
             <div class="table-responsive">
                 <table class="table table-modern align-middle">
@@ -2716,7 +2785,7 @@
                         {% for payment in payments %}
                         <tr>
                             <td data-label="Date">{{ payment.paid_on }}</td>
-                            <td data-label="Invoice">{{ payment.invoice.title }}</td>
+                            <td data-label="Invoice">{{ payment.invoice|invoice_display_title }}</td>
                             <td data-label="Amount">{{ payment.amount }}</td>
                             <td data-label="Method">{{ payment.get_method_display }}</td>
                             <td data-label="Receipt">{{ payment.receipt_number|default:"-" }}</td>
@@ -2729,10 +2798,14 @@
                                 {% endif %}
                             </td>
                             <td data-label="Actions" class="text-end">
+                                {% if request.user|has_feature:"fees.view" or request.user|has_feature:"fees.collect" %}
                                 <a href="{% url 'institute_admin:payment_receipt' payment.pk %}" target="_blank" class="btn btn-sm btn-outline-primary action-btn" title="Receipt"><i class="bi bi-receipt"></i></a>
+                                {% endif %}
                                 {% if payment.status == "ACTIVE" %}
+                                    {% if request.user|has_feature:"fees.cancel_refund" %}
                                     <a href="javascript:void(0);" data-url="{% url 'institute_admin:payment_update' payment.pk %}" class="btn btn-sm btn-outline-warning action-btn" onclick="openStudentDashboardWindow(this)" title="Correct"><i class="bi bi-pencil-square"></i></a>
                                     <a href="javascript:void(0);" data-url="{% url 'institute_admin:payment_void' payment.pk %}" class="btn btn-sm btn-outline-danger action-btn" onclick="openStudentDashboardWindow(this)" title="Void"><i class="bi bi-slash-circle"></i></a>
+                                    {% endif %}
                                 {% else %}
                                     <span class="text-muted small">Locked</span>
                                 {% endif %}
@@ -2757,7 +2830,7 @@
                         {% for activity in payment_activities %}
                         <tr>
                             <td data-label="Date & Time">{{ activity.performed_at }}</td>
-                            <td data-label="Invoice">{{ activity.payment.invoice.title }}</td>
+                            <td data-label="Invoice">{{ activity.payment.invoice|invoice_display_title }}</td>
                             <td data-label="Action">{{ activity.get_action_display }}</td>
                             <td data-label="Old Amount">{{ activity.old_amount|default:"-" }}</td>
                             <td data-label="New Amount">{{ activity.new_amount|default:"-" }}</td>
@@ -2772,7 +2845,9 @@
             </div>
         </div>
     </div>
+    {% endif %}
 
+    {% if can_see_attendance %}
     <div class="tab-pane" data-tab-pane="attendance">
         <div class="content-panel" style="--panel-color: var(--green); --panel-soft: #f0fdf4;">
             <div class="panel-header">
@@ -2861,7 +2936,541 @@
             </div>
         </div>
     </div>
+    {% endif %}
+
+    {% if can_view_health %}
+    <div class="tab-pane" data-tab-pane="health">
+        <style>
+            .sd-hw-body {
+                padding: 20px;
+                display: flex;
+                flex-direction: column;
+                gap: 20px;
+            }
+            .sd-hw-kpi-grid {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 14px;
+            }
+            .sd-hw-kpi {
+                display: flex;
+                align-items: flex-start;
+                gap: 12px;
+                padding: 16px 18px;
+                border-radius: 14px;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                box-shadow: 0 2px 8px rgba(15, 23, 42, .03);
+                min-width: 0;
+            }
+            .sd-hw-kpi-icon {
+                width: 40px;
+                height: 40px;
+                flex: 0 0 40px;
+                border-radius: 11px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 1.05rem;
+                background: var(--kpi-bg, #e0f2fe);
+                color: var(--kpi-color, #0369a1);
+            }
+            .sd-hw-kpi-content { min-width: 0; flex: 1 1 auto; }
+            .sd-hw-kpi-label {
+                font-size: .7rem;
+                font-weight: 800;
+                letter-spacing: .04em;
+                text-transform: uppercase;
+                color: #64748b;
+                line-height: 1.2;
+                margin-bottom: 6px;
+            }
+            .sd-hw-kpi-value {
+                font-size: 1.32rem;
+                font-weight: 900;
+                color: #0f172a;
+                line-height: 1.15;
+                font-variant-numeric: tabular-nums;
+                min-height: 26px;
+                display: flex;
+                align-items: center;
+            }
+            .sd-hw-kpi-sub {
+                font-size: .75rem;
+                color: #64748b;
+                margin-top: 4px;
+                line-height: 1.25;
+            }
+            .sd-hw-terms-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 18px;
+            }
+            .sd-hw-term-card {
+                border-radius: 16px;
+                border: 1px solid var(--term-border, #dbeafe);
+                border-top: 3px solid var(--term-accent, #2563eb);
+                background: var(--term-surface, #f8fbff);
+                padding: 20px;
+                display: flex;
+                flex-direction: column;
+                gap: 16px;
+                box-shadow: 0 4px 14px rgba(15, 23, 42, .04);
+                min-width: 0;
+            }
+            .sd-hw-term-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                flex-wrap: wrap;
+            }
+            .sd-hw-term-title-wrap {
+                display: inline-flex;
+                align-items: center;
+                gap: 10px;
+                min-width: 0;
+            }
+            .sd-hw-term-num {
+                width: 34px;
+                height: 34px;
+                flex: 0 0 34px;
+                border-radius: 10px;
+                background: #fff;
+                border: 1px solid var(--term-border, #dbeafe);
+                color: var(--term-accent, #2563eb);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-weight: 900;
+                font-size: .92rem;
+            }
+            .sd-hw-term-title {
+                margin: 0;
+                font-size: 1rem;
+                font-weight: 850;
+                color: #0f172a;
+                line-height: 1.2;
+            }
+            .sd-hw-term-sub {
+                font-size: .74rem;
+                color: #64748b;
+                margin-top: 2px;
+            }
+            .sd-hw-metrics-grid {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 10px;
+            }
+            .sd-hw-metric-tile {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                padding: 12px 14px;
+                min-width: 0;
+                box-shadow: 0 1px 3px rgba(15, 23, 42, .03);
+            }
+            .sd-hw-metric-label {
+                font-size: .72rem;
+                font-weight: 700;
+                color: #64748b;
+                text-transform: uppercase;
+                letter-spacing: .03em;
+                margin-bottom: 4px;
+            }
+            .sd-hw-metric-val {
+                font-size: 1.22rem;
+                font-weight: 900;
+                color: #0f172a;
+                line-height: 1.15;
+                font-variant-numeric: tabular-nums;
+            }
+            .sd-hw-meta-list {
+                border-top: 1px solid var(--term-border, #dbeafe);
+                padding-top: 14px;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                margin: 0;
+            }
+            .sd-hw-meta-row {
+                display: grid;
+                grid-template-columns: 148px minmax(0, 1fr);
+                gap: 10px;
+                align-items: baseline;
+                font-size: .84rem;
+                line-height: 1.4;
+            }
+            .sd-hw-meta-key {
+                color: #64748b;
+                font-weight: 700;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .sd-hw-meta-key i {
+                color: var(--term-accent, #2563eb);
+                font-size: .85rem;
+            }
+            .sd-hw-meta-val {
+                color: #0f172a;
+                font-weight: 600;
+                overflow-wrap: anywhere;
+            }
+            .sd-hw-empty-box {
+                background: #ffffff;
+                border: 1px dashed #cbd5e1;
+                border-radius: 12px;
+                padding: 26px 16px;
+                text-align: center;
+                color: #64748b;
+                font-size: .86rem;
+            }
+            .sd-hw-empty-box i {
+                display: block;
+                font-size: 1.45rem;
+                color: var(--term-accent, #0f766e);
+                margin-bottom: 6px;
+            }
+            .sd-hw-history-card {
+                border: 1px solid #e2e8f0;
+                border-radius: 14px;
+                overflow: hidden;
+                background: #ffffff;
+            }
+            .sd-hw-history-head {
+                padding: 12px 16px;
+                background: #f8fafc;
+                border-bottom: 1px solid #e2e8f0;
+                font-size: .88rem;
+                font-weight: 800;
+                color: #0f172a;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            @media (max-width: 1199.98px) {
+                .sd-hw-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
+            @media (max-width: 991.98px) {
+                .sd-hw-terms-grid { grid-template-columns: 1fr; }
+            }
+            @media (max-width: 575.98px) {
+                .sd-hw-body { padding: 14px; gap: 14px; }
+                .sd-hw-kpi-grid { grid-template-columns: 1fr; gap: 10px; }
+                .sd-hw-term-card { padding: 15px; gap: 14px; }
+                .sd-hw-metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+                .sd-hw-metric-tile { padding: 10px 9px; }
+                .sd-hw-metric-val { font-size: 1.02rem; }
+                .sd-hw-meta-row { grid-template-columns: 1fr; gap: 2px; }
+                .sd-hw-header-actions { width: 100%; justify-content: flex-start; }
+            }
+        </style>
+        <div class="content-panel" style="--panel-color: #0f766e; --panel-soft: #f0fdfa;">
+            <div class="panel-header flex-wrap gap-3">
+                <div class="panel-title-wrap">
+                    <div class="panel-icon"><i class="bi bi-activity"></i></div>
+                    <div>
+                        <div class="section-title-row">
+                            <h5 class="panel-title">Height &amp; Weight Records</h5>
+                        </div>
+                        <div class="panel-subtitle">First Term &amp; Second Term physical measurements for {{ student_session.academic_year.name }}</div>
+                    </div>
+                </div>
+                <div class="panel-header-actions sd-hw-header-actions flex-wrap">
+                    <a href="{% url 'institute_admin:student_health_records' %}?search={{ student_session.admission_number|urlencode }}" class="btn btn-light border">
+                        <i class="bi bi-grid-3x3-gap"></i><span>Open Dashboard</span>
+                    </a>
+                    {% if request.user|has_feature:"students.health_manage" %}
+                    <button type="button" class="btn btn-main" data-bs-toggle="modal" data-bs-target="#studentHealthUpdateModal">
+                        <i class="bi bi-pencil-square"></i><span>{% if health_summary.t1_recorded or health_summary.t2_recorded %}Update Terms{% else %}Record Terms{% endif %}</span>
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="content-panel-body sd-hw-body">
+                <div class="sd-hw-kpi-grid">
+                    <div class="sd-hw-kpi" style="--kpi-bg: #dcfce7; --kpi-color: #15803d;">
+                        <span class="sd-hw-kpi-icon"><i class="bi bi-check2-circle"></i></span>
+                        <div class="sd-hw-kpi-content">
+                            <div class="sd-hw-kpi-label">Status</div>
+                            <div class="sd-hw-kpi-value">
+                                {% if health_summary.status == "BOTH" %}
+                                    <span class="badge-soft badge-success-soft">{{ health_summary.status_label }}</span>
+                                {% elif health_summary.status == "TERM_1" or health_summary.status == "TERM_2" %}
+                                    <span class="badge-soft badge-info-soft">{{ health_summary.status_label }}</span>
+                                {% else %}
+                                    <span class="badge-soft badge-warning-soft">Not Recorded</span>
+                                {% endif %}
+                            </div>
+                            <div class="sd-hw-kpi-sub">
+                                {% if health_summary.status == "BOTH" %}2 of 2 terms saved{% elif health_summary.status == "TERM_1" or health_summary.status == "TERM_2" %}1 of 2 terms saved{% else %}0 of 2 terms saved{% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sd-hw-kpi" style="--kpi-bg: #dbeafe; --kpi-color: #1d4ed8;">
+                        <span class="sd-hw-kpi-icon"><i class="bi bi-arrows-vertical"></i></span>
+                        <div class="sd-hw-kpi-content">
+                            <div class="sd-hw-kpi-label">Height Growth</div>
+                            <div class="sd-hw-kpi-value">{{ health_summary.height_delta_display|default:"-" }}</div>
+                            <div class="sd-hw-kpi-sub">Term 2 minus Term 1</div>
+                        </div>
+                    </div>
+
+                    <div class="sd-hw-kpi" style="--kpi-bg: #ccfbf1; --kpi-color: #0f766e;">
+                        <span class="sd-hw-kpi-icon"><i class="bi bi-speedometer2"></i></span>
+                        <div class="sd-hw-kpi-content">
+                            <div class="sd-hw-kpi-label">Weight Change</div>
+                            <div class="sd-hw-kpi-value">{{ health_summary.weight_delta_display|default:"-" }}</div>
+                            <div class="sd-hw-kpi-sub">Term 2 minus Term 1</div>
+                        </div>
+                    </div>
+
+                    <div class="sd-hw-kpi" style="--kpi-bg: #f3e8ff; --kpi-color: #7e22ce;">
+                        <span class="sd-hw-kpi-icon"><i class="bi bi-heart-pulse"></i></span>
+                        <div class="sd-hw-kpi-content">
+                            <div class="sd-hw-kpi-label">Latest BMI</div>
+                            <div class="sd-hw-kpi-value">{{ health_summary.latest_bmi_display|default:"-" }}</div>
+                            <div class="sd-hw-kpi-sub">{% if health_summary.latest_term_label %}{{ health_summary.latest_term_label }}{% else %}Weight(kg) / Height(m)&sup2;{% endif %}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sd-hw-terms-grid">
+                    <div class="sd-hw-term-card" style="--term-accent: #2563eb; --term-border: #dbeafe; --term-surface: #f8fbff;">
+                        <div class="sd-hw-term-head">
+                            <div class="sd-hw-term-title-wrap">
+                                <span class="sd-hw-term-num">1</span>
+                                <div>
+                                    <h6 class="sd-hw-term-title">First Term</h6>
+                                    <div class="sd-hw-term-sub">Academic Session {{ student_session.academic_year.name }}</div>
+                                </div>
+                            </div>
+                            {% if health_summary.term_1 and health_summary.term_1.has_measurement %}
+                                <span class="badge-soft badge-success-soft">Recorded</span>
+                            {% else %}
+                                <span class="badge-soft badge-warning-soft">Pending</span>
+                            {% endif %}
+                        </div>
+                        {% with t1=health_summary.term_1 %}
+                            {% if t1 and t1.has_measurement %}
+                                <div class="sd-hw-metrics-grid">
+                                    <div class="sd-hw-metric-tile">
+                                        <div class="sd-hw-metric-label">Height</div>
+                                        <div class="sd-hw-metric-val">{{ t1.height_display|default:"-" }}</div>
+                                    </div>
+                                    <div class="sd-hw-metric-tile">
+                                        <div class="sd-hw-metric-label">Weight</div>
+                                        <div class="sd-hw-metric-val">{{ t1.weight_display|default:"-" }}</div>
+                                    </div>
+                                    <div class="sd-hw-metric-tile">
+                                        <div class="sd-hw-metric-label">BMI</div>
+                                        <div class="sd-hw-metric-val">{{ t1.bmi_display|default:"-" }}</div>
+                                    </div>
+                                </div>
+                                <dl class="sd-hw-meta-list">
+                                    <div class="sd-hw-meta-row">
+                                        <dt class="sd-hw-meta-key"><i class="bi bi-calendar-event"></i>Measured Date</dt>
+                                        <dd class="sd-hw-meta-val m-0">{% if t1.measured_date %}{{ t1.measured_date|date:"d M Y" }}{% elif t1.sheet %}{{ t1.sheet.record_date|date:"d M Y" }}{% else %}-{% endif %}</dd>
+                                    </div>
+                                    <div class="sd-hw-meta-row">
+                                        <dt class="sd-hw-meta-key"><i class="bi bi-person-badge"></i>Teacher / Recorded By</dt>
+                                        <dd class="sd-hw-meta-val m-0">{% if t1.sheet %}{{ t1.sheet.teacher_display_name }}{% elif t1.recorded_by %}{{ t1.recorded_by.get_full_name|default:t1.recorded_by.username }}{% else %}-{% endif %}</dd>
+                                    </div>
+                                    <div class="sd-hw-meta-row">
+                                        <dt class="sd-hw-meta-key"><i class="bi bi-chat-left-text"></i>Remark</dt>
+                                        <dd class="sd-hw-meta-val m-0">{{ t1.remark|default:"-" }}</dd>
+                                    </div>
+                                </dl>
+                            {% else %}
+                                <div class="sd-hw-empty-box">
+                                    <i class="bi bi-rulers"></i>
+                                    No First Term measurement recorded yet for {{ student_session.academic_year.name }}.
+                                </div>
+                            {% endif %}
+                        {% endwith %}
+                    </div>
+
+                    <div class="sd-hw-term-card" style="--term-accent: #0f766e; --term-border: #ccfbf1; --term-surface: #f2fbf9;">
+                        <div class="sd-hw-term-head">
+                            <div class="sd-hw-term-title-wrap">
+                                <span class="sd-hw-term-num">2</span>
+                                <div>
+                                    <h6 class="sd-hw-term-title">Second Term</h6>
+                                    <div class="sd-hw-term-sub">Academic Session {{ student_session.academic_year.name }}</div>
+                                </div>
+                            </div>
+                            {% if health_summary.term_2 and health_summary.term_2.has_measurement %}
+                                <span class="badge-soft badge-success-soft">Recorded</span>
+                            {% else %}
+                                <span class="badge-soft badge-warning-soft">Pending</span>
+                            {% endif %}
+                        </div>
+                        {% with t2=health_summary.term_2 %}
+                            {% if t2 and t2.has_measurement %}
+                                <div class="sd-hw-metrics-grid">
+                                    <div class="sd-hw-metric-tile">
+                                        <div class="sd-hw-metric-label">Height</div>
+                                        <div class="sd-hw-metric-val">{{ t2.height_display|default:"-" }}</div>
+                                    </div>
+                                    <div class="sd-hw-metric-tile">
+                                        <div class="sd-hw-metric-label">Weight</div>
+                                        <div class="sd-hw-metric-val">{{ t2.weight_display|default:"-" }}</div>
+                                    </div>
+                                    <div class="sd-hw-metric-tile">
+                                        <div class="sd-hw-metric-label">BMI</div>
+                                        <div class="sd-hw-metric-val">{{ t2.bmi_display|default:"-" }}</div>
+                                    </div>
+                                </div>
+                                <dl class="sd-hw-meta-list">
+                                    <div class="sd-hw-meta-row">
+                                        <dt class="sd-hw-meta-key"><i class="bi bi-calendar-event"></i>Measured Date</dt>
+                                        <dd class="sd-hw-meta-val m-0">{% if t2.measured_date %}{{ t2.measured_date|date:"d M Y" }}{% elif t2.sheet %}{{ t2.sheet.record_date|date:"d M Y" }}{% else %}-{% endif %}</dd>
+                                    </div>
+                                    <div class="sd-hw-meta-row">
+                                        <dt class="sd-hw-meta-key"><i class="bi bi-person-badge"></i>Teacher / Recorded By</dt>
+                                        <dd class="sd-hw-meta-val m-0">{% if t2.sheet %}{{ t2.sheet.teacher_display_name }}{% elif t2.recorded_by %}{{ t2.recorded_by.get_full_name|default:t2.recorded_by.username }}{% else %}-{% endif %}</dd>
+                                    </div>
+                                    <div class="sd-hw-meta-row">
+                                        <dt class="sd-hw-meta-key"><i class="bi bi-chat-left-text"></i>Remark</dt>
+                                        <dd class="sd-hw-meta-val m-0">{{ t2.remark|default:"-" }}</dd>
+                                    </div>
+                                </dl>
+                            {% else %}
+                                <div class="sd-hw-empty-box">
+                                    <i class="bi bi-rulers"></i>
+                                    No Second Term measurement recorded yet for {{ student_session.academic_year.name }}.
+                                </div>
+                            {% endif %}
+                        {% endwith %}
+                    </div>
+                </div>
+
+                {% if health_history %}
+                <div class="sd-hw-history-card">
+                    <div class="sd-hw-history-head">
+                        <i class="bi bi-clock-history text-muted"></i>
+                        <span>Previous Academic Sessions</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-modern align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Academic Session</th>
+                                    <th>First Term (Ht / Wt / BMI)</th>
+                                    <th>Second Term (Ht / Wt / BMI)</th>
+                                    <th>Growth Diff</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in health_history %}
+                                {% with hs=item.summary %}
+                                <tr>
+                                    <td data-label="Session"><strong>{{ item.academic_year.name }}</strong></td>
+                                    <td data-label="First Term">
+                                        {% if hs.term_1 and hs.term_1.has_measurement %}
+                                            {{ hs.term_1.height_display|default:"-" }} &middot; {{ hs.term_1.weight_display|default:"-" }}{% if hs.term_1.bmi_display %} (BMI {{ hs.term_1.bmi_display }}){% endif %}
+                                        {% else %}-{% endif %}
+                                    </td>
+                                    <td data-label="Second Term">
+                                        {% if hs.term_2 and hs.term_2.has_measurement %}
+                                            {{ hs.term_2.height_display|default:"-" }} &middot; {{ hs.term_2.weight_display|default:"-" }}{% if hs.term_2.bmi_display %} (BMI {{ hs.term_2.bmi_display }}){% endif %}
+                                        {% else %}-{% endif %}
+                                    </td>
+                                    <td data-label="Growth Diff">
+                                        {% if hs.height_delta_display or hs.weight_delta_display %}
+                                            {{ hs.height_delta_display|default:"-" }} / {{ hs.weight_delta_display|default:"-" }}
+                                        {% else %}-{% endif %}
+                                    </td>
+                                </tr>
+                                {% endwith %}
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
 </main>
+
+{% if can_view_health and request.user|has_feature:"students.health_manage" %}
+<div class="modal fade" id="studentHealthUpdateModal" tabindex="-1" aria-labelledby="studentHealthUpdateModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <form method="post" action="{% url 'institute_admin:student_health_update' student.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <div class="modal-header text-white" style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);">
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0" id="studentHealthUpdateModalLabel">Update Height &amp; Weight</h5>
+                        <div class="small opacity-75">{{ student_full_name }} &middot; {{ student_session.admission_number }} ({{ student_session.academic_year.name }})</div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <div class="p-3 rounded-3 border bg-light h-100">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <strong class="text-primary"><i class="bi bi-1-circle me-1"></i>First Term</strong>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold mb-1" for="sdT1Height">Height (cm)</label>
+                                    <input type="number" step="0.01" min="30" max="250" class="form-control form-control-sm" id="sdT1Height" name="t1_height_cm" value="{% if health_summary.term_1 %}{{ health_summary.term_1.height_number_display }}{% endif %}" placeholder="e.g. 142.5">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold mb-1" for="sdT1Weight">Weight (kg)</label>
+                                    <input type="number" step="0.01" min="2" max="300" class="form-control form-control-sm" id="sdT1Weight" name="t1_weight_kg" value="{% if health_summary.term_1 %}{{ health_summary.term_1.weight_number_display }}{% endif %}" placeholder="e.g. 35.8">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold mb-1" for="sdT1Date">Measured Date</label>
+                                    <input type="date" class="form-control form-control-sm" id="sdT1Date" name="t1_measured_date" value="{% if health_summary.term_1 and health_summary.term_1.measured_date %}{{ health_summary.term_1.measured_date|date:'Y-m-d' }}{% endif %}">
+                                </div>
+                                <div>
+                                    <label class="form-label small fw-bold mb-1" for="sdT1Remark">Remark</label>
+                                    <input type="text" maxlength="255" class="form-control form-control-sm" id="sdT1Remark" name="t1_remark" value="{% if health_summary.term_1 %}{{ health_summary.term_1.remark }}{% endif %}" placeholder="Optional note">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <div class="p-3 rounded-3 border bg-light h-100">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <strong style="color: #0f766e;"><i class="bi bi-2-circle me-1"></i>Second Term</strong>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold mb-1" for="sdT2Height">Height (cm)</label>
+                                    <input type="number" step="0.01" min="30" max="250" class="form-control form-control-sm" id="sdT2Height" name="t2_height_cm" value="{% if health_summary.term_2 %}{{ health_summary.term_2.height_number_display }}{% endif %}" placeholder="e.g. 145.0">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold mb-1" for="sdT2Weight">Weight (kg)</label>
+                                    <input type="number" step="0.01" min="2" max="300" class="form-control form-control-sm" id="sdT2Weight" name="t2_weight_kg" value="{% if health_summary.term_2 %}{{ health_summary.term_2.weight_number_display }}{% endif %}" placeholder="e.g. 37.2">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold mb-1" for="sdT2Date">Measured Date</label>
+                                    <input type="date" class="form-control form-control-sm" id="sdT2Date" name="t2_measured_date" value="{% if health_summary.term_2 and health_summary.term_2.measured_date %}{{ health_summary.term_2.measured_date|date:'Y-m-d' }}{% endif %}">
+                                </div>
+                                <div>
+                                    <label class="form-label small fw-bold mb-1" for="sdT2Remark">Remark</label>
+                                    <input type="text" maxlength="255" class="form-control form-control-sm" id="sdT2Remark" name="t2_remark" value="{% if health_summary.term_2 %}{{ health_summary.term_2.remark }}{% endif %}" placeholder="Optional note">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary fw-bold"><i class="bi bi-check2-circle me-1"></i>Save Measurements</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <div class="modal fade" id="studentSessionUnavailableModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="studentSessionUnavailableModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">

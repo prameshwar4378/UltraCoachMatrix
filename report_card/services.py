@@ -2,18 +2,25 @@
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
+from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from institute_admin.models import Batch, Subject
 from student_parent.models import StudentAcademicSession
+from super_admin.models import UserProfile
 
 from .models import (
     ReportCardAssessment,
     ReportCardAssessmentSubject,
     ReportCardAssessmentSubjectComponent,
     ReportCardAuditLog,
+    ReportCardClassBlueprint,
+    ReportCardClassBlueprintComponent,
+    ReportCardClassBlueprintSubject,
     ReportCardComponentMarkEntry,
+    ReportCardExamGroup,
     ReportCardGradeRule,
     ReportCardMarkEntry,
     ReportCardStudentResult,
@@ -24,7 +31,9 @@ from .selectors import (
     get_assessment_subject_components,
     get_active_student_sessions_for_assessment,
     get_assessment_subjects,
+    get_batch_allocation_map,
     get_completion_summary,
+    get_default_blueprint_for_batch,
 )
 
 
@@ -59,7 +68,11 @@ def _actor_institute_id(actor):
 
 
 def _actor_is_teacher(actor):
-    return _actor_role(actor) == "TEACHER"
+    from permissions import user_has_institute_panel_access, user_is_full_admin, user_is_teaching_faculty
+
+    if user_is_full_admin(actor) or user_has_institute_panel_access(actor):
+        return False
+    return _actor_role(actor) == "TEACHER" or user_is_teaching_faculty(actor)
 
 
 def _actor_can_admin_manage_marks(actor, assessment):
@@ -67,8 +80,16 @@ def _actor_can_admin_manage_marks(actor, assessment):
         return True
     if getattr(actor, "is_superuser", False):
         return True
-    role = _actor_role(actor)
-    return role in {"INSTITUTE_ADMIN", "ACCOUNTANT"} and _actor_institute_id(actor) == assessment.institute_id
+    from permissions import user_has_features, user_has_institute_panel_access, user_is_full_admin
+
+    if _actor_institute_id(actor) != assessment.institute_id:
+        return False
+    if user_is_full_admin(actor):
+        return True
+    return user_has_institute_panel_access(actor) and user_has_features(
+        actor,
+        ("exams.setup", "exams.marks_entry", "exams.publish"),
+    )
 
 
 def _enforce_marks_save_permission(assessment_subject, actor):
@@ -313,12 +334,27 @@ def permanent_delete_assessment(assessment, actor, confirmation_text, reason):
     return impact
 
 
-def create_assessment(*, institute, academic_year, batch, title, created_by=None, assessment_date=None, result_date=None):
+def create_assessment(
+    *,
+    institute,
+    academic_year,
+    batch,
+    title,
+    created_by=None,
+    assessment_date=None,
+    result_date=None,
+    exam_group=None,
+    blueprint=None,
+    notes="",
+):
     assessment = ReportCardAssessment(
         institute=institute,
         academic_year=academic_year,
         batch=batch,
+        exam_group=exam_group,
+        blueprint=blueprint,
         title=title,
+        notes=notes or "",
         assessment_date=assessment_date,
         result_date=result_date,
         created_by=created_by,
@@ -335,7 +371,17 @@ def create_assessment(*, institute, academic_year, batch, title, created_by=None
 
 def update_assessment(assessment, *, actor=None, **fields):
     _require_not_published_or_locked(assessment)
-    allowed_fields = {"academic_year", "batch", "title", "assessment_date", "result_date", "status"}
+    allowed_fields = {
+        "academic_year",
+        "batch",
+        "exam_group",
+        "blueprint",
+        "title",
+        "notes",
+        "assessment_date",
+        "result_date",
+        "status",
+    }
     for field, value in fields.items():
         if field in allowed_fields:
             setattr(assessment, field, value)
@@ -580,7 +626,7 @@ def sync_assessment_subject_components(assessment_subject, component_rows, *, ac
 
 def open_marks_entry(assessment, *, actor=None):
     _require_not_published_or_locked(assessment)
-    if not assessment.assessment_subjects.exists():
+    if not ReportCardAssessmentSubject.objects.filter(assessment_id=assessment.pk).exists():
         raise ValidationError("Add at least one subject before opening marks entry.")
     if assessment.status == ReportCardAssessment.Status.MARKS_ENTRY_OPEN:
         return assessment
@@ -1145,3 +1191,754 @@ def unlock_assessment_for_admin(assessment, *, actor=None, target_status=ReportC
         message=f"Assessment unlocked to {target_status}.",
     )
     return assessment
+
+
+DEFAULT_GRADE_SCALE = (
+    ("A1", Decimal("90.00"), Decimal("100.00"), "Outstanding", 1),
+    ("A2", Decimal("80.00"), Decimal("89.99"), "Excellent", 2),
+    ("B1", Decimal("70.00"), Decimal("79.99"), "Very Good", 3),
+    ("B2", Decimal("60.00"), Decimal("69.99"), "Good", 4),
+    ("C1", Decimal("50.00"), Decimal("59.99"), "Satisfactory", 5),
+    ("C2", Decimal("40.00"), Decimal("49.99"), "Needs Improvement", 6),
+    ("F", Decimal("0.00"), Decimal("39.99"), "Fail", 7),
+)
+
+
+@transaction.atomic
+def ensure_default_grade_rules(institute, academic_year, *, actor=None):
+    """Create standard school grade rules if none exist for the institute & academic year."""
+    if not (institute and academic_year):
+        return [], 0
+    if ReportCardGradeRule.objects.filter(institute=institute, academic_year=academic_year).exists():
+        return [], 0
+    created_rules = []
+    for grade, min_pct, max_pct, remark, order in DEFAULT_GRADE_SCALE:
+        rule = ReportCardGradeRule.objects.create(
+            institute=institute,
+            academic_year=academic_year,
+            grade=grade,
+            min_percentage=min_pct,
+            max_percentage=max_pct,
+            remark=remark,
+            display_order=order,
+            is_active=True,
+        )
+        created_rules.append(rule)
+    return created_rules, len(created_rules)
+
+
+def _normalize_component_rows_payload(component_rows, fallback_max_marks=Decimal("100.00")):
+    """Normalize component payload dicts and return (rows, included_total)."""
+    if not component_rows:
+        max_val = _quantize(fallback_max_marks or Decimal("100.00"))
+        if max_val <= 0:
+            raise ValidationError("Max marks must be greater than 0.")
+        rows = [
+            {
+                "id": None,
+                "name": "Marks",
+                "max_marks": max_val,
+                "display_order": 1,
+                "include_in_total": True,
+            }
+        ]
+        return rows, max_val
+
+    normalized = []
+    seen_names = set()
+    included_total = Decimal("0.00")
+    for idx, raw in enumerate(component_rows, start=1):
+        name = (raw.get("name") or "").strip()
+        if not name:
+            raise ValidationError("Every marks column must have a name.")
+        lower_name = name.casefold()
+        if lower_name in seen_names:
+            raise ValidationError(f"Duplicate marks column name '{name}'.")
+        seen_names.add(lower_name)
+        max_val = _quantize(raw.get("max_marks"))
+        if max_val is None or max_val <= 0:
+            raise ValidationError(f"Column '{name}' max marks must be greater than 0.")
+        include_in_total = bool(raw.get("include_in_total", True))
+        if include_in_total:
+            included_total += max_val
+        normalized.append(
+            {
+                "id": raw.get("id") or None,
+                "name": name,
+                "max_marks": max_val,
+                "display_order": int(raw.get("display_order") or idx),
+                "include_in_total": include_in_total,
+            }
+        )
+    if included_total <= 0:
+        raise ValidationError("At least one marks column must count toward the total.")
+    return normalized, _quantize(included_total)
+
+
+def _upsert_teacher_allocations_for_subject(*, institute, academic_year, batch, subject, teacher_ids, actor=None, replace=True):
+    """Synchronize active teacher allocations for a single (batch, subject) pair."""
+    desired_ids = {int(tid) for tid in (teacher_ids or []) if tid}
+    if desired_ids:
+        from permissions import get_teaching_faculty_users
+
+        valid_teachers = {
+            user.pk: user
+            for user in get_teaching_faculty_users(institute).filter(pk__in=desired_ids)
+        }
+        invalid_ids = desired_ids - set(valid_teachers)
+        if invalid_ids:
+            raise ValidationError("One or more selected teachers do not belong to this institute.")
+    else:
+        valid_teachers = {}
+
+    if replace:
+        ReportCardTeacherSubjectAllocation.objects.filter(
+            institute=institute,
+            academic_year=academic_year,
+            batch=batch,
+            subject=subject,
+        ).exclude(teacher_id__in=desired_ids).delete()
+
+    saved = []
+    for teacher_id in desired_ids:
+        alloc, _ = ReportCardTeacherSubjectAllocation.objects.update_or_create(
+            institute=institute,
+            academic_year=academic_year,
+            batch=batch,
+            subject=subject,
+            teacher=valid_teachers[teacher_id],
+            defaults={"is_active": True, "created_by": actor},
+        )
+        saved.append(alloc)
+    return saved
+
+
+@transaction.atomic
+def save_blueprint(
+    *,
+    institute,
+    academic_year,
+    name,
+    course=None,
+    description="",
+    is_default_for_class=False,
+    is_active=True,
+    actor=None,
+    blueprint=None,
+    subject_rows=None,
+):
+    """Create or update a Class Subject & Mark Weightage Blueprint with optional subjects/components."""
+    if blueprint is None:
+        blueprint = ReportCardClassBlueprint(
+            institute=institute,
+            academic_year=academic_year,
+            created_by=actor,
+        )
+    blueprint.course = course
+    blueprint.name = (name or "").strip() or (f"{course.name} Subject Scheme" if course else "")
+    blueprint.description = (description or "").strip()
+    blueprint.is_default_for_class = bool(is_default_for_class)
+    blueprint.is_active = bool(is_active)
+    blueprint.save()
+
+    if blueprint.is_default_for_class and blueprint.course_id and blueprint.is_active:
+        ReportCardClassBlueprint.objects.filter(
+            institute=blueprint.institute,
+            academic_year=blueprint.academic_year,
+            course=blueprint.course,
+        ).exclude(pk=blueprint.pk).update(is_default_for_class=False)
+
+    if subject_rows is not None:
+        if not subject_rows:
+            raise ValidationError("Add at least one subject to the blueprint.")
+        subject_lookup = {
+            s.pk: s
+            for s in Subject.objects.filter(
+                institute=blueprint.institute,
+                academic_year=blueprint.academic_year,
+            )
+        }
+        from permissions import get_teaching_faculty_users
+
+        teacher_lookup = {
+            u.pk: u
+            for u in get_teaching_faculty_users(blueprint.institute)
+        }
+        existing_subjects = {item.subject_id: item for item in blueprint.subjects.all()}
+        incoming_subject_ids = set()
+        has_included_subject = False
+
+        for order_idx, row in enumerate(subject_rows, start=1):
+            subj_obj = row.get("subject")
+            subj_id = subj_obj.pk if hasattr(subj_obj, "pk") else int(row.get("subject_id") or subj_obj)
+            subject = subject_lookup.get(subj_id)
+            if not subject:
+                raise ValidationError("Selected subject does not belong to this institute and academic year.")
+            if subj_id in incoming_subject_ids:
+                raise ValidationError(f"Duplicate subject '{subject.name}' in blueprint.")
+            incoming_subject_ids.add(subj_id)
+
+            components, component_total = _normalize_component_rows_payload(
+                row.get("components"),
+                fallback_max_marks=row.get("max_marks") or Decimal("100.00"),
+            )
+            passing_marks = _quantize(row.get("passing_marks") if row.get("passing_marks") not in (None, "") else Decimal("0.00"))
+            if passing_marks < 0 or passing_marks > component_total:
+                raise ValidationError(f"{subject.name}: passing marks must be between 0 and {component_total}.")
+
+            raw_weightage = row.get("weightage")
+            weightage = _quantize(raw_weightage) if raw_weightage not in (None, "") else component_total
+            if weightage is None or weightage <= 0:
+                raise ValidationError(f"{subject.name}: weightage must be greater than 0.")
+
+            teacher_id = row.get("default_teacher_id") or (row["default_teacher"].pk if row.get("default_teacher") else None)
+            default_teacher = teacher_lookup.get(int(teacher_id)) if teacher_id else None
+            if teacher_id and not default_teacher:
+                raise ValidationError(f"{subject.name}: selected default teacher is invalid for this institute.")
+
+            include_in_total = bool(row.get("include_in_total", True))
+            if include_in_total:
+                has_included_subject = True
+
+            bp_subject = existing_subjects.get(subj_id) or ReportCardClassBlueprintSubject(
+                blueprint=blueprint,
+                subject=subject,
+            )
+            bp_subject.default_teacher = default_teacher
+            bp_subject.max_marks = component_total
+            bp_subject.passing_marks = passing_marks
+            bp_subject.weightage = weightage
+            bp_subject.display_order = int(row.get("display_order") or order_idx)
+            bp_subject.is_optional = bool(row.get("is_optional", False))
+            bp_subject.include_in_total = include_in_total
+            bp_subject.save()
+
+            bp_subject.components.all().delete()
+            for comp in components:
+                ReportCardClassBlueprintComponent.objects.create(
+                    blueprint_subject=bp_subject,
+                    name=comp["name"],
+                    max_marks=comp["max_marks"],
+                    passing_marks=Decimal("0.00"),
+                    weightage=comp["max_marks"],
+                    display_order=comp["display_order"],
+                    include_in_total=comp["include_in_total"],
+                )
+
+        if not has_included_subject:
+            raise ValidationError("At least one subject in the blueprint must count toward the total.")
+
+        blueprint.subjects.exclude(subject_id__in=incoming_subject_ids).delete()
+
+    return blueprint
+
+
+@transaction.atomic
+def save_assessment_as_blueprint(assessment, *, name="", course=None, is_default_for_class=False, actor=None):
+    """Snapshot an existing division assessment's subjects, weightages, columns, and teachers as a Class Blueprint."""
+    subjects = list(get_assessment_subjects(assessment))
+    if not subjects:
+        raise ValidationError("Configure at least one subject before saving as a Class Blueprint.")
+
+    target_course = course or assessment.batch.courses.filter(is_active=True).order_by("id").first()
+    alloc_map = get_batch_allocation_map(assessment.institute, assessment.academic_year, assessment.batch)
+    resolved_name = (name or "").strip() or (
+        f"{target_course.name} - {assessment.title}" if target_course else f"{assessment.batch.name} - {assessment.title}"
+    )
+
+    subject_rows = []
+    for order_idx, item in enumerate(subjects, start=1):
+        item_allocs = alloc_map.get(item.subject_id, [])
+        default_teacher = item_allocs[0].teacher if item_allocs else None
+        components = [
+            {
+                "name": comp.name_snapshot or comp.name,
+                "max_marks": comp.max_marks,
+                "display_order": comp.display_order,
+                "include_in_total": comp.include_in_total,
+            }
+            for comp in item.components.all().order_by("display_order", "id")
+        ]
+        subject_rows.append(
+            {
+                "subject": item.subject,
+                "default_teacher": default_teacher,
+                "max_marks": item.max_marks,
+                "passing_marks": item.passing_marks,
+                "weightage": item.weightage,
+                "display_order": item.display_order or order_idx,
+                "is_optional": item.is_optional,
+                "include_in_total": item.include_in_total,
+                "components": components,
+            }
+        )
+
+    existing_bp = ReportCardClassBlueprint.objects.filter(
+        institute=assessment.institute,
+        academic_year=assessment.academic_year,
+        name=resolved_name,
+    ).first()
+
+    blueprint = save_blueprint(
+        institute=assessment.institute,
+        academic_year=assessment.academic_year,
+        name=resolved_name,
+        course=target_course,
+        description=f"Saved from {assessment.title} ({assessment.batch.name}).",
+        is_default_for_class=is_default_for_class,
+        is_active=True,
+        actor=actor,
+        blueprint=existing_bp,
+        subject_rows=subject_rows,
+    )
+    if assessment.status not in EDIT_BLOCKED_STATUSES and assessment.blueprint_id != blueprint.pk:
+        assessment.blueprint = blueprint
+        assessment.save(update_fields=["blueprint", "updated_at"])
+    return blueprint
+
+
+@transaction.atomic
+def apply_blueprint_to_assessment(
+    assessment,
+    blueprint,
+    *,
+    actor=None,
+    replace_existing=False,
+    sync_default_teachers=True,
+):
+    """Apply a Class Subject Blueprint onto a division assessment while structure is editable."""
+    if assessment.status not in STRUCTURE_EDIT_STATUSES:
+        raise ValidationError("Structure can only be updated before marks entry opens.")
+    if blueprint.institute_id != assessment.institute_id or blueprint.academic_year_id != assessment.academic_year_id:
+        raise ValidationError("Selected blueprint belongs to a different institute or academic year.")
+
+    bp_subjects = list(
+        blueprint.subjects.select_related("subject", "default_teacher")
+        .prefetch_related("components")
+        .order_by("display_order", "id")
+    )
+    if not bp_subjects:
+        raise ValidationError("Selected Class Blueprint has no subjects configured.")
+
+    if replace_existing:
+        if ReportCardMarkEntry.objects.filter(assessment_subject__assessment=assessment).exists():
+            raise ValidationError("Existing subjects with entered marks cannot be replaced.")
+        bp_subject_ids = {item.subject_id for item in bp_subjects}
+        assessment.assessment_subjects.exclude(subject_id__in=bp_subject_ids).delete()
+
+    existing_map = {item.subject_id: item for item in assessment.assessment_subjects.all()}
+    for item in bp_subjects:
+        subj = existing_map.get(item.subject_id)
+        if subj is None:
+            subj = add_assessment_subject(
+                assessment,
+                subject=item.subject,
+                max_marks=item.max_marks,
+                passing_marks=item.passing_marks,
+                weightage=item.weightage,
+                display_order=item.display_order,
+                is_optional=item.is_optional,
+                include_in_total=item.include_in_total,
+                actor=actor,
+            )
+        else:
+            subj = update_assessment_subject(
+                subj,
+                max_marks=item.max_marks,
+                passing_marks=item.passing_marks,
+                weightage=item.weightage,
+                display_order=item.display_order,
+                is_optional=item.is_optional,
+                include_in_total=item.include_in_total,
+                actor=actor,
+            )
+
+        comp_rows = [
+            {
+                "id": None,
+                "name": comp.name,
+                "max_marks": comp.max_marks,
+                "display_order": comp.display_order,
+                "include_in_total": comp.include_in_total,
+            }
+            for comp in item.components.all().order_by("display_order", "id")
+        ]
+        if not comp_rows:
+            comp_rows = [
+                {
+                    "id": None,
+                    "name": "Marks",
+                    "max_marks": item.max_marks,
+                    "display_order": 1,
+                    "include_in_total": True,
+                }
+            ]
+        sync_assessment_subject_components(subj, comp_rows, actor=actor)
+
+        if sync_default_teachers and item.default_teacher_id:
+            has_existing = ReportCardTeacherSubjectAllocation.objects.filter(
+                institute=assessment.institute,
+                academic_year=assessment.academic_year,
+                batch=assessment.batch,
+                subject=item.subject,
+                is_active=True,
+            ).exists()
+            if not has_existing:
+                _upsert_teacher_allocations_for_subject(
+                    institute=assessment.institute,
+                    academic_year=assessment.academic_year,
+                    batch=assessment.batch,
+                    subject=item.subject,
+                    teacher_ids=[item.default_teacher_id],
+                    actor=actor,
+                    replace=False,
+                )
+
+    assessment.blueprint = blueprint
+    if assessment.status == ReportCardAssessment.Status.DRAFT and ReportCardAssessmentSubject.objects.filter(assessment_id=assessment.pk).exists():
+        assessment.status = ReportCardAssessment.Status.STRUCTURE_READY
+    assessment.save(update_fields=["blueprint", "status", "updated_at"])
+    if hasattr(assessment, "_prefetched_objects_cache"):
+        assessment._prefetched_objects_cache.pop("assessment_subjects", None)
+
+    write_audit_log(
+        assessment,
+        ReportCardAuditLog.Action.BLUEPRINT_APPLIED,
+        actor=actor,
+        message=f"Applied Class Blueprint '{blueprint.name}'.",
+        metadata={"blueprint_id": blueprint.pk, "subject_count": len(bp_subjects)},
+    )
+    return assessment
+
+
+@transaction.atomic
+def sync_assessment_bulk_structure(
+    assessment,
+    subject_rows,
+    *,
+    actor=None,
+    sync_allocations=True,
+    replicate_to_assessments=None,
+):
+    """Save multiple subjects, mark columns, custom weightages, and inline teacher allocations at once."""
+    if assessment.status not in STRUCTURE_EDIT_STATUSES:
+        raise ValidationError("Structure can only be updated before marks entry opens.")
+    if not subject_rows:
+        raise ValidationError("Add at least one subject before saving.")
+
+    subject_lookup = {
+        s.pk: s
+        for s in Subject.objects.filter(
+            institute=assessment.institute,
+            academic_year=assessment.academic_year,
+        )
+    }
+    existing_map = {item.subject_id: item for item in assessment.assessment_subjects.all()}
+    incoming_subject_ids = set()
+    has_included_subject = False
+    prepared_rows = []
+
+    for order_idx, row in enumerate(subject_rows, start=1):
+        subj_obj = row.get("subject")
+        subj_id = subj_obj.pk if hasattr(subj_obj, "pk") else int(row.get("subject_id") or subj_obj)
+        subject = subject_lookup.get(subj_id)
+        if not subject:
+            raise ValidationError("Selected subject does not belong to this institute and academic year.")
+        if subj_id in incoming_subject_ids:
+            raise ValidationError(f"Duplicate subject '{subject.name}'. Keep each subject once per division.")
+        incoming_subject_ids.add(subj_id)
+
+        components, component_total = _normalize_component_rows_payload(
+            row.get("components"),
+            fallback_max_marks=row.get("max_marks") or Decimal("100.00"),
+        )
+        passing_marks = _quantize(row.get("passing_marks") if row.get("passing_marks") not in (None, "") else Decimal("0.00"))
+        if passing_marks < 0 or passing_marks > component_total:
+            raise ValidationError(f"{subject.name}: passing marks cannot exceed total marks ({component_total}).")
+
+        raw_weightage = row.get("weightage")
+        weightage = _quantize(raw_weightage) if raw_weightage not in (None, "") else component_total
+        if weightage is None or weightage <= 0:
+            raise ValidationError(f"{subject.name}: weightage must be greater than 0.")
+
+        include_in_total = bool(row.get("include_in_total", True))
+        if include_in_total:
+            has_included_subject = True
+
+        prepared_rows.append(
+            {
+                "subject": subject,
+                "max_marks": component_total,
+                "passing_marks": passing_marks,
+                "weightage": weightage,
+                "display_order": int(row.get("display_order") or order_idx),
+                "is_optional": bool(row.get("is_optional", False)),
+                "include_in_total": include_in_total,
+                "components": components,
+                "has_teacher_ids": "teacher_ids" in row,
+                "teacher_ids": row.get("teacher_ids") or [],
+            }
+        )
+
+    if not has_included_subject:
+        raise ValidationError("At least one subject must count toward the total.")
+
+    for old_subj_id, old_item in list(existing_map.items()):
+        if old_subj_id not in incoming_subject_ids:
+            remove_assessment_subject(old_item, actor=actor)
+
+    saved_subjects = []
+    for item in prepared_rows:
+        subject = item["subject"]
+        existing = existing_map.get(subject.pk)
+        if existing is None:
+            assess_subj = add_assessment_subject(
+                assessment,
+                subject=subject,
+                max_marks=item["max_marks"],
+                passing_marks=item["passing_marks"],
+                weightage=item["weightage"],
+                display_order=item["display_order"],
+                is_optional=item["is_optional"],
+                include_in_total=item["include_in_total"],
+                actor=actor,
+            )
+        else:
+            assess_subj = update_assessment_subject(
+                existing,
+                max_marks=item["max_marks"],
+                passing_marks=item["passing_marks"],
+                weightage=item["weightage"],
+                display_order=item["display_order"],
+                is_optional=item["is_optional"],
+                include_in_total=item["include_in_total"],
+                actor=actor,
+            )
+        sync_assessment_subject_components(assess_subj, item["components"], actor=actor)
+        if sync_allocations and item["has_teacher_ids"]:
+            _upsert_teacher_allocations_for_subject(
+                institute=assessment.institute,
+                academic_year=assessment.academic_year,
+                batch=assessment.batch,
+                subject=subject,
+                teacher_ids=item["teacher_ids"],
+                actor=actor,
+                replace=True,
+            )
+        saved_subjects.append(assess_subj)
+
+    if assessment.status == ReportCardAssessment.Status.DRAFT and saved_subjects:
+        assessment.status = ReportCardAssessment.Status.STRUCTURE_READY
+        assessment.save(update_fields=["status", "updated_at"])
+    if hasattr(assessment, "_prefetched_objects_cache"):
+        assessment._prefetched_objects_cache.pop("assessment_subjects", None)
+
+    write_audit_log(
+        assessment,
+        ReportCardAuditLog.Action.BULK_STRUCTURE_SAVED,
+        actor=actor,
+        message=f"Saved bulk structure with {len(saved_subjects)} subject(s).",
+        metadata={"subject_count": len(saved_subjects)},
+    )
+
+    replicated_ids = []
+    skipped_siblings = []
+    for sibling in replicate_to_assessments or []:
+        if sibling.pk == assessment.pk:
+            continue
+        if sibling.status not in STRUCTURE_EDIT_STATUSES:
+            skipped_siblings.append({"assessment": sibling, "reason": "Marks entry already opened."})
+            continue
+        sibling_rows = [
+            {
+                "subject": row["subject"],
+                "max_marks": row["max_marks"],
+                "passing_marks": row["passing_marks"],
+                "weightage": row["weightage"],
+                "display_order": row["display_order"],
+                "is_optional": row["is_optional"],
+                "include_in_total": row["include_in_total"],
+                "components": [
+                    {
+                        "id": None,
+                        "name": comp["name"],
+                        "max_marks": comp["max_marks"],
+                        "display_order": comp["display_order"],
+                        "include_in_total": comp["include_in_total"],
+                    }
+                    for comp in row["components"]
+                ],
+            }
+            for row in prepared_rows
+        ]
+        sync_assessment_bulk_structure(
+            sibling,
+            sibling_rows,
+            actor=actor,
+            sync_allocations=False,
+            replicate_to_assessments=None,
+        )
+        replicated_ids.append(sibling.pk)
+
+    return {
+        "subjects": saved_subjects,
+        "replicated_ids": replicated_ids,
+        "skipped": skipped_siblings,
+    }
+
+
+@transaction.atomic
+def copy_batch_allocations(*, source_batch, target_batches, institute, academic_year, actor=None, replace_target=False):
+    """Copy active subject-teacher allocations from source division to target division(s)."""
+    source_allocs = list(
+        ReportCardTeacherSubjectAllocation.objects.filter(
+            institute=institute,
+            academic_year=academic_year,
+            batch=source_batch,
+            is_active=True,
+            teacher__is_active=True,
+        ).select_related("subject", "teacher")
+    )
+    if not source_allocs:
+        raise ValidationError(f"'{source_batch.name}' has no active teacher allocations to copy.")
+
+    copied_count = 0
+    for target_batch in target_batches:
+        if target_batch.pk == source_batch.pk:
+            continue
+        if target_batch.institute_id != institute.pk or target_batch.academic_year_id != academic_year.pk:
+            raise ValidationError(f"Division '{target_batch.name}' belongs to a different academic scope.")
+        if replace_target:
+            ReportCardTeacherSubjectAllocation.objects.filter(
+                institute=institute,
+                academic_year=academic_year,
+                batch=target_batch,
+            ).delete()
+        for src in source_allocs:
+            _, created = ReportCardTeacherSubjectAllocation.objects.update_or_create(
+                institute=institute,
+                academic_year=academic_year,
+                batch=target_batch,
+                subject=src.subject,
+                teacher=src.teacher,
+                defaults={"is_active": True, "created_by": actor},
+            )
+            if created:
+                copied_count += 1
+    return copied_count
+
+
+@transaction.atomic
+def create_exam_group_assessments(
+    *,
+    institute,
+    academic_year,
+    batches,
+    title,
+    assessment_date=None,
+    result_date=None,
+    notes="",
+    created_by=None,
+    auto_apply_blueprints=True,
+    blueprint_map=None,
+    open_immediately=False,
+    auto_create_grade_rules=False,
+):
+    """Create a multi-division exam group, optionally apply Class Blueprints, default grade rules, and open marks entry."""
+    clean_title = (title or "").strip()
+    if not clean_title:
+        raise ValidationError("Assessment title is required.")
+    batch_list = list(batches)
+    if not batch_list:
+        raise ValidationError("Select at least one division.")
+
+    exam_group = ReportCardExamGroup.objects.create(
+        institute=institute,
+        academic_year=academic_year,
+        title=clean_title,
+        assessment_date=assessment_date,
+        result_date=result_date,
+        description=(notes or "").strip(),
+        created_by=created_by,
+    )
+
+    created_grades_count = 0
+    if auto_create_grade_rules:
+        _, created_grades_count = ensure_default_grade_rules(institute, academic_year, actor=created_by)
+
+    assessments = []
+    blueprints_applied = 0
+    opened_count = 0
+    skipped_open = []
+    blueprint_map = blueprint_map or {}
+
+    for batch in batch_list:
+        assessment = create_assessment(
+            institute=institute,
+            academic_year=academic_year,
+            batch=batch,
+            title=clean_title,
+            created_by=created_by,
+            assessment_date=assessment_date,
+            result_date=result_date,
+            exam_group=exam_group,
+            notes=notes,
+        )
+        blueprint = blueprint_map.get(batch.pk)
+        if blueprint is None and auto_apply_blueprints:
+            blueprint = get_default_blueprint_for_batch(batch, institute=institute, academic_year=academic_year)
+        if blueprint is not None and blueprint.subjects.exists():
+            apply_blueprint_to_assessment(assessment, blueprint, actor=created_by, sync_default_teachers=True)
+            blueprints_applied += 1
+        if open_immediately:
+            try:
+                open_marks_entry(assessment, actor=created_by)
+                opened_count += 1
+            except ValidationError as exc:
+                skipped_open.append({"assessment": assessment, "reason": "; ".join(exc.messages)})
+        assessments.append(assessment)
+
+    return {
+        "exam_group": exam_group,
+        "assessments": assessments,
+        "blueprints_applied": blueprints_applied,
+        "opened_count": opened_count,
+        "skipped_open": skipped_open,
+        "default_grades_created": created_grades_count,
+    }
+
+
+def bulk_open_marks_entry(assessments, *, actor=None):
+    opened = []
+    skipped = []
+    for assessment in assessments:
+        try:
+            open_marks_entry(assessment, actor=actor)
+            opened.append(assessment)
+        except ValidationError as exc:
+            skipped.append({"assessment": assessment, "reason": "; ".join(exc.messages)})
+    return opened, skipped
+
+
+def bulk_generate_results(assessments, *, actor=None, require_complete=True):
+    generated = []
+    skipped = []
+    for assessment in assessments:
+        try:
+            generate_assessment_results(assessment, actor=actor, require_complete=require_complete)
+            generated.append(assessment)
+        except ValidationError as exc:
+            skipped.append({"assessment": assessment, "reason": "; ".join(exc.messages)})
+    return generated, skipped
+
+
+def bulk_publish_results(assessments, *, actor=None):
+    published = []
+    skipped = []
+    for assessment in assessments:
+        try:
+            publish_assessment_results(assessment, actor=actor)
+            published.append(assessment)
+        except ValidationError as exc:
+            skipped.append({"assessment": assessment, "reason": "; ".join(exc.messages)})
+    return published, skipped

@@ -2,6 +2,7 @@ import json
 from datetime import date, timedelta
 
 from django.contrib import messages
+from django.db.models import Count
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -76,7 +77,8 @@ def _student_exam_queryset(student, academic_session):
             is_published=True,
         )
         .select_related("batch", "academic_year", "subject", "created_by")
-        .prefetch_related("batch__courses", "questions", "questions__options")
+        .prefetch_related("batch__courses")
+        .annotate(question_count=Count("questions", distinct=True))
     )
 
 
@@ -224,7 +226,7 @@ def _mobile_exam_item(exam, attempt=None):
         "exam_date": _date(exam.exam_date),
         "duration_minutes": exam.duration_minutes,
         "total_marks": exam.total_marks,
-        "question_count": exam.questions.count(),
+        "question_count": getattr(exam, "question_count", None) if getattr(exam, "question_count", None) is not None else exam.questions.count(),
         "instructions": strip_tags(exam.instructions or "").strip(),
         "allow_rough_work_uploads": exam.allow_rough_work_uploads,
         "show_result_after_submit": exam.show_result_after_submit,

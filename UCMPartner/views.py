@@ -3,7 +3,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
 from django.http import JsonResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -366,25 +366,30 @@ def partner_dashboard(request):
     if partner is None:
         return JsonResponse({"detail": "Invalid or expired access token."}, status=401)
 
-    leads = PartnerLead.objects.filter(partner=partner)
-    commissions = PartnerCommission.objects.filter(partner=partner)
-
-    pending_commission = commissions.filter(
-        status=PartnerCommission.Status.PENDING
-    ).aggregate(total=Sum("commission_amount"))["total"]
-    paid_commission = commissions.filter(
-        status=PartnerCommission.Status.PAID
-    ).aggregate(total=Sum("commission_amount"))["total"]
+    today = timezone.localdate()
+    lead_stats = PartnerLead.objects.filter(partner=partner).aggregate(
+        total_leads=Count("id"),
+        today_follow_ups=Count("id", filter=Q(next_follow_up_on=today)),
+        converted_leads=Count("id", filter=Q(status=PartnerLead.Status.CONVERTED)),
+    )
+    commission_stats = PartnerCommission.objects.filter(partner=partner).aggregate(
+        pending_commission=Sum(
+            "commission_amount",
+            filter=Q(status=PartnerCommission.Status.PENDING),
+        ),
+        paid_commission=Sum(
+            "commission_amount",
+            filter=Q(status=PartnerCommission.Status.PAID),
+        ),
+    )
 
     return JsonResponse(
         {
-            "total_leads": leads.count(),
-            "today_follow_ups": leads.filter(
-                next_follow_up_on=timezone.localdate()
-            ).count(),
-            "converted_leads": leads.filter(status=PartnerLead.Status.CONVERTED).count(),
-            "pending_commission": _decimal_payload(pending_commission),
-            "paid_commission": _decimal_payload(paid_commission),
+            "total_leads": lead_stats["total_leads"] or 0,
+            "today_follow_ups": lead_stats["today_follow_ups"] or 0,
+            "converted_leads": lead_stats["converted_leads"] or 0,
+            "pending_commission": _decimal_payload(commission_stats["pending_commission"]),
+            "paid_commission": _decimal_payload(commission_stats["paid_commission"]),
         }
     )
 

@@ -1,6 +1,6 @@
 from django.utils import timezone
 
-from .models import UserProfile
+from permissions import user_has_features
 
 
 SESSION_KEY = "subscription_expiry_warning_ack"
@@ -29,6 +29,6 @@ def subscription_expiry_warning(request):
         "days_remaining": days_remaining,
         "expires_on": subscription.ends_on,
         "plan_name": subscription.get_plan_display(),
-        "is_institute_admin": profile.role == UserProfile.Role.INSTITUTE_ADMIN,
+        "is_institute_admin": user_has_features(request.user, ("admin.settings",)),
         "show": request.session.get(SESSION_KEY) != acknowledgement,
     }

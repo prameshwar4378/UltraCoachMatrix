@@ -1,5 +1,11 @@
 """Permission helpers for the Report Card Generator app."""
 
+from permissions import (
+    user_has_features,
+    user_has_institute_panel_access,
+    user_is_full_admin,
+    user_is_teaching_faculty,
+)
 from super_admin.models import UserProfile
 
 from .models import ReportCardAssessment
@@ -45,12 +51,14 @@ def _same_institute(user, institute_id):
 
 def _is_teacher(user):
     profile = _user_profile(user)
-    return bool(profile and profile.role == UserProfile.Role.TEACHER)
+    return bool(profile and profile.role == UserProfile.Role.TEACHER) or user_is_teaching_faculty(user)
 
 
 def _is_institute_admin(user):
-    profile = _user_profile(user)
-    return bool(profile and profile.role == UserProfile.Role.INSTITUTE_ADMIN)
+    return user_is_full_admin(user) or (
+        user_has_institute_panel_access(user)
+        and user_has_features(user, ("exams.setup", "exams.marks_entry", "exams.publish"))
+    )
 
 
 def _is_student_parent(user):

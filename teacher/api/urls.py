@@ -31,4 +31,8 @@ urlpatterns = [
     path("results/<int:exam_id>/hide/", views.TeacherResultHideAPI.as_view(), name="result_hide"),
     path("reports/attendance/", views.TeacherAttendanceReportAPI.as_view(), name="attendance_report"),
     path("reports/results/", views.TeacherResultReportAPI.as_view(), name="result_report"),
+    path("class-tests/", views.TeacherClassTestsAPI.as_view(), name="class_tests"),
+    path("class-tests/students/", views.TeacherClassTestStudentsAPI.as_view(), name="class_test_students"),
+    path("class-tests/<int:test_id>/", views.TeacherClassTestDetailAPI.as_view(), name="class_test_detail"),
+    path("class-tests/<int:test_id>/marks/", views.TeacherClassTestMarksAPI.as_view(), name="class_test_marks"),
 ]

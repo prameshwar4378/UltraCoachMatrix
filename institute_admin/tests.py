@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal
 from io import BytesIO, StringIO
+import tempfile
 from unittest.mock import patch
 
 from django.conf import settings
@@ -61,7 +62,20 @@ from .lookup_cache import (
     get_cached_academic_years,
     get_cached_batch_course_data,
 )
-from .models import AcademicYear, BackgroundJob, Batch, Course, Lead, Notice, SupportTicket, Visitor
+from .models import (
+    AcademicYear,
+    BackgroundJob,
+    Batch,
+    Course,
+    GeneratedReport,
+    InstituteGlobalPrintTemplate,
+    InstitutePrintTemplate,
+    Lead,
+    Notice,
+    PrintDocumentType,
+    SupportTicket,
+    Visitor,
+)
 
 
 class TenantValidationTests(TestCase):
@@ -708,6 +722,21 @@ class SecuritySettingsTests(TestCase):
         self.assertFalse(Session.objects.filter(session_key=session_key).exists())
         self.assertEqual(response.cookies[settings.SESSION_COOKIE_NAME]["max-age"], 0)
         self.assertEqual(response.cookies[settings.CSRF_COOKIE_NAME]["max-age"], 0)
+
+    def test_security_page_renders_structured_tables_filters_and_password_controls(self):
+        response = self.client.get(reverse("security_settings"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="changePasswordSection"')
+        self.assertContains(response, "Update Password")
+        self.assertContains(response, 'id="secPassMeter"')
+        self.assertContains(response, 'id="sessionFilterPills"')
+        self.assertContains(response, 'id="sessionSearchInput"')
+        self.assertContains(response, 'id="sessionsPaginationBar"')
+        self.assertContains(response, 'id="userStatusPills"')
+        self.assertContains(response, 'id="userRoleFilter"')
+        self.assertContains(response, 'id="usersPaginationBar"')
+        self.assertContains(response, 'id="securityGuideModal"')
 
 
 class HelpSupportTests(TestCase):
@@ -1387,6 +1416,39 @@ class LeadCrudTests(TestCase):
         self.assertContains(response, "No matching menu found.")
         self.assertContains(response, "sidebar-logout-item")
         self.assertContains(response, 'class="menu-green" style="text-decoration:none;"')
+
+    def test_sidebar_includes_icon_rail_controls_hints_and_active_route_state(self):
+        response = self.client.get(reverse("institute_admin:lead_list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="ucmSidebarGroupsToggle"')
+        self.assertContains(response, 'id="ucmSidebarRailToggle"')
+        self.assertContains(response, 'id="ucmCollapsedSearchBtn"')
+        self.assertContains(response, 'id="ucmSidebarTooltip"')
+        self.assertContains(response, 'id="ucmSidebarFlyout"')
+        self.assertContains(response, 'ucm-sidebar.css')
+        self.assertContains(response, 'data-nav-title="Dashboard"')
+        self.assertContains(response, 'data-nav-title="Front Office"')
+        self.assertContains(response, 'id="front-office-nav" class="nav-content collapse show"')
+        self.assertContains(response, 'class="menu-orange active"')
+
+        course_response = self.client.get(reverse("institute_admin:course_list"))
+        self.assertEqual(course_response.status_code, 200)
+        self.assertContains(
+            course_response,
+            'href="{0}"'.format(reverse("institute_admin:course_list")),
+        )
+        self.assertContains(course_response, 'class="nav-link active" href="{0}"'.format(reverse("institute_admin:course_list")))
+        self.assertContains(course_response, 'id="front-office-nav" class="nav-content collapse"')
+        self.assertNotContains(course_response, 'id="student-nav"')
+        self.assertNotContains(course_response, 'Students &amp; Parents')
+
+        html = course_response.content.decode()
+        dash_pos = html.index('data-nav-title="Dashboard"')
+        students_pos = html.index('data-nav-title="Students"')
+        enrollments_pos = html.index('data-nav-title="Enrollments"')
+        classes_pos = html.index('data-nav-title="Classes"')
+        self.assertTrue(dash_pos < students_pos < enrollments_pos < classes_pos)
 
     def test_lead_list_shows_conversion_modal_details(self):
         lead = Lead.objects.create(
@@ -4052,6 +4114,40 @@ class AcademicSessionIsolationTests(TestCase):
         self.assertEqual(per_student_fee_summary.call_count, 0)
         self.assertLess(len(queries), 25)
 
+    def test_student_list_places_pdf_excel_exports_on_table_header_not_top_toolbar(self):
+        self.select_year(self.year_2026)
+
+        response = self.client.get(reverse("institute_admin:student_list"))
+
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode("utf-8")
+        top_section = html.split('<div class="stat-grid">', 1)[0]
+        self.assertNotIn('data-bs-target="#studentExportModal"', top_section)
+        self.assertContains(response, 'id="studentTableExportPdfBtn"')
+        self.assertContains(response, 'id="studentTableExportExcelBtn"')
+        self.assertContains(response, "Export PDF")
+        self.assertContains(response, "Export Excel")
+        self.assertContains(response, 'id="studentColumnPickerBtn"')
+        self.assertContains(response, "Show / Hide Columns")
+        self.assertContains(response, 'id="studentVisibleColBadge"')
+
+    def test_student_export_supports_pdf_format_with_selected_fields(self):
+        self.select_year(self.year_2026)
+
+        response = self.client.get(
+            reverse("institute_admin:student_export"),
+            {
+                "format": "pdf",
+                "fields": ["admission_number", "name", "batch", "total_fees", "paid_amount", "due_amount"],
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertIn("student_export.pdf", response["Content-Disposition"])
+        self.assertTrue(response.content.startswith(b"%PDF-1.4"))
+        self.assertIn(b"Student One", response.content)
+
     @override_settings(STUDENT_IMPORT_BACKGROUND_THRESHOLD=1)
     def test_large_student_import_is_processed_by_background_worker(self):
         self.select_year(self.year_2026)
@@ -4373,6 +4469,32 @@ class AcademicSessionIsolationTests(TestCase):
         self.assertNotContains(response, "Collection vs Expense Summary")
         self.assertNotContains(response, "<strong>PDF</strong>", html=True)
         self.assertNotContains(response, "Configure")
+
+    def test_reports_dashboard_uses_collapsible_history_and_section_filters(self):
+        GeneratedReport.objects.create(
+            institute=self.institute,
+            created_by=self.admin_user,
+            report_type=GeneratedReport.ReportType.FEE_COLLECTION,
+            title="Fees Report Dashboard",
+            criteria={"status": ["Paid"]},
+            query_string="status=Paid",
+            generation_count=3,
+        )
+
+        response = self.client.get(reverse("institute_admin:reports_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="generatedReportsSection"')
+        self.assertContains(response, 'id="toggleGeneratedReportsBtn"')
+        self.assertContains(response, "1 saved")
+        self.assertContains(response, "Open Latest")
+        self.assertContains(response, "3 runs")
+        self.assertContains(response, "rpt-saved-table")
+        self.assertContains(response, 'id="rptGroupPills"')
+        self.assertContains(response, 'id="rptSearchInput"')
+        self.assertContains(response, 'id="rptExpandAllBtn"')
+        self.assertContains(response, 'id="rptCollapseAllBtn"')
+        self.assertContains(response, 'class="rpt-card-grid is-single"')
 
     def test_student_admission_report_uses_filters_and_selected_session_data(self):
         self.select_year(self.year_2027)
@@ -6604,3 +6726,351 @@ class SessionAuditCommandTests(TestCase):
 
         self.assertIn("Invoices with active payment total greater than invoice amount", output.getvalue())
         self.assertIn("Audit completed with", output.getvalue())
+
+
+class PrintTemplateCenterTests(TestCase):
+    def setUp(self):
+        self.institute = Institute.objects.create(
+            name="Bright Future Academy",
+            code="bfa",
+            status=Institute.Status.ACTIVE,
+        )
+        self.admin_user = User.objects.create_user(
+            username="template-admin",
+            password="pass12345",
+        )
+        UserProfile.objects.create(
+            user=self.admin_user,
+            institute=self.institute,
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+        )
+        self.client.force_login(self.admin_user)
+
+    def test_print_template_center_renders_summary_filters_and_modals(self):
+        with tempfile.TemporaryDirectory() as media_dir:
+            with override_settings(MEDIA_ROOT=media_dir):
+                InstituteGlobalPrintTemplate.objects.create(
+                    document_type=PrintDocumentType.TRANSFER_CERTIFICATE,
+                    title="Leaving Certificate",
+                    description="Official leaving certificate layout.",
+                    html_file=SimpleUploadedFile(
+                        "tc.html",
+                        b"<html><body>Leaving Certificate</body></html>",
+                        content_type="text/html",
+                    ),
+                    is_global=True,
+                    is_active=True,
+                )
+
+                response = self.client.get(reverse("institute_admin:print_template_list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Print Template Center")
+        self.assertContains(response, 'id="ptcOverviewGrid"')
+        self.assertContains(response, 'id="ptcFilterPills"')
+        self.assertContains(response, 'id="ptcSearchInput"')
+        self.assertContains(response, 'id="ptcPreviewModal"')
+        self.assertContains(response, 'id="useDefaultConfirmModal"')
+        self.assertContains(response, "?type=ADMISSION_FORM")
+        self.assertContains(response, "Leaving Certificate")
+        self.assertContains(response, "Set as Template")
+
+    def test_print_template_center_displays_active_library_and_custom_states(self):
+        with tempfile.TemporaryDirectory() as media_dir:
+            with override_settings(MEDIA_ROOT=media_dir):
+                library_template = InstituteGlobalPrintTemplate.objects.create(
+                    document_type=PrintDocumentType.TRANSFER_CERTIFICATE,
+                    title="Leaving Certificate Pro",
+                    html_file=SimpleUploadedFile(
+                        "tc-pro.html",
+                        b"<html><body>Leaving Certificate Pro</body></html>",
+                        content_type="text/html",
+                    ),
+                    is_global=True,
+                    is_active=True,
+                )
+
+                post_response = self.client.post(
+                    reverse("institute_admin:print_template_set_library", args=[library_template.pk])
+                )
+                self.assertRedirects(post_response, reverse("institute_admin:print_template_list"))
+
+                InstitutePrintTemplate.objects.create(
+                    institute=self.institute,
+                    document_type=PrintDocumentType.BONAFIDE_CERTIFICATE,
+                    title="BFA Custom Bonafide",
+                    html_file=SimpleUploadedFile(
+                        "bonafide.html",
+                        b"<html><body>Custom Bonafide</body></html>",
+                        content_type="text/html",
+                    ),
+                    is_active=True,
+                    uploaded_by=self.admin_user,
+                )
+
+                response = self.client.get(reverse("institute_admin:print_template_list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Currently Active Template")
+        self.assertContains(response, "Active Default")
+        self.assertContains(response, "Custom HTML Active:")
+        self.assertContains(response, "BFA Custom Bonafide")
+        self.assertContains(response, "Edit Custom")
+
+
+class UcmLoaderTests(TestCase):
+    def setUp(self):
+        self.institute = Institute.objects.create(
+            name="Loader Test Academy",
+            code="lta",
+            status=Institute.Status.ACTIVE,
+        )
+        self.year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2026-27",
+            start_date=date(2026, 4, 1),
+            end_date=date(2027, 3, 31),
+            is_active=True,
+        )
+        self.admin_user = User.objects.create_user(username="loader-admin", password="pass12345")
+        UserProfile.objects.create(
+            user=self.admin_user,
+            institute=self.institute,
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+        )
+        self.teacher_user = User.objects.create_user(username="loader-teacher", password="pass12345")
+        UserProfile.objects.create(
+            user=self.teacher_user,
+            institute=self.institute,
+            role=UserProfile.Role.TEACHER,
+        )
+
+    def _assert_loader_markup(self, response):
+        self.assertContains(response, 'id="ucmTopProgress"')
+        self.assertContains(response, 'id="loader-wrapper"')
+        self.assertContains(response, 'class="ucm-matrix-cube"')
+        self.assertContains(response, "ucm-loader.css")
+        self.assertContains(response, "ucm-loader.js")
+
+    def test_login_page_renders_ucm_creative_loader(self):
+        response = self.client.get(reverse("login"))
+
+        self.assertEqual(response.status_code, 200)
+        self._assert_loader_markup(response)
+        self.assertContains(response, 'data-loader-title="Signing You In..."')
+
+    def test_institute_admin_portal_renders_ucm_creative_loader(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse("institute_admin:print_template_list"))
+
+        self.assertEqual(response.status_code, 200)
+        self._assert_loader_markup(response)
+
+    def test_teacher_portal_renders_ucm_creative_loader(self):
+        self.client.force_login(self.teacher_user)
+        response = self.client.get(reverse("teacher:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self._assert_loader_markup(response)
+
+
+class FeeInvoiceClassDivisionLabelTests(TestCase):
+    def setUp(self):
+        self.institute = Institute.objects.create(
+            name="Division Label School",
+            code="dls",
+            institute_type=Institute.InstituteType.SCHOOL,
+            status=Institute.Status.ACTIVE,
+        )
+        self.year_prev = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2025-26",
+            start_date=date(2025, 4, 1),
+            end_date=date(2026, 3, 31),
+            is_active=False,
+        )
+        self.year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2026-27",
+            start_date=date(2026, 4, 1),
+            end_date=date(2027, 3, 31),
+            is_active=True,
+        )
+        self.admin_user = User.objects.create_user(username="dls-admin", password="pass12345")
+        UserProfile.objects.create(
+            user=self.admin_user,
+            institute=self.institute,
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+        )
+        self.student_user = User.objects.create_user(
+            username="BFA26270002",
+            password="pass12345",
+            first_name="Karan",
+            last_name="Joshi",
+        )
+        UserProfile.objects.create(
+            user=self.student_user,
+            institute=self.institute,
+            role=UserProfile.Role.STUDENT_PARENT,
+        )
+        self.student = StudentProfile.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            user=self.student_user,
+            admission_number="BFA26270002",
+        )
+        self.prev_session = StudentAcademicSession.objects.create(
+            institute=self.institute,
+            student=self.student,
+            academic_year=self.year_prev,
+            admission_number="BFA25260002",
+        )
+        self.current_session = StudentAcademicSession.objects.create(
+            institute=self.institute,
+            student=self.student,
+            academic_year=self.year,
+            admission_number="BFA26270002",
+        )
+        self.prev_course = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.year_prev,
+            name="Class 9",
+            fee_amount=Decimal("8000.00"),
+        )
+        self.prev_batch = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.year_prev,
+            name="JJ",
+        )
+        self.prev_batch.courses.add(self.prev_course)
+        self.prev_enrollment = StudentEnrollment.objects.create(
+            student=self.student,
+            academic_session=self.prev_session,
+            batch=self.prev_batch,
+            enrolled_on=date(2025, 6, 1),
+        )
+        self.prev_enrollment.courses.add(self.prev_course)
+
+        self.course = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="Class 10",
+            fee_amount=Decimal("14000.00"),
+        )
+        self.batch = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="JJ",
+        )
+        self.batch.courses.add(self.course)
+        self.enrollment = StudentEnrollment.objects.create(
+            student=self.student,
+            academic_session=self.current_session,
+            batch=self.batch,
+            enrolled_on=date(2026, 12, 18),
+        )
+        self.enrollment.courses.add(self.course)
+
+        self.legacy_invoice = FeeInvoice.objects.create(
+            institute=self.institute,
+            student=self.student,
+            academic_session=self.current_session,
+            enrollment=self.enrollment,
+            batch=self.batch,
+            title="JJ Fee",
+            amount=Decimal("14000.00"),
+            due_date=date(2026, 12, 18),
+            status=FeeInvoice.Status.PARTIAL,
+        )
+        self.payment = Payment.objects.create(
+            invoice=self.legacy_invoice,
+            amount=Decimal("2000.00"),
+            paid_on=date(2026, 12, 18),
+            method=Payment.Method.CASH,
+            receipt_number="RCP-DLS-01",
+            received_by=self.admin_user,
+        )
+        PaymentActivity.objects.create(
+            payment=self.payment,
+            action=PaymentActivity.Action.CREATED,
+            performed_by=self.admin_user,
+            new_amount=Decimal("2000.00"),
+            new_method=Payment.Method.CASH,
+            new_receipt_number="RCP-DLS-01",
+            note="Payment received.",
+        )
+
+    def test_student_dashboard_and_fee_flows_include_class_name_with_division(self):
+        self.client.force_login(self.admin_user)
+        session = self.client.session
+        session["academic_year_id"] = self.year.pk
+        session.save()
+
+        dashboard_response = self.client.get(reverse("institute_admin:student_dashboard", args=[self.student.pk]))
+        self.assertEqual(dashboard_response.status_code, 200)
+        self.assertEqual(dashboard_response.context["invoice_rows"][0]["title"], "JJ (Class 10) Fee")
+        self.assertContains(dashboard_response, "JJ (Class 10) Fee")
+        self.assertContains(dashboard_response, "JJ (Class 9) Fee")
+        self.assertEqual(self.legacy_invoice.__class__.objects.get(pk=self.legacy_invoice.pk).title, "JJ Fee")
+
+        receive_response = self.client.get(reverse("institute_admin:student_receive_fee", args=[self.student.pk]))
+        self.assertEqual(receive_response.status_code, 200)
+        self.assertEqual(receive_response.context["form"].initial["title"], "JJ (Class 10) Fee")
+        self.assertContains(receive_response, "JJ (Class 10) - 14000.00")
+        enrollment_due = receive_response.context["enrollment_due_data"][str(self.enrollment.pk)]
+        self.assertEqual(enrollment_due["title"], "JJ (Class 10) Fee")
+        self.assertEqual(enrollment_due["invoice"]["title"], "JJ (Class 10) Fee")
+
+        receipt_response = self.client.get(reverse("institute_admin:payment_receipt", args=[self.payment.pk]))
+        self.assertEqual(receipt_response.status_code, 200)
+        self.assertContains(receipt_response, "JJ (Class 10) Fee")
+        self.assertContains(receipt_response, "JJ (Class 10)")
+
+        list_response = self.client.get(reverse("institute_admin:student_list"))
+        self.assertEqual(list_response.status_code, 200)
+        self.assertContains(list_response, "JJ (Class 10)")
+
+    def test_default_academic_year_selects_date_range_without_overriding_manual_switch(self):
+        today = timezone.localdate()
+        custom_institute = Institute.objects.create(
+            name="Custom Range Institute",
+            code="cri",
+            status=Institute.Status.ACTIVE,
+        )
+        past_session = AcademicYear.objects.create(
+            institute=custom_institute,
+            name="Old Session",
+            start_date=today.replace(year=today.year - 1, month=1, day=1),
+            end_date=today.replace(year=today.year - 1, month=12, day=31),
+            is_active=True,
+        )
+        current_custom = AcademicYear.objects.create(
+            institute=custom_institute,
+            name="Custom Calendar",
+            start_date=today,
+            end_date=today.replace(year=today.year + 1),
+            is_active=False,
+        )
+        custom_admin = User.objects.create_user(username="cri-admin", password="pass12345")
+        UserProfile.objects.create(
+            user=custom_admin,
+            institute=custom_institute,
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+        )
+        self.client.force_login(custom_admin)
+
+        first_response = self.client.get(reverse("institute_admin:student_list"))
+        self.assertEqual(first_response.status_code, 200)
+        self.assertEqual(self.client.session["academic_year_id"], current_custom.pk)
+        self.assertEqual(AcademicYear.objects.filter(institute=custom_institute).count(), 2)
+
+        switch_response = self.client.post(
+            reverse("institute_admin:academic_year_switch"),
+            {"academic_year_id": str(past_session.pk)},
+            HTTP_REFERER=reverse("institute_admin:student_list"),
+        )
+        self.assertRedirects(switch_response, reverse("institute_admin:student_list"), fetch_redirect_response=False)
+        self.assertEqual(str(self.client.session["academic_year_id"]), str(past_session.pk))
+
+
+

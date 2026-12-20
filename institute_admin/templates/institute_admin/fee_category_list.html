@@ -1,4 +1,5 @@
 {% extends "institute_admin/base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Fee Categories{% endblock title %}
 
@@ -146,9 +147,11 @@
             </div>
             <p class="page-subtitle">Create institute-specific fee heads like tuition, exam, material or admission fees.</p>
         </div>
+        {% if request.user|has_feature:"fees.collect" %}
         <a href="{% url 'institute_admin:fee_category_create' %}" data-url="{% url 'institute_admin:fee_category_create' %}" data-ucm-modal="true" data-modal-size="md" data-modal-title="Create Fee Category" class="btn btn-gradient" onclick="return openFeeCategoryWindow(this)">
             <i class="bi bi-plus-circle"></i> New Category
         </a>
+        {% endif %}
     </div>
 
     {% if messages %}
@@ -228,6 +231,7 @@
                             {% endif %}
                         </td>
                         <td class="text-end">
+                            {% if request.user|has_feature:"fees.collect" %}
                             <div class="btn-group">
                                 <a href="{% url 'institute_admin:fee_category_update' category.pk %}" data-url="{% url 'institute_admin:fee_category_update' category.pk %}" data-ucm-modal="true" data-modal-size="md" data-modal-title="Edit Fee Category" class="btn btn-sm btn-outline-warning action-btn" onclick="return openFeeCategoryWindow(this)" title="Edit">
                                     <i class="bi bi-pencil-square"></i>
@@ -236,6 +240,9 @@
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </div>
+                            {% else %}
+                                <span class="text-muted small">View only</span>
+                            {% endif %}
                         </td>
                     </tr>
                     {% empty %}

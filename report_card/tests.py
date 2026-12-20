@@ -3691,3 +3691,742 @@ class ReportCardFeatureTests(TestCase):
                 [{"academic_session": self.session_1, "marks_obtained": "90"}],
                 actor=self.teacher,
             )
+
+
+class ReportCardStreamlinedWorkflowTests(TestCase):
+    def setUp(self):
+        self.institute = Institute.objects.create(name="Streamlined School", code="streamlined-rc")
+        self.year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2026-27",
+            start_date=date(2026, 4, 1),
+            end_date=date(2027, 3, 31),
+        )
+        self.admin = User.objects.create_user(username="stream-admin", password="pass")
+        UserProfile.objects.create(user=self.admin, institute=self.institute, role=UserProfile.Role.INSTITUTE_ADMIN)
+
+        self.teacher_one = User.objects.create_user(
+            username="stream-teacher-1",
+            password="pass",
+            first_name="Asha",
+            last_name="Mehta",
+        )
+        UserProfile.objects.create(user=self.teacher_one, institute=self.institute, role=UserProfile.Role.TEACHER)
+
+        self.teacher_two = User.objects.create_user(
+            username="stream-teacher-2",
+            password="pass",
+            first_name="Rohan",
+            last_name="Kulkarni",
+        )
+        UserProfile.objects.create(user=self.teacher_two, institute=self.institute, role=UserProfile.Role.TEACHER)
+
+        self.class_8 = Course.objects.create(institute=self.institute, academic_year=self.year, name="Class 8")
+        self.class_10 = Course.objects.create(institute=self.institute, academic_year=self.year, name="Class 10")
+
+        self.div_8a = Batch.objects.create(institute=self.institute, academic_year=self.year, name="8-A")
+        self.div_8a.courses.add(self.class_8)
+        self.div_8a.teachers.add(self.teacher_one, self.teacher_two)
+
+        self.div_8b = Batch.objects.create(institute=self.institute, academic_year=self.year, name="8-B")
+        self.div_8b.courses.add(self.class_8)
+
+        self.div_10a = Batch.objects.create(institute=self.institute, academic_year=self.year, name="10-A")
+        self.div_10a.courses.add(self.class_10)
+        self.div_10a.teachers.add(self.teacher_two)
+
+        self.math = Subject.objects.create(institute=self.institute, academic_year=self.year, name="Mathematics")
+        self.art = Subject.objects.create(institute=self.institute, academic_year=self.year, name="Drawing")
+        self.science = Subject.objects.create(institute=self.institute, academic_year=self.year, name="Science")
+
+        self.s1 = self._enroll_student("stream-s1", "S101", "Diya", "Patil", "1", self.div_8a, self.class_8)
+        self.s2 = self._enroll_student("stream-s2", "S102", "Kabir", "Joshi", "2", self.div_8a, self.class_8)
+
+    def _enroll_student(self, username, admission_no, first_name, last_name, roll_no, batch, course):
+        u = User.objects.create_user(username=username, password="pass", first_name=first_name, last_name=last_name)
+        UserProfile.objects.create(user=u, institute=self.institute, role=UserProfile.Role.STUDENT_PARENT)
+        profile = StudentProfile.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            user=u,
+            admission_number=admission_no,
+            roll_number=roll_no,
+        )
+        sess = StudentAcademicSession.objects.create(
+            institute=self.institute,
+            student=profile,
+            academic_year=self.year,
+            admission_number=admission_no,
+        )
+        enrollment = StudentEnrollment.objects.create(student=profile, academic_session=sess, batch=batch)
+        enrollment.courses.add(course)
+        return sess
+
+    def test_class_blueprint_creation_and_different_class_weightages(self):
+        from report_card.models import ReportCardClassBlueprint
+
+        self.client.force_login(self.admin)
+        resp_8 = self.client.post(
+            reverse("report_card_admin:blueprint_create"),
+            data={
+                "academic_year": self.year.pk,
+                "course": self.class_8.pk,
+                "name": "Std 8 Main Scheme",
+                "is_default_for_class": "on",
+                "is_active": "on",
+                "subjects_json": json.dumps(
+                    [
+                        {
+                            "subject_id": self.math.pk,
+                            "passing_marks": "35",
+                            "weightage": "100",
+                            "default_teacher_id": self.teacher_one.pk,
+                            "include_in_total": True,
+                            "components": [
+                                {"name": "Theory", "max_marks": "80", "include_in_total": True, "display_order": 1},
+                                {"name": "Oral", "max_marks": "20", "include_in_total": True, "display_order": 2},
+                            ],
+                        },
+                        {
+                            "subject_id": self.art.pk,
+                            "passing_marks": "18",
+                            "weightage": "25",
+                            "default_teacher_id": self.teacher_two.pk,
+                            "include_in_total": True,
+                            "components": [
+                                {"name": "Practical", "max_marks": "50", "include_in_total": True, "display_order": 1},
+                            ],
+                        },
+                    ]
+                ),
+            },
+        )
+        self.assertEqual(resp_8.status_code, 302)
+        bp8 = ReportCardClassBlueprint.objects.get(institute=self.institute, name="Std 8 Main Scheme")
+        self.assertEqual(bp8.course, self.class_8)
+        self.assertTrue(bp8.is_default_for_class)
+        self.assertEqual(bp8.subjects.get(subject=self.art).weightage, Decimal("25.00"))
+        self.assertEqual(bp8.subjects.get(subject=self.art).max_marks, Decimal("50.00"))
+        self.assertEqual(bp8.subjects.get(subject=self.math).components.count(), 2)
+
+        list_resp = self.client.get(reverse("report_card_admin:blueprint_list"))
+        self.assertContains(list_resp, "Std 8 Main Scheme")
+        self.assertContains(list_resp, "Wt 25.00")
+
+        edit_resp = self.client.post(
+            reverse("report_card_admin:blueprint_update", args=[bp8.pk]),
+            data={
+                "academic_year": self.year.pk,
+                "course": self.class_8.pk,
+                "name": "Std 8 Main Scheme",
+                "is_default_for_class": "on",
+                "is_active": "on",
+                "subjects_json": json.dumps(
+                    [
+                        {
+                            "subject_id": self.math.pk,
+                            "passing_marks": "35",
+                            "weightage": "100",
+                            "default_teacher_id": self.teacher_one.pk,
+                            "include_in_total": True,
+                            "components": [{"name": "Theory", "max_marks": "100", "include_in_total": True, "display_order": 1}],
+                        },
+                        {
+                            "subject_id": self.art.pk,
+                            "passing_marks": "18",
+                            "weightage": "30",
+                            "default_teacher_id": self.teacher_two.pk,
+                            "include_in_total": True,
+                            "components": [{"name": "Practical", "max_marks": "50", "include_in_total": True, "display_order": 1}],
+                        },
+                    ]
+                ),
+            },
+        )
+        self.assertEqual(edit_resp.status_code, 302)
+        self.assertEqual(bp8.subjects.get(subject=self.art).weightage, Decimal("30.00"))
+
+    def test_exam_creation_auto_applies_blueprints_and_opens_android_marks_entry(self):
+        from report_card.models import ReportCardExamGroup
+        from report_card.services import save_blueprint
+
+        save_blueprint(
+            institute=self.institute,
+            academic_year=self.year,
+            course=self.class_8,
+            name="Class 8 Pattern",
+            is_default_for_class=True,
+            actor=self.admin,
+            subject_rows=[
+                {
+                    "subject": self.math,
+                    "default_teacher": self.teacher_one,
+                    "passing_marks": Decimal("35"),
+                    "weightage": Decimal("100"),
+                    "components": [
+                        {"name": "Theory", "max_marks": Decimal("80"), "include_in_total": True, "display_order": 1},
+                        {"name": "Oral", "max_marks": Decimal("20"), "include_in_total": True, "display_order": 2},
+                    ],
+                },
+                {
+                    "subject": self.art,
+                    "default_teacher": self.teacher_two,
+                    "passing_marks": Decimal("15"),
+                    "weightage": Decimal("25"),
+                    "components": [{"name": "Practical", "max_marks": Decimal("50"), "include_in_total": True, "display_order": 1}],
+                },
+            ],
+        )
+        save_blueprint(
+            institute=self.institute,
+            academic_year=self.year,
+            course=self.class_10,
+            name="Class 10 Pattern",
+            is_default_for_class=True,
+            actor=self.admin,
+            subject_rows=[
+                {
+                    "subject": self.science,
+                    "default_teacher": self.teacher_two,
+                    "passing_marks": Decimal("35"),
+                    "weightage": Decimal("120"),
+                    "components": [
+                        {"name": "Theory", "max_marks": Decimal("70"), "include_in_total": True, "display_order": 1},
+                        {"name": "Practical", "max_marks": Decimal("30"), "include_in_total": True, "display_order": 2},
+                    ],
+                },
+            ],
+        )
+
+        self.client.force_login(self.admin)
+        resp = self.client.post(
+            reverse("report_card_admin:assessment_create"),
+            data={
+                "academic_year": self.year.pk,
+                "batches": [self.div_8a.pk, self.div_10a.pk],
+                "title": "Term 1 Exam",
+                "assessment_date": "2026-09-10",
+                "result_date": "2026-09-20",
+                "auto_apply_blueprints": "on",
+                "auto_create_grade_rules": "on",
+                "open_immediately": "on",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        group = ReportCardExamGroup.objects.get(institute=self.institute, title="Term 1 Exam")
+        a8 = ReportCardAssessment.objects.get(exam_group=group, batch=self.div_8a)
+        a10 = ReportCardAssessment.objects.get(exam_group=group, batch=self.div_10a)
+
+        self.assertEqual(a8.status, ReportCardAssessment.Status.MARKS_ENTRY_OPEN)
+        self.assertEqual(a10.status, ReportCardAssessment.Status.MARKS_ENTRY_OPEN)
+        self.assertTrue(ReportCardGradeRule.objects.filter(institute=self.institute, academic_year=self.year).exists())
+        self.assertEqual(a8.assessment_subjects.get(subject=self.art).weightage, Decimal("25.00"))
+        self.assertEqual(a10.assessment_subjects.get(subject=self.science).weightage, Decimal("120.00"))
+
+        # Verify Android teacher API immediately sees open assessment and allocated subject columns!
+        api = APIClient()
+        api.force_authenticate(user=self.teacher_one)
+        list_api = api.get("/api/mobile/report-cards/teacher/assessments/")
+        self.assertEqual(list_api.status_code, 200)
+        self.assertIn(a8.pk, [row["id"] for row in list_api.data["results"]])
+
+        subj_api = api.get(f"/api/mobile/report-cards/teacher/assessments/{a8.pk}/subjects/")
+        self.assertEqual(subj_api.status_code, 200)
+        self.assertEqual(len(subj_api.data["results"]), 1)
+        math_payload = subj_api.data["results"][0]
+        self.assertEqual(math_payload["subject_name"], "Mathematics")
+        comp_ids = {c["name"]: c["id"] for c in math_payload["components"]}
+
+        # Teacher submits component marks via Android API
+        save_api = api.post(
+            f"/api/mobile/report-cards/teacher/assessments/{a8.pk}/subjects/{math_payload['id']}/marks/",
+            data={
+                "rows": [
+                    {
+                        "academic_session_id": self.s1.pk,
+                        "is_absent": False,
+                        "component_marks": {str(comp_ids["Theory"]): "75", str(comp_ids["Oral"]): "15"},
+                    },
+                    {
+                        "academic_session_id": self.s2.pk,
+                        "is_absent": False,
+                        "component_marks": {str(comp_ids["Theory"]): "60", str(comp_ids["Oral"]): "10"},
+                    },
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(save_api.status_code, 200)
+
+        # Teacher two enters Drawing (50 max, 25 weightage)
+        art_subj = a8.assessment_subjects.get(subject=self.art)
+        art_comp = art_subj.components.first()
+        bulk_save_subject_marks(
+            art_subj,
+            [
+                {"academic_session": self.s1, "component_marks": {art_comp.pk: "40"}},
+                {"academic_session": self.s2, "component_marks": {art_comp.pk: "30"}},
+            ],
+            actor=self.teacher_two,
+        )
+
+        results = generate_assessment_results(a8, actor=self.admin)
+        r_s1 = next(r for r in results if r.academic_session_id == self.s1.pk)
+        # Math: 90/100 * 100 = 90; Drawing: 40/50 * 25 = 20; Weighted = 110 / 125 = 88.00%
+        self.assertEqual(r_s1.total_weightage, Decimal("125.00"))
+        self.assertEqual(r_s1.weighted_total, Decimal("110.00"))
+        self.assertEqual(r_s1.percentage, Decimal("88.00"))
+        self.assertEqual(r_s1.grade, "A2")
+
+    def test_bulk_setup_saves_custom_weightage_inline_teachers_and_replicates_to_siblings(self):
+        a8a = create_assessment(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.div_8a,
+            title="Unit Test 1",
+            created_by=self.admin,
+        )
+        a8b = create_assessment(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.div_8b,
+            title="Unit Test 1",
+            created_by=self.admin,
+        )
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("report_card_admin:assessment_bulk_setup", args=[a8a.pk]),
+            data={
+                "submit_intent": "save_and_open",
+                "replicate_to": [str(a8b.pk)],
+                "bulk_rows_json": json.dumps(
+                    [
+                        {
+                            "subject_id": self.math.pk,
+                            "passing_marks": "18",
+                            "weightage": "50",
+                            "display_order": 1,
+                            "is_optional": False,
+                            "include_in_total": True,
+                            "teacher_ids": [self.teacher_one.pk],
+                            "components": [
+                                {"id": None, "name": "Written", "max_marks": "40", "include_in_total": True, "display_order": 1},
+                                {"id": None, "name": "Oral", "max_marks": "10", "include_in_total": True, "display_order": 2},
+                            ],
+                        },
+                        {
+                            "subject_id": self.art.pk,
+                            "passing_marks": "10",
+                            "weightage": "25",
+                            "display_order": 2,
+                            "is_optional": False,
+                            "include_in_total": True,
+                            "teacher_ids": [self.teacher_two.pk],
+                            "components": [
+                                {"id": None, "name": "Practical", "max_marks": "50", "include_in_total": True, "display_order": 1},
+                            ],
+                        },
+                    ]
+                ),
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        a8a.refresh_from_db()
+        a8b.refresh_from_db()
+        self.assertEqual(a8a.status, ReportCardAssessment.Status.MARKS_ENTRY_OPEN)
+        self.assertEqual(a8b.status, ReportCardAssessment.Status.STRUCTURE_READY)
+        self.assertEqual(a8b.assessment_subjects.get(subject=self.art).weightage, Decimal("25.00"))
+        self.assertTrue(
+            ReportCardTeacherSubjectAllocation.objects.filter(
+                batch=self.div_8a,
+                subject=self.math,
+                teacher=self.teacher_one,
+                is_active=True,
+            ).exists()
+        )
+
+    def test_editable_weightage_in_single_subject_form_with_inline_teachers(self):
+        assessment = create_assessment(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.div_8a,
+            title="Custom Weight Test",
+            created_by=self.admin,
+        )
+        form = ReportCardAssessmentSubjectForm(
+            data={
+                "subject": self.art.pk,
+                "passing_marks": "20",
+                "weightage": "25",
+                "is_optional": "",
+                "include_in_total": "on",
+                "components_json": json.dumps([{"name": "Practical", "max_marks": "50", "display_order": 1, "include_in_total": True}]),
+            },
+            assessment=assessment,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["max_marks"], Decimal("50"))
+        self.assertEqual(form.cleaned_data["weightage"], Decimal("25"))
+
+        self.client.force_login(self.admin)
+        post_resp = self.client.post(
+            reverse("report_card_admin:assessment_subject_create", args=[assessment.pk]),
+            data={
+                "subject": self.art.pk,
+                "passing_marks": "20",
+                "weightage": "25",
+                "include_in_total": "on",
+                "sync_teachers_flag": "1",
+                "teachers": [self.teacher_two.pk],
+                "components_json": json.dumps([{"name": "Practical", "max_marks": "50", "display_order": 1, "include_in_total": True}]),
+            },
+        )
+        self.assertEqual(post_resp.status_code, 302)
+        created_subj = assessment.assessment_subjects.get(subject=self.art)
+        self.assertEqual(created_subj.weightage, Decimal("25.00"))
+        self.assertTrue(
+            ReportCardTeacherSubjectAllocation.objects.filter(
+                batch=self.div_8a,
+                subject=self.art,
+                teacher=self.teacher_two,
+                is_active=True,
+            ).exists()
+        )
+
+    def test_save_blueprint_copy_allocations_group_actions_and_bulk_pdf(self):
+        from report_card.models import ReportCardClassBlueprint
+        from report_card.selectors import get_assessment_readiness
+
+        a8a = create_assessment(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.div_8a,
+            title="Annual Exam",
+            created_by=self.admin,
+        )
+        math_subj = add_assessment_subject(
+            a8a,
+            subject=self.math,
+            max_marks=Decimal("100"),
+            passing_marks=Decimal("35"),
+            weightage=Decimal("100"),
+            actor=self.admin,
+        )
+        comp = add_assessment_subject_component(math_subj, name="Written", max_marks=Decimal("100"), actor=self.admin)
+
+        readiness = get_assessment_readiness(a8a)
+        self.assertEqual(readiness["unallocated_subject_count"], 1)
+        self.assertEqual(readiness["pipeline_step"], 1)
+
+        ReportCardTeacherSubjectAllocation.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.div_8a,
+            subject=self.math,
+            teacher=self.teacher_one,
+            created_by=self.admin,
+        )
+
+        self.client.force_login(self.admin)
+        # Save existing assessment as Blueprint
+        save_bp_resp = self.client.post(
+            reverse("report_card_admin:assessment_save_blueprint", args=[a8a.pk]),
+            data={"blueprint_name": "Saved Std 8 Annual", "course_id": self.class_8.pk, "is_default_for_class": "1"},
+        )
+        self.assertEqual(save_bp_resp.status_code, 302)
+        self.assertTrue(ReportCardClassBlueprint.objects.filter(name="Saved Std 8 Annual").exists())
+
+        # Copy allocations from 8-A to 8-B
+        copy_resp = self.client.post(
+            reverse("report_card_admin:allocation_copy"),
+            data={"source_batch": self.div_8a.pk, "target_batches": [self.div_8b.pk]},
+        )
+        self.assertEqual(copy_resp.status_code, 302)
+        self.assertTrue(
+            ReportCardTeacherSubjectAllocation.objects.filter(
+                batch=self.div_8b,
+                subject=self.math,
+                teacher=self.teacher_one,
+                is_active=True,
+            ).exists()
+        )
+
+        # Group open -> save marks -> group generate -> bulk PDF -> group publish
+        self.client.post(
+            reverse("report_card_admin:assessment_group_action", args=[a8a.pk]),
+            data={"action": "open_all"},
+        )
+        a8a.refresh_from_db()
+        self.assertEqual(a8a.status, ReportCardAssessment.Status.MARKS_ENTRY_OPEN)
+
+        bulk_save_subject_marks(
+            math_subj,
+            [
+                {"academic_session": self.s1, "component_marks": {comp.pk: "88"}},
+                {"academic_session": self.s2, "component_marks": {comp.pk: "74"}},
+            ],
+            actor=self.teacher_one,
+        )
+        self.client.post(
+            reverse("report_card_admin:assessment_group_action", args=[a8a.pk]),
+            data={"action": "generate_all"},
+        )
+        a8a.refresh_from_db()
+        self.assertEqual(a8a.status, ReportCardAssessment.Status.GENERATED)
+
+        pdf_resp = self.client.get(reverse("report_card_admin:results_bulk_pdf_download", args=[a8a.pk]))
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp["Content-Type"], "application/pdf")
+        self.assertTrue(pdf_resp.content.startswith(b"%PDF-"))
+
+        self.client.post(
+            reverse("report_card_admin:assessment_group_action", args=[a8a.pk]),
+            data={"action": "publish_all"},
+        )
+        a8a.refresh_from_db()
+        self.assertEqual(a8a.status, ReportCardAssessment.Status.PUBLISHED)
+
+    def test_layout_wrappers_quick_analytics_excel_sheet_and_class_filter(self):
+        from openpyxl import load_workbook
+        from report_card.selectors import get_assessment_analytics
+
+        self.client.force_login(self.admin)
+        a8a = create_assessment(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.div_8a,
+            title="Analytics Term",
+            created_by=self.admin,
+        )
+        for url in [
+            reverse("report_card_admin:blueprint_list"),
+            reverse("report_card_admin:blueprint_create"),
+            reverse("report_card_admin:assessment_bulk_setup", args=[a8a.pk]),
+            reverse("report_card_admin:allocation_copy"),
+        ]:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200, url)
+            self.assertContains(resp, '<main id="main"', msg_prefix=f"Missing main wrapper in {url}")
+
+        math_s = add_assessment_subject(
+            a8a,
+            subject=self.math,
+            max_marks=Decimal("100"),
+            passing_marks=Decimal("35"),
+            weightage=Decimal("80"),
+            actor=self.admin,
+        )
+        comp = add_assessment_subject_component(math_s, name="Theory", max_marks=Decimal("100"), actor=self.admin)
+        ReportCardTeacherSubjectAllocation.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.div_8a,
+            subject=self.math,
+            teacher=self.teacher_one,
+            created_by=self.admin,
+        )
+
+        # Class filter on allocation list
+        alloc_resp = self.client.get(reverse("report_card_admin:allocation_list"), {"course": self.class_8.pk})
+        self.assertEqual(alloc_resp.status_code, 200)
+        self.assertContains(alloc_resp, self.div_8a.name)
+
+        # Open single ready division via Command Center action
+        open_resp = self.client.post(
+            reverse("report_card_admin:assessment_group_action", args=[a8a.pk]),
+            data={"action": "open_single", "target_assessment_id": str(a8a.pk)},
+        )
+        self.assertEqual(open_resp.status_code, 302)
+        a8a.refresh_from_db()
+        self.assertEqual(a8a.status, ReportCardAssessment.Status.MARKS_ENTRY_OPEN)
+
+        bulk_save_subject_marks(
+            math_s,
+            [
+                {"academic_session": self.s1, "component_marks": {comp.pk: "90"}},
+                {"academic_session": self.s2, "component_marks": {comp.pk: "30"}},
+            ],
+            actor=self.teacher_one,
+        )
+        generate_assessment_results(a8a, actor=self.admin)
+
+        analytics = get_assessment_analytics(a8a)
+        self.assertEqual(analytics["total_results"], 2)
+        self.assertEqual(analytics["pass_count"], 1)
+        self.assertEqual(analytics["fail_count"], 1)
+        self.assertEqual(analytics["pass_rate"], 50.0)
+        self.assertTrue(analytics["has_custom_weightage"])
+
+        preview_resp = self.client.get(reverse("report_card_admin:results_preview", args=[a8a.pk]))
+        self.assertContains(preview_resp, "Quick Result Analytics")
+        self.assertContains(preview_resp, "Weighted Score")
+
+        excel_resp = self.client.get(reverse("report_card_admin:results_export", args=[a8a.pk]))
+        self.assertEqual(excel_resp.status_code, 200)
+        wb = load_workbook(BytesIO(excel_resp.content))
+        self.assertIn("Consolidated Results", wb.sheetnames)
+        self.assertIn("Subject Analytics", wb.sheetnames)
+        self.assertIn("Weighted Total", [c.value for c in wb["Consolidated Results"][1]])
+
+    def test_admin_inactive_session_sync_quick_add_subject_and_modal_json(self):
+        from report_card.models import ReportCardClassBlueprint, ReportCardGradeRule
+
+        inactive_year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2027-28",
+            start_date=date(2027, 4, 1),
+            end_date=date(2028, 3, 31),
+            is_active=False,
+        )
+        self.year.refresh_from_db()
+        self.assertTrue(self.year.is_active)
+
+        class_9 = Course.objects.create(institute=self.institute, academic_year=inactive_year, name="Class 9")
+        div_9a = Batch.objects.create(institute=self.institute, academic_year=inactive_year, name="9-A")
+        div_9a.courses.add(class_9)
+        div_9a.teachers.add(self.teacher_one)
+        hindi = Subject.objects.create(institute=self.institute, academic_year=inactive_year, name="Hindi")
+
+        self.client.force_login(self.admin)
+        session = self.client.session
+        session["academic_year_id"] = inactive_year.pk
+        session.save()
+
+        # Admin blueprint create sees subjects/classes from the selected inactive session
+        bp_get = self.client.get(reverse("report_card_admin:blueprint_create"))
+        self.assertEqual(bp_get.status_code, 200)
+        self.assertContains(bp_get, "Hindi")
+        self.assertContains(bp_get, "2027-28")
+        self.assertContains(bp_get, '<div class="rc-matrix-table-wrap" id="rcMatrixTableWrap">')
+        self.assertContains(bp_get, 'd-none" id="rcMatrixEmptyBanner"')
+
+        # Invalid POST preserves checked matrix rows across form reload
+        preserved_rows = json.dumps(
+            [
+                {
+                    "subject_id": hindi.pk,
+                    "passing_marks": "33",
+                    "weightage": "100",
+                    "display_order": 1,
+                    "is_optional": False,
+                    "include_in_total": True,
+                    "teacher_ids": [],
+                    "components": [
+                        {"id": None, "name": "OralTest67", "max_marks": "100", "include_in_total": True, "display_order": 1},
+                    ],
+                }
+            ]
+        )
+        bp_invalid = self.client.post(
+            reverse("report_card_admin:blueprint_create"),
+            data={
+                "academic_year": inactive_year.pk,
+                "course": class_9.pk,
+                "name": "",
+                "is_active": "on",
+                "subjects_json": preserved_rows,
+            },
+        )
+        self.assertEqual(bp_invalid.status_code, 200)
+        self.assertContains(bp_invalid, "OralTest67")
+
+        # Valid POST saves blueprint into inactive session
+        bp_valid = self.client.post(
+            reverse("report_card_admin:blueprint_create"),
+            data={
+                "academic_year": inactive_year.pk,
+                "course": class_9.pk,
+                "name": "Std 9 Scheme",
+                "is_default_for_class": "on",
+                "is_active": "on",
+                "subjects_json": preserved_rows,
+            },
+        )
+        self.assertEqual(bp_valid.status_code, 302)
+        self.assertTrue(
+            ReportCardClassBlueprint.objects.filter(
+                institute=self.institute,
+                academic_year=inactive_year,
+                course=class_9,
+                name="Std 9 Scheme",
+            ).exists()
+        )
+
+        # Admin assessment modal GET + AJAX POST in inactive session returns JSON redirect
+        create_get = self.client.get(reverse("report_card_admin:assessment_create"))
+        self.assertEqual(create_get.status_code, 200)
+        self.assertContains(create_get, "9-A")
+
+        create_ajax = self.client.post(
+            reverse("report_card_admin:assessment_create"),
+            data={
+                "title": "Inactive Session Unit Test",
+                "batches": [div_9a.pk],
+                "assessment_date": "2027-09-10",
+                "result_date": "2027-09-20",
+                "auto_apply_blueprints": "on",
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(create_ajax.status_code, 200)
+        ajax_payload = create_ajax.json()
+        self.assertTrue(ajax_payload.get("ok"))
+        self.assertIn("redirect", ajax_payload)
+        inactive_assessment = ReportCardAssessment.objects.get(
+            institute=self.institute,
+            academic_year=inactive_year,
+            batch=div_9a,
+            title="Inactive Session Unit Test",
+        )
+        self.assertTrue(inactive_assessment.assessment_subjects.filter(subject=hindi).exists())
+
+        # Allocation list and Grade Rules honor selected session
+        alloc_get = self.client.get(reverse("report_card_admin:allocation_list"))
+        self.assertEqual(alloc_get.status_code, 200)
+        self.assertContains(alloc_get, "2027-28")
+
+        defaults_post = self.client.post(
+            reverse("report_card_admin:grade_rule_create_defaults"),
+            data={"academic_year_id": str(inactive_year.pk)},
+        )
+        self.assertEqual(defaults_post.status_code, 302)
+        self.assertEqual(
+            ReportCardGradeRule.objects.filter(institute=self.institute, academic_year=inactive_year).count(),
+            7,
+        )
+
+        # Inline quick-add subject creates and reactivates subject in selected session
+        quick_resp = self.client.post(
+            reverse("report_card_admin:quick_add_subject"),
+            data={"name": "Marathi", "academic_year_id": str(inactive_year.pk)},
+        )
+        self.assertEqual(quick_resp.status_code, 200)
+        quick_data = quick_resp.json()
+        self.assertTrue(quick_data["ok"])
+        self.assertEqual(quick_data["subject"]["name"], "Marathi")
+        marathi_id = quick_data["subject"]["id"]
+        Subject.objects.filter(pk=marathi_id).update(is_active=False)
+
+        reactivate_resp = self.client.post(
+            reverse("report_card_admin:quick_add_subject"),
+            data={"name": "marathi", "academic_year_id": str(inactive_year.pk)},
+        )
+        self.assertEqual(reactivate_resp.status_code, 200)
+        self.assertEqual(reactivate_resp.json()["subject"]["id"], marathi_id)
+        self.assertTrue(Subject.objects.get(pk=marathi_id).is_active)
+
+        # Teacher portal remains scoped to the active academic year even if session points elsewhere
+        inactive_assessment.status = ReportCardAssessment.Status.MARKS_ENTRY_OPEN
+        inactive_assessment.save(update_fields=["status"])
+        self.client.force_login(self.teacher_one)
+        t_session = self.client.session
+        t_session["academic_year_id"] = inactive_year.pk
+        t_session.save()
+        teacher_list = self.client.get(reverse("report_card:assessment_list"))
+        self.assertEqual(teacher_list.status_code, 200)
+        self.assertNotContains(teacher_list, "Inactive Session Unit Test")
+        denied_quick = self.client.post(
+            reverse("report_card_admin:quick_add_subject"),
+            data={"name": "Blocked"},
+        )
+        self.assertIn(denied_quick.status_code, (302, 403))

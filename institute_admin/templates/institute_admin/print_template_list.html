@@ -4,52 +4,872 @@
 
 {% block content %}
 <style>
-    .template-page, .feature-info-modal { --primary:#0f766e; --dark:#115e59; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --surface:#ffffff; }
-    .template-shell, .template-group { background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 14px 34px rgba(15,23,42,.06); }
-    .template-shell { padding:22px; margin-bottom:18px; position:relative; overflow:hidden; }
-    .template-shell:before { content:""; position:absolute; inset:0 auto 0 0; width:7px; background:linear-gradient(180deg,#14b8a6,#0f766e); }
-    .template-title-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-    .template-title { margin:0; color:var(--ink); font-weight:950; font-size:1.8rem; }
-    .template-subtitle { margin:6px 0 0; color:var(--muted); font-weight:700; }
-    .feature-info-btn { width: 24px; height: 24px; border-radius:50%; border: 0; padding: 0; line-height: 1; flex: 0 0 auto; background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size: .74rem; box-shadow: 0 4px 10px rgba(15,118,110, .22); transition:transform .18s ease, box-shadow .18s ease; }
-    .feature-info-btn:hover, .feature-info-btn:focus { color:#fff; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(15,118,110, .28); }
-    .btn-template { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:0; border-radius:8px; padding:10px 16px; font-weight:850; display:inline-flex; align-items:center; gap:8px; text-decoration:none; white-space:nowrap; }
-    .btn-template:hover { color:#fff; transform:translateY(-1px); }
-    .template-group { margin-bottom:18px; overflow:hidden; }
-    .group-head { padding:17px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:12px; background:#f8fafc; }
-    .group-title { margin:0; color:var(--ink); font-weight:950; display:flex; align-items:center; gap:9px; }
-    .selected-chip { border-radius:999px; background:#dcfce7; color:#166534; padding:7px 10px; font-size:.78rem; font-weight:900; }
-    .template-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:16px; padding:18px; }
-    .template-card { border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; min-height:310px; }
-    .preview-box { height:150px; background:#f8fafc; border-bottom:1px solid var(--line); position:relative; overflow:hidden; }
-    .preview-box img { width:100%; height:100%; object-fit:cover; display:block; }
-    .preview-box iframe { width:200%; height:200%; border:0; transform:scale(.5); transform-origin:top left; pointer-events:none; background:#fff; }
-    .preview-empty { height:100%; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-weight:900; flex-direction:column; gap:8px; }
-    .template-body { padding:14px; flex:1; display:flex; flex-direction:column; gap:10px; }
-    .template-name { font-weight:950; color:var(--ink); margin:0; }
-    .template-desc { color:var(--muted); margin:0; font-size:.88rem; font-weight:700; line-height:1.45; }
-    .template-meta { color:#64748b; font-size:.78rem; font-weight:800; }
-    .template-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:auto; }
-    .template-actions .btn, .template-actions button { width:100%; justify-content:center; font-weight:800; border-radius:8px; }
-    .set-form { grid-column:1 / -1; margin:0; }
-    .empty-state { padding:34px 20px; text-align:center; color:var(--muted); font-weight:800; }
-    .feature-info-modal, .feature-info-modal .modal-content, .feature-info-modal .modal-title, .feature-info-modal .nav-link, .feature-info-modal p, .feature-info-modal li { font-family:"Poppins", sans-serif; }
-    .feature-info-modal .modal-content { border:0; border-radius:24px; overflow:hidden; box-shadow:0 26px 70px rgba(15,118,110,.24); }
-    .feature-info-modal .modal-header { background:linear-gradient(135deg, var(--primary, #0f766e), var(--dark, #115e59)); color:#fff; border-bottom:0; padding: 16px 22px; }
-    .feature-info-modal .modal-title { font-weight:850; letter-spacing:0; color:#fff; }
-    .feature-info-modal .modal-body { background:#f8fbff; padding:24px; }
-    .feature-info-modal .nav-pills { gap:8px; margin-bottom:18px; }
-    .feature-info-modal .nav-pills .nav-link { border-radius:999px; color:var(--primary); background:#ecfdf5; font-weight:850; padding:8px 14px; }
-    .feature-info-modal .nav-pills .nav-link.active { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; }
-    .feature-info-panel { background:#fff; border:1px solid rgba(15,118,110,.16); border-radius:18px; padding:20px; }
-    .feature-info-panel p { color:#334155; line-height:1.65; margin-bottom:14px; }
-    .feature-info-panel ul { margin:0; padding-left:20px; color:#1e293b; }
-    .feature-info-panel li { margin-bottom:10px; line-height:1.55; }
-    .feature-info-note { margin-top:16px; border-radius:16px; border:1px solid rgba(15,118,110,.18); background:#ecfdf5; color:#115e59; padding:14px 16px; font-weight:750; line-height:1.55; }
-    .feature-info-modal .modal-footer { border-top:1px solid rgba(15,118,110,.12); background:#fff; }
-    .feature-info-close { border:0; border-radius:12px; background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; font-weight:850; padding:10px 18px; }
-    .feature-info-close:hover, .feature-info-close:focus { color:#fff; opacity:.94; }
-    @media(max-width:760px) { .template-shell, .group-head { flex-direction:column; align-items:flex-start!important; } .btn-template { width:100%; justify-content:center; } .template-grid { grid-template-columns:1fr; } }
+    .template-page,
+    .feature-info-modal,
+    .ptc-modal {
+        --ptc-primary: #0f766e;
+        --ptc-dark: #115e59;
+        --ptc-bright: #0d9488;
+        --ptc-soft: #f0fdfa;
+        --ptc-ink: #0f172a;
+        --ptc-muted: #64748b;
+        --ptc-line: #e2e8f0;
+        --ptc-surface: #ffffff;
+        --ptc-bg: #f8fafc;
+        --ptc-radius: 14px;
+    }
+
+    #main.main.template-page {
+        padding-bottom: 36px;
+    }
+
+    /* Executive Command Hero */
+    .ptc-hero {
+        position: relative;
+        overflow: hidden;
+        border-radius: 16px;
+        padding: 22px 24px;
+        margin-bottom: 16px;
+        background: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #0d9488 100%);
+        color: #ffffff;
+        box-shadow: 0 14px 32px rgba(15, 118, 110, 0.22);
+    }
+
+    .ptc-hero::before,
+    .ptc-hero::after {
+        content: "";
+        position: absolute;
+        border-radius: 50%;
+        pointer-events: none;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 72%);
+    }
+
+    .ptc-hero::before {
+        width: 280px;
+        height: 280px;
+        right: -70px;
+        top: -110px;
+    }
+
+    .ptc-hero::after {
+        width: 190px;
+        height: 190px;
+        right: 190px;
+        bottom: -95px;
+        opacity: 0.7;
+    }
+
+    .ptc-hero-row {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        flex-wrap: wrap;
+    }
+
+    .ptc-hero-copy {
+        min-width: 0;
+        flex: 1 1 360px;
+    }
+
+    .ptc-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #ecfeff;
+        margin-bottom: 10px;
+    }
+
+    .ptc-eyebrow-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #5eead4;
+        box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.28);
+    }
+
+    .template-title-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .template-title {
+        margin: 0;
+        color: #ffffff;
+        font-weight: 800;
+        font-size: clamp(1.32rem, 2.2vw, 1.72rem);
+        letter-spacing: -0.02em;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .ptc-hero-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        flex: 0 0 38px;
+    }
+
+    .template-subtitle {
+        margin: 6px 0 0;
+        color: rgba(236, 254, 255, 0.88);
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+
+    .feature-info-btn {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        padding: 0;
+        line-height: 1;
+        flex: 0 0 auto;
+        background: rgba(255, 255, 255, 0.18);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.72rem;
+        transition: transform 0.16s ease, background-color 0.16s ease;
+    }
+
+    .feature-info-btn:hover,
+    .feature-info-btn:focus {
+        color: #0f766e;
+        background: #ffffff;
+        transform: translateY(-1px);
+        outline: none;
+    }
+
+    .btn-template {
+        background: #ffffff;
+        color: #0f766e;
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 18px;
+        font-size: 0.88rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        text-decoration: none;
+        white-space: nowrap;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+        transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+    }
+
+    .btn-template:hover,
+    .btn-template:focus {
+        color: #115e59;
+        background: #f0fdfa;
+        transform: translateY(-1px);
+        box-shadow: 0 12px 24px rgba(15, 23, 42, 0.22);
+    }
+
+    /* 4-Card Active Print Status Strip */
+    .ptc-overview-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .ptc-stat-card {
+        text-align: left;
+        background: var(--ptc-surface);
+        border: 1px solid var(--ptc-line);
+        border-radius: 13px;
+        padding: 13px 14px;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    .ptc-stat-card:hover {
+        border-color: #99f6e4;
+        transform: translateY(-2px);
+        box-shadow: 0 10px 22px rgba(15, 23, 42, 0.07);
+    }
+
+    .ptc-stat-card.is-selected {
+        border-color: #0f766e;
+        background: linear-gradient(180deg, #ffffff 0%, #f0fdfa 100%);
+        box-shadow: 0 8px 20px rgba(15, 118, 110, 0.12), inset 0 0 0 1px #0f766e;
+    }
+
+    .ptc-stat-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .ptc-stat-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        flex: 0 0 34px;
+    }
+
+    .ptc-stat-icon.is-ADMISSION_FORM { background: #eff6ff; color: #2563eb; }
+    .ptc-stat-icon.is-TRANSFER_CERTIFICATE { background: #f0fdfa; color: #0f766e; }
+    .ptc-stat-icon.is-BONAFIDE_CERTIFICATE { background: #fffbeb; color: #d97706; }
+    .ptc-stat-icon.is-PAYMENT_RECEIPT { background: #f5f3ff; color: #7c3aed; }
+
+    .ptc-status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .ptc-status-badge.is-active {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .ptc-status-badge.is-custom {
+        background: #e0f2fe;
+        color: #0369a1;
+    }
+
+    .ptc-status-badge.is-default {
+        background: #f1f5f9;
+        color: #475569;
+    }
+
+    .ptc-stat-label {
+        font-size: 0.88rem;
+        font-weight: 800;
+        color: var(--ptc-ink);
+        line-height: 1.2;
+    }
+
+    .ptc-stat-active-name {
+        font-size: 0.77rem;
+        font-weight: 600;
+        color: var(--ptc-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Filter Tabs & Search Bar */
+    .ptc-toolbar {
+        background: var(--ptc-surface);
+        border: 1px solid var(--ptc-line);
+        border-radius: 13px;
+        padding: 10px 14px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    .ptc-filter-pills {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .ptc-filter-pill {
+        border: 1px solid var(--ptc-line);
+        background: #f8fafc;
+        color: #475569;
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .ptc-filter-pill:hover {
+        background: #f1f5f9;
+        color: var(--ptc-ink);
+    }
+
+    .ptc-filter-pill.is-active {
+        background: #0f766e;
+        border-color: #0f766e;
+        color: #ffffff;
+    }
+
+    .ptc-pill-count {
+        padding: 1px 6px;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 800;
+        background: rgba(15, 23, 42, 0.08);
+        color: inherit;
+    }
+
+    .ptc-filter-pill.is-active .ptc-pill-count {
+        background: rgba(255, 255, 255, 0.22);
+    }
+
+    .ptc-search-box {
+        position: relative;
+        min-width: 220px;
+        flex: 0 1 280px;
+    }
+
+    .ptc-search-box i {
+        position: absolute;
+        left: 11px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 0.85rem;
+        pointer-events: none;
+    }
+
+    .ptc-search-box input {
+        width: 100%;
+        height: 36px;
+        border: 1px solid var(--ptc-line);
+        border-radius: 999px;
+        padding: 0 14px 0 32px;
+        background: #f8fafc;
+        color: var(--ptc-ink);
+        font-size: 0.83rem;
+        font-weight: 600;
+        outline: none;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    .ptc-search-box input:focus {
+        background: #ffffff;
+        border-color: #0f766e;
+        box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+
+    /* Document Type Section */
+    .template-group {
+        background: var(--ptc-surface);
+        border: 1px solid var(--ptc-line);
+        border-radius: var(--ptc-radius);
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+        margin-bottom: 16px;
+        overflow: hidden;
+    }
+
+    .template-group.is-hidden-filter {
+        display: none !important;
+    }
+
+    .group-head {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--ptc-line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background: #f8fafc;
+        flex-wrap: wrap;
+    }
+
+    .group-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .group-title {
+        margin: 0;
+        color: var(--ptc-ink);
+        font-weight: 800;
+        font-size: 1rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .group-count-pill {
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        color: #334155;
+        font-size: 0.72rem;
+        font-weight: 800;
+    }
+
+    .group-head-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .selected-chip {
+        border-radius: 999px;
+        background: #dcfce7;
+        color: #166534;
+        border: 1px solid #bbf7d0;
+        padding: 5px 11px;
+        font-size: 0.76rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .ptc-default-chip {
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #475569;
+        border: 1px solid #e2e8f0;
+        padding: 5px 11px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    /* Compact Custom HTML Active Spotlight Banner */
+    .ptc-custom-active-bar {
+        margin: 14px 18px 0;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #f0fdfa 0%, #ecfeff 100%);
+        border: 1px solid #99f6e4;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    /* Template Grid + Single Featured Layout */
+    .template-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 16px;
+        padding: 16px 18px 18px;
+    }
+
+    .template-card {
+        border: 1px solid var(--ptc-line);
+        border-radius: 12px;
+        overflow: hidden;
+        background: #ffffff;
+        display: flex;
+        flex-direction: column;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+
+    .template-card:hover {
+        border-color: #99f6e4;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+        transform: translateY(-2px);
+    }
+
+    .template-card.is-current-active {
+        border-color: #0f766e;
+        box-shadow: 0 10px 26px rgba(15, 118, 110, 0.14), inset 0 0 0 1px #0f766e;
+    }
+
+    /* Featured Horizontal Split Card when a group has 1 library design (prevents awkward empty horizontal strip) */
+    .template-grid.is-single-featured {
+        grid-template-columns: 1fr;
+    }
+
+    @media (min-width: 768px) {
+        .template-grid.is-single-featured .template-card {
+            flex-direction: row;
+            min-height: 210px;
+        }
+
+        .template-grid.is-single-featured .preview-box {
+            width: 310px;
+            flex: 0 0 310px;
+            height: auto;
+            min-height: 210px;
+            border-bottom: 0;
+            border-right: 1px solid var(--ptc-line);
+        }
+
+        .template-grid.is-single-featured .template-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .template-grid.is-single-featured .template-actions .btn,
+        .template-grid.is-single-featured .template-actions .set-form {
+            width: auto;
+            flex: 0 0 auto;
+        }
+    }
+
+    .preview-box {
+        height: 170px;
+        background: #f8fafc;
+        border-bottom: 1px solid var(--ptc-line);
+        position: relative;
+        overflow: hidden;
+        cursor: pointer;
+    }
+
+    .preview-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .preview-box iframe {
+        width: 200%;
+        height: 200%;
+        border: 0;
+        transform: scale(0.5);
+        transform-origin: top left;
+        pointer-events: none;
+        background: #ffffff;
+    }
+
+    .preview-empty {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #94a3b8;
+        font-weight: 700;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 0.85rem;
+    }
+
+    .preview-hover-cta {
+        position: absolute;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.36);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 0.82rem;
+        font-weight: 800;
+        opacity: 0;
+        transition: opacity 0.16s ease;
+        backdrop-filter: blur(2px);
+    }
+
+    .preview-box:hover .preview-hover-cta {
+        opacity: 1;
+    }
+
+    .ptc-card-active-flag {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 2;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #0f766e;
+        color: #ffffff;
+        font-size: 0.72rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        box-shadow: 0 6px 14px rgba(15, 118, 110, 0.3);
+    }
+
+    .template-body {
+        padding: 15px 16px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .template-name-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .template-name {
+        font-weight: 800;
+        font-size: 1rem;
+        color: var(--ptc-ink);
+        margin: 0;
+    }
+
+    .template-desc {
+        color: var(--ptc-muted);
+        margin: 0;
+        font-size: 0.85rem;
+        font-weight: 600;
+        line-height: 1.48;
+    }
+
+    .ptc-meta-pills {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .ptc-meta-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 6px;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 0.74rem;
+        font-weight: 700;
+    }
+
+    .template-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: auto;
+        padding-top: 6px;
+    }
+
+    .template-actions .btn,
+    .template-actions button {
+        width: 100%;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.81rem;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 12px;
+    }
+
+    .set-form {
+        grid-column: 1 / -1;
+        margin: 0;
+    }
+
+    .ptc-btn-activate {
+        background: linear-gradient(135deg, #0f766e, #0d9488);
+        border: 0;
+        color: #ffffff;
+    }
+
+    .ptc-btn-activate:hover {
+        background: linear-gradient(135deg, #115e59, #0f766e);
+        color: #ffffff;
+    }
+
+    .ptc-btn-active-done {
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        color: #047857;
+        cursor: default;
+    }
+
+    /* Compact Actionable Empty State */
+    .empty-state {
+        padding: 18px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        color: var(--ptc-muted);
+    }
+
+    .ptc-empty-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .ptc-empty-badge {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: #f1f5f9;
+        color: #64748b;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        flex: 0 0 40px;
+    }
+
+    .ptc-empty-title {
+        color: var(--ptc-ink);
+        font-weight: 800;
+        font-size: 0.88rem;
+        margin: 0 0 2px;
+    }
+
+    .ptc-empty-copy {
+        color: var(--ptc-muted);
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .ptc-filter-empty {
+        display: none;
+        background: #ffffff;
+        border: 1px dashed #cbd5e1;
+        border-radius: 14px;
+        padding: 34px 20px;
+        text-align: center;
+        color: var(--ptc-muted);
+        font-weight: 700;
+    }
+
+    /* Preview & Help Modals */
+    .ptc-modal .modal-content {
+        border: 0;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+    }
+
+    .ptc-modal .modal-header {
+        background: linear-gradient(135deg, #0f766e, #115e59);
+        color: #ffffff;
+        border-bottom: 0;
+        padding: 15px 20px;
+    }
+
+    .ptc-preview-frame-wrap {
+        background: #e2e8f0;
+        padding: 16px;
+        display: flex;
+        justify-content: center;
+        min-height: 460px;
+        max-height: 70vh;
+        overflow: auto;
+    }
+
+    .ptc-preview-sheet {
+        width: 100%;
+        max-width: 820px;
+        min-height: 440px;
+        background: #ffffff;
+        border-radius: 10px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+        overflow: hidden;
+    }
+
+    .ptc-preview-sheet iframe {
+        width: 100%;
+        height: 62vh;
+        min-height: 440px;
+        border: 0;
+        display: block;
+    }
+
+    .ptc-preview-sheet img {
+        width: 100%;
+        height: auto;
+        display: block;
+    }
+
+    .feature-info-modal, .feature-info-modal .modal-content, .feature-info-modal .modal-title, .feature-info-modal .nav-link, .feature-info-modal p, .feature-info-modal li { font-family: "Poppins", sans-serif; }
+    .feature-info-modal .modal-content { border: 0; border-radius: 20px; overflow: hidden; box-shadow: 0 26px 70px rgba(15, 118, 110, 0.24); }
+    .feature-info-modal .modal-header { background: linear-gradient(135deg, var(--ptc-primary, #0f766e), var(--ptc-dark, #115e59)); color: #fff; border-bottom: 0; padding: 16px 22px; }
+    .feature-info-modal .modal-title { font-weight: 800; color: #fff; }
+    .feature-info-modal .modal-body { background: #f8fbff; padding: 22px; }
+    .feature-info-modal .nav-pills { gap: 8px; margin-bottom: 16px; }
+    .feature-info-modal .nav-pills .nav-link { border-radius: 999px; color: var(--ptc-primary); background: #ecfdf5; font-weight: 700; padding: 7px 14px; }
+    .feature-info-modal .nav-pills .nav-link.active { background: linear-gradient(135deg, var(--ptc-primary), var(--ptc-dark)); color: #fff; }
+    .feature-info-panel { background: #fff; border: 1px solid rgba(15, 118, 110, 0.16); border-radius: 14px; padding: 18px; }
+    .feature-info-panel p { color: #334155; line-height: 1.65; margin-bottom: 12px; }
+    .feature-info-panel ul { margin: 0; padding-left: 20px; color: #1e293b; }
+    .feature-info-panel li { margin-bottom: 8px; line-height: 1.55; }
+    .feature-info-note { margin-top: 14px; border-radius: 12px; border: 1px solid rgba(15, 118, 110, 0.18); background: #ecfdf5; color: #115e59; padding: 12px 14px; font-weight: 700; line-height: 1.55; }
+    .feature-info-modal .modal-footer { border-top: 1px solid rgba(15, 118, 110, 0.12); background: #fff; }
+    .feature-info-close { border: 0; border-radius: 10px; background: linear-gradient(135deg, var(--ptc-primary), var(--ptc-dark)); color: #fff; font-weight: 800; padding: 9px 18px; }
+
+    @media (max-width: 1100px) {
+        .ptc-overview-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 640px) {
+        .ptc-hero {
+            padding: 18px 16px;
+        }
+
+        .ptc-overview-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .ptc-hero-action,
+        .btn-template {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .ptc-search-box {
+            width: 100%;
+            flex: 1 1 100%;
+        }
+
+        .template-grid {
+            grid-template-columns: 1fr;
+            padding: 14px;
+        }
+
+        .empty-state {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+    }
 </style>
 
 <main id="main" class="main template-page">
@@ -64,24 +884,35 @@
         </nav>
     </div>
 
-    <div class="template-shell d-flex justify-content-between align-items-center">
-        <div>
-            <div class="template-title-row">
-                <h2 class="template-title"><i class="bi bi-filetype-html me-2"></i> Print Template Center</h2>
-                <button type="button"
-                        class="feature-info-btn"
-                        data-bs-toggle="modal"
-                        data-bs-target="#printTemplateFeatureInfoModal"
-                        aria-label="Print Template Center information"
-                        title="Template center information">
-                    <i class="bi bi-info-lg"></i>
-                </button>
+    <div class="ptc-hero">
+        <div class="ptc-hero-row">
+            <div class="ptc-hero-copy">
+                <span class="ptc-eyebrow">
+                    <span class="ptc-eyebrow-dot"></span>
+                    Print Studio &bull; {{ institute.name }}
+                </span>
+                <div class="template-title-row">
+                    <h2 class="template-title">
+                        <span class="ptc-hero-icon"><i class="bi bi-filetype-html"></i></span>
+                        Print Template Center
+                    </h2>
+                    <button type="button"
+                            class="feature-info-btn"
+                            data-bs-toggle="modal"
+                            data-bs-target="#printTemplateFeatureInfoModal"
+                            aria-label="Print Template Center information"
+                            title="Template center information">
+                        <i class="bi bi-info-lg"></i>
+                    </button>
+                </div>
+                <p class="template-subtitle">Preview official templates, customize institute layouts, and control active defaults across every document type.</p>
             </div>
-            <p class="template-subtitle">Preview templates available to {{ institute.name }} and choose the institute default print design.</p>
+            <div class="ptc-hero-action">
+                <a href="{% url 'institute_admin:print_template_create' %}" data-url="{% url 'institute_admin:print_template_create' %}" data-ucm-modal="true" data-modal-size="lg" data-modal-title="Upload Custom Print Template" class="btn-template" onclick="return openTemplateWindow(this)">
+                    <i class="bi bi-cloud-arrow-up"></i> Upload Custom Template
+                </a>
+            </div>
         </div>
-        <a href="{% url 'institute_admin:print_template_create' %}" data-url="{% url 'institute_admin:print_template_create' %}" data-ucm-modal="true" data-modal-size="lg" data-modal-title="Upload Custom Print Template" class="btn-template" onclick="return openTemplateWindow(this)">
-            <i class="bi bi-cloud-arrow-up"></i> Upload Custom Template
-        </a>
     </div>
 
     {% if messages %}
@@ -93,73 +924,225 @@
         {% endfor %}
     {% endif %}
 
-    {% for group in groups %}
-        <section class="template-group">
-            <div class="group-head">
-                <h5 class="group-title">
-                    {% if group.document_type == "TRANSFER_CERTIFICATE" %}
-                        <i class="bi bi-file-earmark-text"></i>
-                    {% elif group.document_type == "ADMISSION_FORM" %}
-                        <i class="bi bi-person-vcard"></i>
-                    {% elif group.document_type == "BONAFIDE_CERTIFICATE" %}
-                        <i class="bi bi-award"></i>
+    <!-- Active Print Template Summary Cards -->
+    <div class="ptc-overview-grid" id="ptcOverviewGrid">
+        {% for group in groups %}
+            <button type="button" class="ptc-stat-card" data-ptc-filter="{{ group.document_type }}">
+                <div class="ptc-stat-top">
+                    <span class="ptc-stat-icon is-{{ group.document_type }}">
+                        {% if group.document_type == "TRANSFER_CERTIFICATE" %}
+                            <i class="bi bi-file-earmark-text"></i>
+                        {% elif group.document_type == "ADMISSION_FORM" %}
+                            <i class="bi bi-person-vcard"></i>
+                        {% elif group.document_type == "BONAFIDE_CERTIFICATE" %}
+                            <i class="bi bi-award"></i>
+                        {% else %}
+                            <i class="bi bi-receipt"></i>
+                        {% endif %}
+                    </span>
+                    {% if group.selected_template %}
+                        {% if group.selected_template.library_template %}
+                            <span class="ptc-status-badge is-active"><i class="bi bi-check-circle-fill"></i> Library Active</span>
+                        {% else %}
+                            <span class="ptc-status-badge is-custom"><i class="bi bi-code-slash"></i> Custom HTML</span>
+                        {% endif %}
                     {% else %}
-                        <i class="bi bi-receipt"></i>
+                        <span class="ptc-status-badge is-default">Default</span>
                     {% endif %}
+                </div>
+                <div class="ptc-stat-label">{{ group.label }}</div>
+                <div class="ptc-stat-active-name">
+                    {% if group.selected_template %}
+                        {% if group.selected_template.library_template %}
+                            {{ group.selected_template.library_template.title }}
+                        {% else %}
+                            {{ group.selected_template.title }}
+                        {% endif %}
+                    {% else %}
+                        Built-in default &bull; {{ group.library_templates|length }} in library
+                    {% endif %}
+                </div>
+            </button>
+        {% endfor %}
+    </div>
+
+    <!-- Filter Tabs & Search Toolbar -->
+    <div class="ptc-toolbar">
+        <div class="ptc-filter-pills" id="ptcFilterPills">
+            <button type="button" class="ptc-filter-pill is-active" data-ptc-tab="ALL">
+                All Documents
+                <span class="ptc-pill-count">{{ groups|length }}</span>
+            </button>
+            {% for group in groups %}
+                <button type="button" class="ptc-filter-pill" data-ptc-tab="{{ group.document_type }}">
                     {{ group.label }}
-                </h5>
-                {% if group.selected_template %}
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="ptc-pill-count">{{ group.library_templates|length }}</span>
+                </button>
+            {% endfor %}
+        </div>
+        <label class="ptc-search-box" aria-label="Search templates">
+            <i class="bi bi-search"></i>
+            <input type="search" id="ptcSearchInput" placeholder="Search templates..." autocomplete="off">
+        </label>
+    </div>
+
+    <!-- Document Groups -->
+    {% for group in groups %}
+        <section class="template-group" data-ptc-group="{{ group.document_type }}" data-group-label="{{ group.label|lower }}">
+            <div class="group-head">
+                <div class="group-title-wrap">
+                    <span class="ptc-stat-icon is-{{ group.document_type }}">
+                        {% if group.document_type == "TRANSFER_CERTIFICATE" %}
+                            <i class="bi bi-file-earmark-text"></i>
+                        {% elif group.document_type == "ADMISSION_FORM" %}
+                            <i class="bi bi-person-vcard"></i>
+                        {% elif group.document_type == "BONAFIDE_CERTIFICATE" %}
+                            <i class="bi bi-award"></i>
+                        {% else %}
+                            <i class="bi bi-receipt"></i>
+                        {% endif %}
+                    </span>
+                    <h5 class="group-title">
+                        {{ group.label }}
+                        <span class="group-count-pill">{{ group.library_templates|length }}</span>
+                    </h5>
+                </div>
+                <div class="group-head-actions">
+                    {% if group.selected_template %}
                         <span class="selected-chip">
+                            <i class="bi bi-check2-circle"></i>
                             {% if group.selected_template.is_active %}Active{% else %}Inactive{% endif %}:
                             {% if group.selected_template.library_template %}{{ group.selected_template.library_template.title }}{% else %}{{ group.selected_template.title }}{% endif %}
                         </span>
-                        <form method="post" action="{% url 'institute_admin:print_template_delete' group.selected_template.pk %}" class="m-0" onsubmit="return confirm('Use the built-in default template for {{ group.label }}?');">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-sm btn-outline-secondary">
-                                <i class="bi bi-arrow-counterclockwise"></i> Use Default
-                            </button>
-                        </form>
-                    </div>
-                {% else %}
-                    <span class="text-muted fw-bold">Using default template</span>
-                {% endif %}
+                        {% if not group.selected_template.library_template %}
+                            <a href="{% url 'institute_admin:print_template_update' group.selected_template.pk %}"
+                               data-url="{% url 'institute_admin:print_template_update' group.selected_template.pk %}"
+                               data-ucm-modal="true"
+                               data-modal-size="lg"
+                               data-modal-title="Update {{ group.label }} Template"
+                               class="btn btn-sm btn-outline-primary"
+                               onclick="return openTemplateWindow(this)">
+                                <i class="bi bi-pencil-square"></i> Edit Custom
+                            </a>
+                        {% endif %}
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary"
+                                data-reset-action="{% url 'institute_admin:print_template_delete' group.selected_template.pk %}"
+                                data-reset-label="{{ group.label }}"
+                                onclick="openUseDefaultModal(this)">
+                            <i class="bi bi-arrow-counterclockwise"></i> Use Default
+                        </button>
+                    {% else %}
+                        <span class="ptc-default-chip"><i class="bi bi-shield-check"></i> Using default template</span>
+                        <a href="{% url 'institute_admin:print_template_create' %}?type={{ group.document_type }}"
+                           data-url="{% url 'institute_admin:print_template_create' %}?type={{ group.document_type }}"
+                           data-ucm-modal="true"
+                           data-modal-size="lg"
+                           data-modal-title="Upload Custom {{ group.label }} Template"
+                           class="btn btn-sm btn-outline-primary"
+                           onclick="return openTemplateWindow(this)">
+                            <i class="bi bi-plus-lg"></i> Upload Custom
+                        </a>
+                    {% endif %}
+                </div>
             </div>
 
+            {% if group.selected_template and not group.selected_template.library_template %}
+                <div class="ptc-custom-active-bar">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-code-square fs-5 text-teal" style="color:#0f766e;"></i>
+                        <div>
+                            <div style="font-weight:800; font-size:.86rem; color:#0f172a;">Custom HTML Active: {{ group.selected_template.title }}</div>
+                            <div style="font-size:.77rem; font-weight:600; color:#475569;">Uploaded directly for {{ institute.name }} and overrides the built-in default layout.</div>
+                        </div>
+                    </div>
+                    <a href="{% url 'institute_admin:print_template_update' group.selected_template.pk %}"
+                       data-url="{% url 'institute_admin:print_template_update' group.selected_template.pk %}"
+                       data-ucm-modal="true"
+                       data-modal-size="lg"
+                       data-modal-title="Update {{ group.label }} Template"
+                       class="btn btn-sm btn-light border fw-bold"
+                       onclick="return openTemplateWindow(this)">
+                        <i class="bi bi-pencil"></i> Update File
+                    </a>
+                </div>
+            {% endif %}
+
             {% if group.library_templates %}
-                <div class="template-grid">
+                <div class="template-grid {% if group.library_templates|length == 1 %}is-single-featured{% endif %}">
                     {% for template in group.library_templates %}
-                        <article class="template-card">
-                            <div class="preview-box">
+                        <article class="template-card {% if group.selected_template and group.selected_template.library_template_id == template.pk %}is-current-active{% endif %}"
+                                 data-ptc-card="true"
+                                 data-search-text="{{ template.title|lower }} {{ template.description|default:''|lower }} {{ group.label|lower }}">
+                            <div class="preview-box"
+                                 data-preview-title="{{ template.title }}"
+                                 data-preview-type="{{ group.label }}"
+                                 data-preview-scope="{% if template.is_global %}Visible to all institutes{% else %}Visible to selected institutes{% endif %}"
+                                 data-preview-url="{% url 'institute_admin:print_template_library_view' template.pk %}"
+                                 data-preview-image="{% if template.preview_image %}{{ template.preview_image.url }}{% endif %}"
+                                 data-download-url="{% url 'institute_admin:print_template_library_download' template.pk %}"
+                                 data-set-url="{% url 'institute_admin:print_template_set_library' template.pk %}"
+                                 data-is-active="{% if group.selected_template and group.selected_template.library_template_id == template.pk %}true{% else %}false{% endif %}"
+                                 onclick="openTemplatePreviewModal(this)">
+                                {% if group.selected_template and group.selected_template.library_template_id == template.pk %}
+                                    <span class="ptc-card-active-flag"><i class="bi bi-check-circle-fill"></i> Active Default</span>
+                                {% endif %}
                                 {% if template.preview_image %}
                                     <img src="{{ template.preview_image.url }}" alt="{{ template.title }} preview">
                                 {% elif template.html_file %}
                                     <iframe src="{% url 'institute_admin:print_template_library_view' template.pk %}" title="{{ template.title }} preview"></iframe>
                                 {% else %}
-                                    <div class="preview-empty"><i class="bi bi-filetype-html fs-3"></i>No preview</div>
+                                    <div class="preview-empty"><i class="bi bi-filetype-html fs-3"></i>No visual preview</div>
                                 {% endif %}
+                                <span class="preview-hover-cta"><i class="bi bi-arrows-fullscreen"></i> Quick Preview</span>
                             </div>
                             <div class="template-body">
-                                <h6 class="template-name">{{ template.title }}</h6>
+                                <div class="template-name-row">
+                                    <h6 class="template-name">{{ template.title }}</h6>
+                                </div>
                                 {% if template.description %}
                                     <p class="template-desc">{{ template.description }}</p>
+                                {% else %}
+                                    <p class="template-desc">Ready-to-print HTML layout formatted for {{ group.label }} documents.</p>
                                 {% endif %}
-                                <div class="template-meta">
-                                    Type: {{ template.get_document_type_display }} |
-                                    {% if template.is_global %}Visible to all institutes{% else %}Visible to selected institutes{% endif %}
+                                <div class="ptc-meta-pills">
+                                    <span class="ptc-meta-pill"><i class="bi bi-tag"></i> Type: {{ template.get_document_type_display }}</span>
+                                    <span class="ptc-meta-pill">
+                                        <i class="bi bi-globe2"></i>
+                                        {% if template.is_global %}Visible to all institutes{% else %}Visible to selected institutes{% endif %}
+                                    </span>
                                 </div>
                                 <div class="template-actions">
-                                    <a href="{% url 'institute_admin:print_template_library_view' template.pk %}" target="_blank" class="btn btn-sm btn-outline-primary">
-                                        <i class="bi bi-eye"></i> View
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            data-preview-title="{{ template.title }}"
+                                            data-preview-type="{{ group.label }}"
+                                            data-preview-scope="{% if template.is_global %}Visible to all institutes{% else %}Visible to selected institutes{% endif %}"
+                                            data-preview-url="{% url 'institute_admin:print_template_library_view' template.pk %}"
+                                            data-preview-image="{% if template.preview_image %}{{ template.preview_image.url }}{% endif %}"
+                                            data-download-url="{% url 'institute_admin:print_template_library_download' template.pk %}"
+                                            data-set-url="{% url 'institute_admin:print_template_set_library' template.pk %}"
+                                            data-is-active="{% if group.selected_template and group.selected_template.library_template_id == template.pk %}true{% else %}false{% endif %}"
+                                            onclick="openTemplatePreviewModal(this)">
+                                        <i class="bi bi-eye"></i> Preview
+                                    </button>
+                                    <a href="{% url 'institute_admin:print_template_library_view' template.pk %}" target="_blank" class="btn btn-sm btn-outline-secondary d-none">
+                                        <i class="bi bi-box-arrow-up-right"></i> View
                                     </a>
                                     <a href="{% url 'institute_admin:print_template_library_download' template.pk %}" class="btn btn-sm btn-outline-secondary">
                                         <i class="bi bi-download"></i> Download
                                     </a>
                                     <form method="post" action="{% url 'institute_admin:print_template_set_library' template.pk %}" class="set-form">
                                         {% csrf_token %}
-                                        <button type="submit" class="btn btn-sm btn-success">
-                                            <i class="bi bi-check2-circle"></i> Set as Template
-                                        </button>
+                                        {% if group.selected_template and group.selected_template.library_template_id == template.pk %}
+                                            <button type="button" class="btn btn-sm ptc-btn-active-done" disabled>
+                                                <i class="bi bi-check2-all"></i> Currently Active Template
+                                            </button>
+                                        {% else %}
+                                            <button type="submit" class="btn btn-sm btn-success ptc-btn-activate">
+                                                <i class="bi bi-check2-circle"></i> Set as Template
+                                            </button>
+                                        {% endif %}
                                     </form>
                                 </div>
                             </div>
@@ -168,14 +1151,98 @@
                 </div>
             {% else %}
                 <div class="empty-state">
-                    <i class="bi bi-folder-x d-block fs-2 mb-2"></i>
-                    No {{ group.label }} library templates uploaded by superuser yet.
+                    <div class="ptc-empty-left">
+                        <span class="ptc-empty-badge"><i class="bi bi-folder-x"></i></span>
+                        <div>
+                            <p class="ptc-empty-title">No {{ group.label }} library templates uploaded by superuser yet.</p>
+                            <p class="ptc-empty-copy">Built-in {{ group.label }} design is currently active, or you can upload your institute's custom HTML template.</p>
+                        </div>
+                    </div>
+                    <a href="{% url 'institute_admin:print_template_create' %}?type={{ group.document_type }}"
+                       data-url="{% url 'institute_admin:print_template_create' %}?type={{ group.document_type }}"
+                       data-ucm-modal="true"
+                       data-modal-size="lg"
+                       data-modal-title="Upload Custom {{ group.label }} Template"
+                       class="btn btn-sm btn-outline-primary fw-bold"
+                       onclick="return openTemplateWindow(this)">
+                        <i class="bi bi-cloud-arrow-up me-1"></i> Upload {{ group.label }} HTML
+                    </a>
                 </div>
             {% endif %}
         </section>
     {% endfor %}
+
+    <div class="ptc-filter-empty" id="ptcFilterEmpty">
+        <i class="bi bi-search d-block fs-2 mb-2 text-secondary"></i>
+        No templates match your current filter. Try clearing the search or switching back to All Documents.
+    </div>
 </main>
 
+<!-- In-Page Quick Preview Modal -->
+<div class="modal fade ptc-modal" id="ptcPreviewModal" tabindex="-1" aria-labelledby="ptcPreviewModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="ptcPreviewModalTitle">Template Preview</h5>
+                    <small class="text-white-50" id="ptcPreviewModalMeta"></small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="ptc-preview-frame-wrap">
+                    <div class="ptc-preview-sheet" id="ptcPreviewSheet"></div>
+                </div>
+            </div>
+            <div class="modal-footer bg-white justify-content-between flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <a id="ptcPreviewNewTabBtn" href="#" target="_blank" class="btn btn-outline-secondary btn-sm fw-bold">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> Open in New Tab
+                    </a>
+                    <a id="ptcPreviewDownloadBtn" href="#" class="btn btn-outline-secondary btn-sm fw-bold">
+                        <i class="bi bi-download me-1"></i> Download HTML
+                    </a>
+                </div>
+                <form id="ptcPreviewSetForm" method="post" action="#" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" id="ptcPreviewSetBtn" class="btn btn-success btn-sm fw-bold ptc-btn-activate px-3">
+                        <i class="bi bi-check2-circle me-1"></i> Set as Template
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Reset to Built-in Default Confirmation Modal -->
+<div class="modal fade ptc-modal" id="useDefaultConfirmModal" tabindex="-1" aria-labelledby="useDefaultConfirmTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="useDefaultConfirmTitle">
+                    <i class="bi bi-arrow-counterclockwise me-2"></i> Switch to Built-in Default
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="mb-0 text-secondary fw-semibold">
+                    Reset <strong class="text-dark" id="useDefaultDocLabel">this document</strong> back to the built-in system print layout? Any active custom template selection for this document type will be cleared.
+                </p>
+            </div>
+            <div class="modal-footer bg-white">
+                <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" data-bs-dismiss="modal">Cancel</button>
+                <form id="useDefaultConfirmForm" method="post" action="#" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm fw-bold px-3">
+                        <i class="bi bi-check2-circle me-1"></i> Use Built-in Default
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Multilingual Feature Help Modal -->
 <div class="modal fade feature-info-modal" id="printTemplateFeatureInfoModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="printTemplateFeatureInfoModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
@@ -277,5 +1344,175 @@
         if (templateWindow) templateWindow.focus();
         return false;
     }
+
+    function openTemplatePreviewModal(trigger) {
+        const title = trigger.dataset.previewTitle || "Template Preview";
+        const docType = trigger.dataset.previewType || "";
+        const scope = trigger.dataset.previewScope || "";
+        const url = trigger.dataset.previewUrl || "";
+        const imgUrl = trigger.dataset.previewImage || "";
+        const downloadUrl = trigger.dataset.downloadUrl || "#";
+        const setUrl = trigger.dataset.setUrl || "#";
+        const isActive = trigger.dataset.isActive === "true";
+
+        const titleEl = document.getElementById("ptcPreviewModalTitle");
+        const metaEl = document.getElementById("ptcPreviewModalMeta");
+        const sheetEl = document.getElementById("ptcPreviewSheet");
+        const newTabBtn = document.getElementById("ptcPreviewNewTabBtn");
+        const downloadBtn = document.getElementById("ptcPreviewDownloadBtn");
+        const setForm = document.getElementById("ptcPreviewSetForm");
+        const setBtn = document.getElementById("ptcPreviewSetBtn");
+
+        if (titleEl) titleEl.textContent = title;
+        if (metaEl) metaEl.textContent = [docType, scope].filter(Boolean).join(" • ");
+        if (newTabBtn) newTabBtn.href = url || "#";
+        if (downloadBtn) downloadBtn.href = downloadUrl;
+        if (setForm) setForm.action = setUrl;
+        if (setBtn) {
+            if (isActive) {
+                setBtn.disabled = true;
+                setBtn.className = "btn btn-sm fw-bold ptc-btn-active-done px-3";
+                setBtn.innerHTML = '<i class="bi bi-check2-all me-1"></i> Currently Active Template';
+            } else {
+                setBtn.disabled = false;
+                setBtn.className = "btn btn-success btn-sm fw-bold ptc-btn-activate px-3";
+                setBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Set as Template';
+            }
+        }
+        if (sheetEl) {
+            sheetEl.innerHTML = "";
+            if (imgUrl) {
+                const img = document.createElement("img");
+                img.src = imgUrl;
+                img.alt = title;
+                sheetEl.appendChild(img);
+            } else if (url) {
+                const frame = document.createElement("iframe");
+                frame.src = url;
+                frame.title = title;
+                sheetEl.appendChild(frame);
+            }
+        }
+
+        const modalEl = document.getElementById("ptcPreviewModal");
+        if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+            window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        } else if (url) {
+            window.open(url, "_blank");
+        }
+    }
+
+    function openUseDefaultModal(trigger) {
+        const action = trigger.dataset.resetAction || "#";
+        const label = trigger.dataset.resetLabel || "this document";
+        const formEl = document.getElementById("useDefaultConfirmForm");
+        const labelEl = document.getElementById("useDefaultDocLabel");
+        if (formEl) formEl.action = action;
+        if (labelEl) labelEl.textContent = label;
+
+        const modalEl = document.getElementById("useDefaultConfirmModal");
+        if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+            window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        const STORAGE_KEY = "ultramatrix.printTemplateCenter.tab";
+        const pills = Array.from(document.querySelectorAll("[data-ptc-tab]"));
+        const statCards = Array.from(document.querySelectorAll("[data-ptc-filter]"));
+        const groups = Array.from(document.querySelectorAll("[data-ptc-group]"));
+        const searchInput = document.getElementById("ptcSearchInput");
+        const emptyBox = document.getElementById("ptcFilterEmpty");
+
+        let activeTab = "ALL";
+        try {
+            const saved = sessionStorage.getItem(STORAGE_KEY);
+            if (saved && (saved === "ALL" || groups.some((g) => g.dataset.ptcGroup === saved))) {
+                activeTab = saved;
+            }
+        } catch (err) {}
+
+        function applyFilter() {
+            const query = (searchInput ? searchInput.value : "").trim().toLowerCase();
+            let visibleGroups = 0;
+
+            pills.forEach((pill) => {
+                pill.classList.toggle("is-active", pill.dataset.ptcTab === activeTab);
+            });
+            statCards.forEach((card) => {
+                card.classList.toggle("is-selected", activeTab !== "ALL" && card.dataset.ptcFilter === activeTab);
+            });
+
+            groups.forEach((group) => {
+                const groupType = group.dataset.ptcGroup;
+                const tabMatches = activeTab === "ALL" || groupType === activeTab;
+                const cards = Array.from(group.querySelectorAll("[data-ptc-card]"));
+
+                if (!tabMatches) {
+                    group.classList.add("is-hidden-filter");
+                    return;
+                }
+
+                if (!query) {
+                    cards.forEach((card) => card.classList.remove("d-none"));
+                    group.classList.remove("is-hidden-filter");
+                    visibleGroups += 1;
+                    return;
+                }
+
+                const labelMatches = (group.dataset.groupLabel || "").includes(query);
+                let anyCardMatched = false;
+                cards.forEach((card) => {
+                    const cardMatches = labelMatches || (card.dataset.searchText || "").includes(query);
+                    card.classList.toggle("d-none", !cardMatches);
+                    anyCardMatched = anyCardMatched || cardMatches;
+                });
+
+                const showGroup = cards.length === 0 ? labelMatches : (labelMatches || anyCardMatched);
+                group.classList.toggle("is-hidden-filter", !showGroup);
+                if (showGroup) visibleGroups += 1;
+            });
+
+            if (emptyBox) {
+                emptyBox.style.display = visibleGroups === 0 ? "block" : "none";
+            }
+        }
+
+        function setTab(nextTab) {
+            activeTab = nextTab;
+            try {
+                sessionStorage.setItem(STORAGE_KEY, nextTab);
+            } catch (err) {}
+            applyFilter();
+        }
+
+        pills.forEach((pill) => {
+            pill.addEventListener("click", function() {
+                setTab(pill.dataset.ptcTab || "ALL");
+            });
+        });
+
+        statCards.forEach((card) => {
+            card.addEventListener("click", function() {
+                const type = card.dataset.ptcFilter || "ALL";
+                setTab(activeTab === type ? "ALL" : type);
+            });
+        });
+
+        if (searchInput) {
+            searchInput.addEventListener("input", applyFilter);
+        }
+
+        // Clean iframe src on preview close to stop unnecessary resource holding
+        const previewModal = document.getElementById("ptcPreviewModal");
+        if (previewModal) {
+            previewModal.addEventListener("hidden.bs.modal", function() {
+                const sheetEl = document.getElementById("ptcPreviewSheet");
+                if (sheetEl) sheetEl.innerHTML = "";
+            });
+        }
+
+        applyFilter();
+    });
 </script>
 {% endblock content %}

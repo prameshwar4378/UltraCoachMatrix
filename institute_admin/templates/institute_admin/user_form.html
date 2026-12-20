@@ -7,22 +7,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.3/font/bootstrap-icons.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
     <link rel="stylesheet" href="{% static 'css/ucm-form-modal.css' %}?v=20261213-13">
 </head>
 
 <body class="ucm-modal-page" data-ucm-page-backdrop>
-<div class="ucm-modal-dialog is-lg" data-ucm-page-dialog data-ucm-theme="blue">
+<div class="ucm-modal-dialog is-lg" style="max-width: min(1080px, 96vw);" data-ucm-page-dialog data-ucm-theme="blue">
     <div class="ucm-modal-root" data-ucm-modal-root>
         <div class="ucm-modal-head">
             <div class="ucm-modal-head-copy">
                 <div class="ucm-modal-title-row">
                     <span class="ucm-modal-badge" aria-hidden="true">
-                        {% if "Edit" in title %}
-                            <i class="bi bi-pencil-square"></i>
+                        {% if target_profile %}
+                            <i class="bi bi-shield-lock"></i>
                         {% else %}
-                            +
+                            <i class="bi bi-person-plus"></i>
                         {% endif %}
                     </span>
                     <h3 class="ucm-modal-title">{{ title }}</h3>
@@ -31,11 +31,12 @@
                     <p class="ucm-modal-subtitle">{{ subtitle }}</p>
                 {% endif %}
             </div>
-            <a href="{% url 'institute_admin:user_list' %}" class="ucm-modal-close" aria-label="Close" title="Close">✕</a>
+            <a href="{% url 'institute_admin:user_list' %}" class="ucm-modal-close" aria-label="Close" title="Close">&#10005;</a>
         </div>
 
-        <form method="POST" class="ucm-modal-form" novalidate>
+        <form method="POST" class="ucm-modal-form" id="ucmUserAccessForm" novalidate>
             {% csrf_token %}
+            {{ role_presets_json|json_script:"ucmRolePresetsData" }}
 
             <div class="ucm-modal-body" data-ucm-modal-scroll>
                 {% if form.non_field_errors %}
@@ -45,7 +46,7 @@
                     </div>
                 {% endif %}
 
-                <div class="ucm-form-grid">
+                <div class="ucm-form-grid mb-3">
                     <div class="ucm-field-group">
                         <label class="ucm-field-label" for="{{ form.first_name.id_for_label }}">First Name<span class="ucm-req">*</span></label>
                         {{ form.first_name }}{{ form.first_name.errors }}
@@ -59,19 +60,19 @@
                         {{ form.username }}{{ form.username.errors }}
                     </div>
                     <div class="ucm-field-group">
-                        <label class="ucm-field-label" for="{{ form.role.id_for_label }}">Role<span class="ucm-req">*</span></label>
-                        {{ form.role }}{{ form.role.errors }}
+                        <label class="ucm-field-label" for="{{ form.job_title.id_for_label }}">Job Title / Display Label</label>
+                        {{ form.job_title }}{{ form.job_title.errors }}
                     </div>
                     <div class="ucm-field-group">
-                        <label class="ucm-field-label" for="{{ form.password.id_for_label }}">Password</label>
+                        <label class="ucm-field-label" for="{{ form.password.id_for_label }}">Password{% if not target_profile %}<span class="ucm-req">*</span>{% endif %}</label>
                         {{ form.password }}
-                        {% if form.profile %}
+                        {% if target_profile %}
                             <div class="ucm-field-help">Leave blank to keep current password.</div>
                         {% endif %}
                         {{ form.password.errors }}
                     </div>
                     <div class="ucm-field-group">
-                        <label class="ucm-field-label" for="{{ form.confirm_password.id_for_label }}">Confirm Password</label>
+                        <label class="ucm-field-label" for="{{ form.confirm_password.id_for_label }}">Confirm Password{% if not target_profile %}<span class="ucm-req">*</span>{% endif %}</label>
                         {{ form.confirm_password }}{{ form.confirm_password.errors }}
                     </div>
                     <div class="ucm-field-group">
@@ -82,11 +83,97 @@
                         <label class="ucm-field-label" for="{{ form.email.id_for_label }}">Email</label>
                         {{ form.email }}{{ form.email.errors }}
                     </div>
+
                     <div class="ucm-field-group ucm-col-full">
-                        <label class="ucm-status-card" for="{{ form.is_active.id_for_label }}">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                            <label class="ucm-field-label m-0" for="{{ form.custom_role.id_for_label }}">
+                                <i class="bi bi-diagram-2 me-1"></i> Dynamic Role Template
+                            </label>
+                            <div class="d-flex align-items-center gap-2">
+                                <span id="ucmAccessModePill" class="badge rounded-pill bg-secondary-subtle text-dark border px-2 py-1" style="font-size:.73rem;">Custom Permissions</span>
+                                {% if can_manage_roles %}
+                                    <button type="button" class="btn btn-sm btn-outline-primary fw-bold" id="ucmToggleQuickRoleBoxBtn" style="font-size:.76rem;">
+                                        <i class="bi bi-plus-circle me-1"></i> Add Role Template
+                                    </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <select name="{{ form.custom_role.html_name }}"
+                                id="{{ form.custom_role.id_for_label }}"
+                                class="form-select"
+                                data-searchable="false">
+                            <option value="">--- Custom Per-User Permissions (No Template) ---</option>
+                            {% for role_obj in form.fields.custom_role.queryset %}
+                                <option value="{{ role_obj.pk }}" {% if form.custom_role.value|stringformat:"s" == role_obj.pk|stringformat:"s" %}selected{% endif %}>
+                                    {{ role_obj.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        {{ form.custom_role.errors }}
+                        <div class="ucm-field-help">Choosing a role auto-fills its permissions. Customizing any box below enables per-user override automatically.</div>
+                    </div>
+
+                    {% if can_manage_roles %}
+                        <div class="ucm-field-group ucm-col-full d-none" id="ucmQuickRolePanel">
+                            <div class="p-3 rounded-4 border" style="background:#f5f3ff; border-color:#ddd6fe !important;">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <strong class="small text-primary-emphasis"><i class="bi bi-lightning-charge me-1"></i> Quick Create Role Template</strong>
+                                    <button type="button" class="btn-close btn-sm" id="ucmCloseQuickRoleBtn" aria-label="Close"></button>
+                                </div>
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold mb-1">New Role Name</label>
+                                        <input type="text" id="ucmQuickRoleName" class="form-control form-control-sm" placeholder="e.g., Library Assistant">
+                                    </div>
+                                    <div class="col-md-5">
+                                        <label class="form-label small fw-bold mb-1">Description (optional)</label>
+                                        <input type="text" id="ucmQuickRoleDesc" class="form-control form-control-sm" placeholder="Uses currently checked permissions below">
+                                    </div>
+                                    <div class="col-md-3 d-grid">
+                                        <button type="button" class="btn btn-sm btn-primary fw-bold" id="ucmQuickRoleSaveBtn">
+                                            <i class="bi bi-check2-circle me-1"></i> Save &amp; Select Role
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="ucmQuickRoleError" class="text-danger small fw-bold mt-2 d-none"></div>
+                                <div class="small text-muted mt-1">Currently checked features below will be saved into this reusable role template and auto-selected here.</div>
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    {% if actor_is_full_admin and form.is_master_admin %}
+                        <div class="ucm-field-group ucm-col-full">
+                            <label class="ucm-status-card" style="background:#eef2ff; border-color:#c7d2fe;" for="{{ form.is_master_admin.id_for_label }}">
+                                <div>
+                                    <div class="ucm-status-title text-primary-emphasis"><i class="bi bi-shield-fill-check me-1"></i> Master Admin (Full School Access)</div>
+                                    <div class="ucm-status-hint">Grants unrestricted access to all school modules and role/user administration. Teacher dropdown flag remains separate below.</div>
+                                </div>
+                                <div class="form-check form-switch m-0">
+                                    {{ form.is_master_admin }}
+                                </div>
+                            </label>
+                            {{ form.is_master_admin.errors }}
+                        </div>
+                    {% endif %}
+
+                    <div class="ucm-field-group">
+                        <label class="ucm-status-card h-100" for="{{ form.override_role_features.id_for_label }}">
+                            <div>
+                                <div class="ucm-status-title">Override Role Permissions</div>
+                                <div class="ucm-status-hint">Auto-checked whenever submitted boxes differ from the assigned role template.</div>
+                            </div>
+                            <div class="form-check form-switch m-0">
+                                {{ form.override_role_features }}
+                            </div>
+                        </label>
+                        {{ form.override_role_features.errors }}
+                    </div>
+
+                    <div class="ucm-field-group">
+                        <label class="ucm-status-card h-100" for="{{ form.is_active.id_for_label }}">
                             <div>
                                 <div class="ucm-status-title">Active Login</div>
-                                <div class="ucm-status-hint">Allow this user to sign in with their assigned institute role.</div>
+                                <div class="ucm-status-hint">Allow this user to sign in with their assigned permissions.</div>
                             </div>
                             <div class="form-check form-switch m-0">
                                 {{ form.is_active }}
@@ -95,6 +182,12 @@
                         {{ form.is_active.errors }}
                     </div>
                 </div>
+
+                <label class="ucm-field-label mb-2">
+                    <i class="bi bi-grid-3x3-gap me-1"></i> Feature Permissions Matrix
+                </label>
+                {{ form.granted_features.errors }}
+                {% include "institute_admin/partials/_feature_matrix.html" with field_name="granted_features" %}
             </div>
 
             <div class="ucm-modal-foot">
@@ -102,37 +195,227 @@
                 <button type="submit" class="ucm-btn-submit">{{ button_text }}</button>
             </div>
         </form>
+
+        <script data-ucm-modal-script>
+            (function () {
+                const form = document.getElementById("ucmUserAccessForm");
+                const matrix = document.getElementById("ucmFeatureMatrix");
+                if (!form || !matrix || form.dataset.ucmUserBound === "1") return;
+                form.dataset.ucmUserBound = "1";
+
+                const presetsEl = document.getElementById("ucmRolePresetsData");
+                const rolePresets = presetsEl ? JSON.parse(presetsEl.textContent || "{}") : {};
+                const roleSelect = document.getElementById("{{ form.custom_role.id_for_label }}");
+                const overrideCheckbox = document.getElementById("{{ form.override_role_features.id_for_label }}");
+                const masterCheckbox = document.getElementById("{{ form.is_master_admin.id_for_label|default:'none_master' }}");
+                const masterBanner = document.getElementById("ucmMasterAdminMatrixBanner");
+                const modePill = document.getElementById("ucmAccessModePill");
+                const checkboxes = Array.from(matrix.querySelectorAll(".ucm-feature-checkbox"));
+                const countEl = document.getElementById("ucmPermSelectedCount");
+                const filterInput = document.getElementById("ucmPermFilterInput");
+
+                function currentCheckedSet() {
+                    return new Set(checkboxes.filter(function (cb) { return cb.checked; }).map(function (cb) { return cb.value; }));
+                }
+
+                function sameSet(a, b) {
+                    if (a.size !== b.size) return false;
+                    for (const item of a) {
+                        if (!b.has(item)) return false;
+                    }
+                    return true;
+                }
+
+                function refreshVisualState() {
+                    const isMaster = Boolean(masterCheckbox && masterCheckbox.checked);
+                    if (masterBanner) masterBanner.classList.toggle("is-visible", isMaster);
+
+                    let selected = 0;
+                    checkboxes.forEach(function (cb) {
+                        const isTeacherKey = cb.value === "academics.is_teacher";
+                        cb.disabled = isMaster && !isTeacherKey;
+                        if (isMaster && !isTeacherKey) {
+                            cb.checked = true;
+                        }
+                        const label = cb.closest("[data-perm-item]");
+                        if (label) label.classList.toggle("is-checked", cb.checked);
+                        if (cb.checked) selected += 1;
+                    });
+
+                    if (countEl) countEl.textContent = String(selected);
+
+                    if (modePill) {
+                        if (isMaster) {
+                            modePill.className = "badge rounded-pill bg-primary text-white px-2 py-1";
+                            modePill.textContent = "Master Admin (Full Access)";
+                        } else if (roleSelect && roleSelect.value) {
+                            const presetSet = new Set(rolePresets[roleSelect.value] || []);
+                            const diff = !sameSet(currentCheckedSet(), presetSet);
+                            if (overrideCheckbox) overrideCheckbox.checked = diff;
+                            if (diff) {
+                                modePill.className = "badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1";
+                                modePill.textContent = "Role + Custom Override";
+                            } else {
+                                modePill.className = "badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1";
+                                modePill.textContent = "Inheriting Role Template";
+                            }
+                        } else {
+                            if (overrideCheckbox) overrideCheckbox.checked = true;
+                            modePill.className = "badge rounded-pill bg-secondary-subtle text-dark border px-2 py-1";
+                            modePill.textContent = "Custom Per-User Permissions";
+                        }
+                    }
+                }
+
+                function applyRolePreset(roleId) {
+                    if (!roleId) {
+                        refreshVisualState();
+                        return;
+                    }
+                    const allowed = new Set(rolePresets[roleId] || []);
+                    checkboxes.forEach(function (cb) {
+                        if (!cb.disabled) cb.checked = allowed.has(cb.value);
+                    });
+                    if (overrideCheckbox) overrideCheckbox.checked = false;
+                    refreshVisualState();
+                }
+
+                roleSelect?.addEventListener("change", function () {
+                    if (roleSelect.value) {
+                        applyRolePreset(roleSelect.value);
+                    } else {
+                        if (overrideCheckbox) overrideCheckbox.checked = true;
+                        refreshVisualState();
+                    }
+                });
+
+                masterCheckbox?.addEventListener("change", function () {
+                    if (!masterCheckbox.checked && roleSelect && roleSelect.value) {
+                        applyRolePreset(roleSelect.value);
+                    } else {
+                        refreshVisualState();
+                    }
+                });
+
+                checkboxes.forEach(function (cb) {
+                    cb.addEventListener("change", function () {
+                        if (roleSelect && roleSelect.value && !(masterCheckbox && masterCheckbox.checked)) {
+                            const presetSet = new Set(rolePresets[roleSelect.value] || []);
+                            if (overrideCheckbox) overrideCheckbox.checked = !sameSet(currentCheckedSet(), presetSet);
+                        }
+                        refreshVisualState();
+                    });
+                });
+
+                document.getElementById("ucmPermSelectAllBtn")?.addEventListener("click", function () {
+                    checkboxes.forEach(function (cb) {
+                        const card = cb.closest("[data-perm-item]");
+                        if (!cb.disabled && (!card || card.style.display !== "none")) cb.checked = true;
+                    });
+                    refreshVisualState();
+                });
+
+                document.getElementById("ucmPermClearAllBtn")?.addEventListener("click", function () {
+                    checkboxes.forEach(function (cb) {
+                        if (!cb.disabled) cb.checked = false;
+                    });
+                    refreshVisualState();
+                });
+
+                matrix.querySelectorAll(".ucm-toggle-group-btn").forEach(function (btn) {
+                    btn.addEventListener("click", function () {
+                        const groupKey = btn.dataset.groupTarget;
+                        const groupBoxes = checkboxes.filter(function (cb) { return cb.dataset.group === groupKey && !cb.disabled; });
+                        if (!groupBoxes.length) return;
+                        const allChecked = groupBoxes.every(function (cb) { return cb.checked; });
+                        groupBoxes.forEach(function (cb) { cb.checked = !allChecked; });
+                        refreshVisualState();
+                    });
+                });
+
+                filterInput?.addEventListener("input", function () {
+                    const q = (filterInput.value || "").trim().toLowerCase();
+                    matrix.querySelectorAll("[data-group-card]").forEach(function (card) {
+                        let anyVisible = false;
+                        card.querySelectorAll("[data-perm-item]").forEach(function (item) {
+                            const match = !q || (item.dataset.search || "").includes(q);
+                            item.style.display = match ? "" : "none";
+                            if (match) anyVisible = true;
+                        });
+                        card.style.display = anyVisible ? "" : "none";
+                    });
+                });
+
+                // Inline "+ Add Role Template" Quick Creator inside User Form
+                const quickBox = document.getElementById("ucmQuickRolePanel");
+                const toggleQuickBtn = document.getElementById("ucmToggleQuickRoleBoxBtn");
+                const closeQuickBtn = document.getElementById("ucmCloseQuickRoleBtn");
+                const quickSaveBtn = document.getElementById("ucmQuickRoleSaveBtn");
+                const quickErr = document.getElementById("ucmQuickRoleError");
+
+                toggleQuickBtn?.addEventListener("click", function () {
+                    quickBox?.classList.toggle("d-none");
+                    document.getElementById("ucmQuickRoleName")?.focus();
+                });
+                closeQuickBtn?.addEventListener("click", function () {
+                    quickBox?.classList.add("d-none");
+                });
+
+                quickSaveBtn?.addEventListener("click", async function () {
+                    const roleName = (document.getElementById("ucmQuickRoleName")?.value || "").trim();
+                    const roleDesc = (document.getElementById("ucmQuickRoleDesc")?.value || "").trim();
+                    if (quickErr) { quickErr.classList.add("d-none"); quickErr.textContent = ""; }
+                    if (!roleName) {
+                        if (quickErr) { quickErr.textContent = "Please enter a role name."; quickErr.classList.remove("d-none"); }
+                        return;
+                    }
+                    const csrfToken = form.querySelector("input[name='csrfmiddlewaretoken']")?.value || "";
+                    const checkedFeatures = checkboxes.filter(function (cb) { return cb.checked && (!masterCheckbox || !masterCheckbox.checked || cb.value === "academics.is_teacher"); }).map(function (cb) { return cb.value; });
+                    const body = new URLSearchParams();
+                    body.append("name", roleName);
+                    body.append("description", roleDesc);
+                    body.append("features_json", JSON.stringify(checkedFeatures));
+
+                    quickSaveBtn.disabled = true;
+                    try {
+                        const res = await fetch("{% url 'institute_admin:role_quick_create' %}", {
+                            method: "POST",
+                            headers: { "X-CSRFToken": csrfToken, "Content-Type": "application/x-www-form-urlencoded" },
+                            body: body.toString(),
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data.ok) {
+                            throw new Error(data.error || "Could not create role template.");
+                        }
+                        const opt = document.createElement("option");
+                        opt.value = String(data.role.id);
+                        opt.textContent = data.role.name;
+                        roleSelect.appendChild(opt);
+                        rolePresets[String(data.role.id)] = data.role.features || [];
+                        roleSelect.value = String(data.role.id);
+                        if (masterCheckbox) masterCheckbox.checked = false;
+                        applyRolePreset(String(data.role.id));
+                        document.getElementById("ucmQuickRoleName").value = "";
+                        document.getElementById("ucmQuickRoleDesc").value = "";
+                        quickBox?.classList.add("d-none");
+                    } catch (err) {
+                        if (quickErr) {
+                            quickErr.textContent = err.message || "Error creating role.";
+                            quickErr.classList.remove("d-none");
+                        }
+                    } finally {
+                        quickSaveBtn.disabled = false;
+                    }
+                });
+
+                refreshVisualState();
+            })();
+        </script>
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
 <script src="{% static 'js/ucm-select.js' %}?v=20261213-13"></script>
 <script src="/static/js/form-submit-lock.js"></script>
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
-        if (!document.getElementById("ucmFormModalDialog")) {
-            document.querySelectorAll(".ucm-modal-close, .ucm-modal-cancel").forEach(function (el) {
-                el.addEventListener("click", function (event) {
-                    if (window.opener && !window.opener.closed) {
-                        event.preventDefault();
-                        window.close();
-                    }
-                });
-            });
-        }
-
-        var backdrop = document.querySelector("[data-ucm-page-backdrop]");
-        var dialog = document.querySelector("[data-ucm-page-dialog]");
-        if (backdrop && dialog) {
-            backdrop.addEventListener("click", function (event) {
-                if (event.target === backdrop) {
-                    dialog.classList.remove("is-nudged");
-                    void dialog.offsetWidth;
-                    dialog.classList.add("is-nudged");
-                }
-            });
-        }
-    });
-</script>
 </body>
 </html>

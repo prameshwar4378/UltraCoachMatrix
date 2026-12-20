@@ -1,0 +1,178 @@
+{% extends "institute_admin/base.html" %}
+
+{% block title %}Bulk Setup - {{ assessment.title }}{% endblock %}
+{% block page_title %}Bulk Setup &amp; Teacher Allocation{% endblock %}
+{% block breadcrumb %}Report Cards / {{ assessment.title }} / Bulk Setup{% endblock %}
+
+{% block content %}
+<style>
+    .bs-sibling-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 16px 18px;
+        margin-top: 20px;
+    }
+    .bs-sibling-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        padding: 8px 13px;
+        cursor: pointer;
+        transition: border-color .15s ease, background .15s ease;
+    }
+    .bs-sibling-pill:hover {
+        border-color: #6366f1;
+        background: #eef2ff;
+    }
+    .bs-save-bar {
+        margin-top: 22px;
+        padding-top: 16px;
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+    }
+    @media (max-width: 767.98px) {
+        .bs-loader-form { flex-direction: column; align-items: stretch !important; }
+        .bs-loader-form .form-select { max-width: 100% !important; width: 100%; }
+        .bs-loader-form .btn { width: 100%; }
+        .bs-save-actions { width: 100%; flex-direction: column-reverse; }
+        .bs-save-actions .btn { width: 100%; }
+        .bs-sibling-pill { width: 100%; }
+    }
+</style>
+
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <div class="rc-hero-banner">
+        <div>
+            <div class="rc-hero-eyebrow">
+                <i class="bi bi-sliders"></i> One-Screen Setup &middot; {{ assessment.batch_name_snapshot }}
+                <span class="rc-session-pill ms-1">{{ assessment.academic_year_name_snapshot }}</span>
+            </div>
+            <h1 class="rc-hero-title">{{ assessment.title }} &mdash; Subjects, Weightage &amp; Teachers</h1>
+            <p class="rc-hero-subtitle">
+                Class: {{ assessment.batch.class_names_label|default:"General" }} &middot; Status: <strong>{{ assessment.get_status_display }}</strong>
+            </p>
+        </div>
+        <div class="rc-hero-actions">
+            <a href="{% url 'report_card_admin:assessment_structure' assessment.pk %}" class="btn btn-light btn-sm rc-btn">
+                <i class="bi bi-arrow-left"></i> Structure View
+            </a>
+            <a href="{% url 'report_card_admin:assessment_classes' assessment.pk %}" class="btn btn-outline-light btn-sm rc-btn">
+                <i class="bi bi-grid-3x3-gap"></i> Command Center
+            </a>
+            <a href="{% url 'report_card_admin:assessment_detail' assessment.pk %}" class="btn btn-outline-light btn-sm rc-btn">
+                <i class="bi bi-eye"></i> Division Overview
+            </a>
+        </div>
+    </div>
+
+    <div class="rc-stepper" aria-label="Setup workflow progress">
+        <div class="rc-step-item is-done">
+            <span class="rc-step-num"><i class="bi bi-check-lg"></i></span>
+            <span class="rc-step-copy"><strong>1. Exam Created</strong><small>{{ assessment.batch_name_snapshot }}</small></span>
+        </div>
+        <div class="rc-step-item is-current">
+            <span class="rc-step-num">2</span>
+            <span class="rc-step-copy"><strong>2. Bulk Setup &amp; Teachers</strong><small>Subjects, marks &amp; weightage</small></span>
+        </div>
+        <div class="rc-step-item">
+            <span class="rc-step-num">3</span>
+            <span class="rc-step-copy"><strong>3. Marks Entry</strong><small>Teacher submission</small></span>
+        </div>
+        <div class="rc-step-item">
+            <span class="rc-step-num">4</span>
+            <span class="rc-step-copy"><strong>4. Publish Report Cards</strong><small>Generate &amp; share PDFs</small></span>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        {% endfor %}
+    {% endif %}
+
+    {% if not can_edit %}
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-4 mb-3">
+            <div><i class="bi bi-lock-fill me-2"></i>Marks entry is already open or completed. Return to Structure view and click <strong>Close Marks Entry</strong> to modify subjects or weightages.</div>
+            <a href="{% url 'report_card_admin:assessment_structure' assessment.pk %}" class="btn btn-sm btn-warning fw-semibold">Go to Structure</a>
+        </div>
+    {% endif %}
+
+    {% if can_edit and available_blueprints %}
+        <div class="rc-filter-box">
+            <form method="post" action="{% url 'report_card_admin:assessment_apply_blueprint' assessment.pk %}" class="d-flex flex-wrap align-items-center gap-2 bs-loader-form">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'report_card_admin:assessment_bulk_setup' assessment.pk %}">
+                <span class="fw-bold text-dark me-1 d-inline-flex align-items-center gap-1"><i class="bi bi-layers-half text-success"></i>Quick-Load from Class Blueprint:</span>
+                <select name="blueprint_id" class="form-select form-select-sm" style="max-width: 300px;" required>
+                    <option value="">--- Select Class Blueprint ---</option>
+                    {% for bp in available_blueprints %}
+                        <option value="{{ bp.pk }}">{{ bp.name }}{% if bp.course %} ({{ bp.course.name }}){% endif %}</option>
+                    {% endfor %}
+                </select>
+                <div class="form-check form-check-inline mb-0 ms-md-1">
+                    <input class="form-check-input" type="checkbox" name="replace_existing" value="1" id="bpReplaceCheck">
+                    <label class="form-check-label small fw-semibold" for="bpReplaceCheck">Replace current subjects</label>
+                </div>
+                <button type="submit" class="btn btn-sm btn-success rc-btn">
+                    <i class="bi bi-lightning-charge"></i> Load Blueprint Now
+                </button>
+            </form>
+        </div>
+    {% endif %}
+
+    <div class="rc-surface-card rc-form-shell">
+        <div class="p-3 p-md-4">
+            <form method="post" id="bulkSetupForm">
+                {% csrf_token %}
+                <input type="hidden" name="bulk_rows_json" id="bulkRowsJsonInput" value="[]">
+                <input type="hidden" name="submit_intent" id="bulkSubmitIntentInput" value="save">
+
+                {% include "report_card/institute_admin/_subject_matrix_widget.html" with matrix_mode="assessment" json_input_id="bulkRowsJsonInput" form_id="bulkSetupForm" %}
+
+                {% if can_edit and sibling_editable %}
+                    <div class="bs-sibling-box">
+                        <div class="fw-bold text-dark mb-1"><i class="bi bi-copy text-primary me-1"></i>Also Copy Subjects &amp; Weightage to Sibling Divisions (Optional)</div>
+                        <div class="small text-muted mb-3">Check sibling divisions in <strong>{{ assessment.title }}</strong> to apply these exact subjects, columns, and custom weightages at the same time:</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for sib in sibling_editable %}
+                                <label class="bs-sibling-pill m-0">
+                                    <input class="form-check-input m-0" type="checkbox" name="replicate_to" value="{{ sib.pk }}">
+                                    <span class="fw-semibold small text-dark">{{ sib.batch_name_snapshot }}</span>
+                                    <small class="text-muted">({{ sib.batch.class_names_label|default:"General" }})</small>
+                                </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if can_edit %}
+                    <div class="bs-save-bar">
+                        <div class="small text-muted">
+                            <i class="bi bi-info-circle text-primary me-1"></i> Assign every subject at least one teacher so they can fill marks from the Android app &amp; web portal.
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 bs-save-actions">
+                            <a href="{% url 'report_card_admin:assessment_structure' assessment.pk %}" class="btn btn-light border rc-btn">Cancel</a>
+                            <button type="submit" onclick="document.getElementById('bulkSubmitIntentInput').value='save';" class="btn btn-outline-primary rc-btn px-3">
+                                <i class="bi bi-save"></i> Save Structure &amp; Teachers
+                            </button>
+                            <button type="submit" onclick="document.getElementById('bulkSubmitIntentInput').value='save_and_open';" class="btn btn-success rc-btn px-4">
+                                <i class="bi bi-unlock"></i> Save &amp; Open Marks Entry
+                            </button>
+                        </div>
+                    </div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+</div>
+</main>
+{% endblock %}

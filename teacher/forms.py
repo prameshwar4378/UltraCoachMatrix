@@ -1,10 +1,13 @@
 from django import forms
+from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.forms import inlineformset_factory
 
 from institute_admin.models import Batch, Course, Subject
-from .models import Exam, ExamQuestion, ExamQuestionOption, ExamResult, Homework, HomeworkAttachment
+from permissions import get_teaching_faculty_users
+from .class_test_service import get_courses_for_batches, get_subjects_for_batches
+from .models import ClassTest, Exam, ExamQuestion, ExamQuestionOption, ExamResult, Homework, HomeworkAttachment
 
 
 class YearAwareSelect(forms.Select):
@@ -225,3 +228,105 @@ class TeacherExamResultForm(forms.ModelForm):
             field.widget.attrs.setdefault("class", "form-control")
         self.fields["exam"].widget.attrs["class"] = "form-select"
         self.fields["student"].widget.attrs["class"] = "form-select"
+
+
+class CourseAwareBatchSelect(forms.Select):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex=subindex, attrs=attrs)
+        instance = getattr(value, "instance", None)
+        if instance:
+            course_ids = [str(course.pk) for course in instance.courses.all()]
+            option["attrs"]["data-course-ids"] = ",".join(course_ids)
+        return option
+
+
+class ClassTestForm(forms.ModelForm):
+    class Meta:
+        model = ClassTest
+        fields = ("course", "batch", "subject", "teacher", "title", "test_date", "max_marks", "description")
+        labels = {
+            "course": "Class",
+            "batch": "Division",
+            "subject": "Subject",
+            "teacher": "Teacher",
+            "title": "Test Name",
+            "test_date": "Test Date",
+            "max_marks": "Out of Marks",
+            "description": "Topic / Note",
+        }
+        widgets = {
+            "batch": CourseAwareBatchSelect(),
+            "test_date": forms.DateInput(attrs={"type": "date"}),
+            "max_marks": forms.NumberInput(attrs={"step": "0.01", "min": "0.5", "placeholder": "e.g. 20 or 50"}),
+            "description": forms.Textarea(attrs={"rows": 2, "placeholder": "Optional syllabus, chapter, or test note"}),
+        }
+
+    def __init__(self, *args, batches=None, user=None, is_teacher_locked=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        scoped_batches = (batches or Batch.objects.none()).prefetch_related("courses").order_by("name")
+        courses = get_courses_for_batches(scoped_batches)
+        subjects = get_subjects_for_batches(scoped_batches)
+        if self.instance and self.instance.pk and self.instance.subject_id:
+            subjects = Subject.objects.filter(
+                Q(pk__in=subjects.values_list("pk", flat=True)) | Q(pk=self.instance.subject_id)
+            ).order_by("name")
+        self.fields["course"].queryset = courses
+        self.fields["batch"].queryset = scoped_batches
+        self.fields["subject"].queryset = subjects
+        self.fields["subject"].required = False
+        self.fields["description"].required = False
+        self.fields["course"].empty_label = "--- Select Class ---"
+        self.fields["batch"].empty_label = "--- Select Division ---"
+        self.fields["subject"].empty_label = "--- Select Subject ---"
+        self.fields["course"].label_from_instance = lambda course: course.name
+        self.fields["batch"].label_from_instance = lambda batch: batch.label_with_class
+        self.fields["subject"].label_from_instance = lambda subject: subject.name
+
+        self.is_teacher_locked = bool(is_teacher_locked)
+        first_batch = scoped_batches.first()
+        institute = first_batch.institute if first_batch else getattr(getattr(user, "profile", None), "institute", None)
+        if self.is_teacher_locked and user and getattr(user, "is_authenticated", False):
+            locked_teacher_id = (
+                self.instance.teacher_id
+                if (self.instance and self.instance.pk and self.instance.teacher_id)
+                else user.pk
+            )
+            self.fields["teacher"].queryset = (
+                User.objects.filter(pk=locked_teacher_id)
+                if locked_teacher_id
+                else User.objects.none()
+            )
+            self.initial["teacher"] = locked_teacher_id
+            self.fields["teacher"].disabled = True
+        else:
+            teacher_qs = get_teaching_faculty_users(institute) if institute else User.objects.none()
+            if self.instance and self.instance.pk and self.instance.teacher_id:
+                teacher_qs = User.objects.filter(
+                    Q(pk__in=teacher_qs.values_list("pk", flat=True)) | Q(pk=self.instance.teacher_id)
+                ).order_by("first_name", "last_name", "username")
+            self.fields["teacher"].queryset = teacher_qs
+        self.fields["teacher"].required = False
+        self.fields["teacher"].empty_label = "--- Select Teacher ---"
+        self.fields["teacher"].label_from_instance = lambda teacher_user: teacher_user.get_full_name() or teacher_user.username
+
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "form-control")
+        self.fields["course"].widget.attrs["class"] = "form-select"
+        self.fields["batch"].widget.attrs["class"] = "form-select"
+        self.fields["subject"].widget.attrs["class"] = "form-select"
+        self.fields["teacher"].widget.attrs["class"] = "form-select"
+        self.fields["title"].widget.attrs.setdefault("placeholder", "e.g. Unit Test 1 / Surprise Quiz")
+
+    def clean(self):
+        cleaned_data = super().clean()
+        course = cleaned_data.get("course")
+        batch = cleaned_data.get("batch")
+        subject = cleaned_data.get("subject")
+        if batch:
+            self.instance.institute = batch.institute
+            self.instance.academic_year = batch.academic_year
+            if course and batch.courses.exists() and not batch.courses.filter(pk=course.pk).exists():
+                self.add_error("batch", "Selected division does not belong to the selected class.")
+            if subject and (subject.institute_id != batch.institute_id or subject.academic_year_id != batch.academic_year_id):
+                self.add_error("subject", "Selected subject must belong to the selected academic session.")
+        return cleaned_data

@@ -18,7 +18,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from institute_admin.forms import get_or_create_academic_year
+from institute_admin.forms import get_or_create_academic_year, resolve_default_academic_year
 from institute_admin.attendance_service import bulk_save_attendance
 from institute_admin.models import Batch, Course, Notice, NoticeRead, Subject
 from student_parent.models import StudentAcademicSession, StudentEnrollment
@@ -75,20 +75,29 @@ def teacher_selected_academic_year(request):
         if hasattr(request, "query_params")
         else request.GET.get("academic_year_id")
     )
+    cache_key = (profile.institute_id, str(requested_year_id or ""), str(request.session.get("academic_year_id") or ""))
+    cached = getattr(request, "_teacher_selected_ay_cache", None)
+    if cached and cached[0] == cache_key:
+        return cached[1]
+    from institute_admin.lookup_cache import get_cached_academic_years
+
+    cached_years = get_cached_academic_years(profile.institute_id)
+    year = None
     if requested_year_id:
-        year = profile.institute.academic_years.filter(
-            pk=requested_year_id,
-            is_active=True,
-        ).first()
-        if year:
-            return year
-    year_id = request.session.get("academic_year_id")
-    if year_id:
-        year = profile.institute.academic_years.filter(pk=year_id, is_active=True).first()
-        if year:
-            return year
-    year = get_or_create_academic_year(profile.institute)
-    request.session["academic_year_id"] = year.pk
+        year = next((y for y in cached_years if str(y.pk) == str(requested_year_id)), None)
+        if not year:
+            year = profile.institute.academic_years.filter(pk=requested_year_id).first()
+    if not year:
+        year_id = request.session.get("academic_year_id")
+        if year_id:
+            year = next((y for y in cached_years if str(y.pk) == str(year_id)), None)
+            if not year:
+                year = profile.institute.academic_years.filter(pk=year_id).first()
+    if not year:
+        year = resolve_default_academic_year(profile.institute)
+        request.session["academic_year_id"] = year.pk
+    cache_key = (profile.institute_id, str(requested_year_id or ""), str(request.session.get("academic_year_id") or ""))
+    request._teacher_selected_ay_cache = (cache_key, year)
     return year
 
 
@@ -151,11 +160,30 @@ def dashboard(request):
     homework_qs = Homework.objects.filter(batch__in=batches)
     exam_qs = Exam.objects.filter(batch__in=batches)
     today_attendance = Attendance.objects.filter(batch__in=batches, date=today)
-    present_today = today_attendance.filter(status=Attendance.Status.PRESENT).count()
-    absent_today = today_attendance.filter(status=Attendance.Status.ABSENT).count()
-    late_today = today_attendance.filter(status=Attendance.Status.LATE).count()
-    attendance_marked_count = today_attendance.count()
+    att_stats = today_attendance.aggregate(
+        present_today=Count("pk", filter=Q(status=Attendance.Status.PRESENT)),
+        absent_today=Count("pk", filter=Q(status=Attendance.Status.ABSENT)),
+        late_today=Count("pk", filter=Q(status=Attendance.Status.LATE)),
+        attendance_marked_count=Count("pk"),
+    )
+    present_today = att_stats["present_today"] or 0
+    absent_today = att_stats["absent_today"] or 0
+    late_today = att_stats["late_today"] or 0
+    attendance_marked_count = att_stats["attendance_marked_count"] or 0
     attendance_rate = round((present_today / attendance_marked_count) * 100, 1) if attendance_marked_count else 0
+    hw_stats = homework_qs.aggregate(
+        homework_count=Count("pk"),
+        open_homework_count=Count("pk", filter=Q(due_date__isnull=True) | Q(due_date__gte=today)),
+        due_soon_homework_count=Count("pk", filter=Q(due_date__range=(today, week_end))),
+        overdue_homework_count=Count("pk", filter=Q(due_date__lt=today)),
+    )
+    exam_stats = exam_qs.aggregate(
+        exam_count=Count("pk"),
+        published_exam_count=Count("pk", filter=Q(is_published=True)),
+        draft_exam_count=Count("pk", filter=Q(is_published=False)),
+        upcoming_exam_count=Count("pk", filter=Q(exam_date__gte=today)),
+    )
+    submitted_attempt_count = ExamAttempt.objects.filter(exam__in=exam_qs, submitted_at__isnull=False).count()
     assigned_batches = (
         batches.annotate(
             active_students=Count(
@@ -180,21 +208,21 @@ def dashboard(request):
     context = {
         "batch_count": batches.count(),
         "student_count": students_qs.count(),
-        "homework_count": homework_qs.count(),
-        "exam_count": exam_qs.count(),
+        "homework_count": hw_stats["homework_count"] or 0,
+        "exam_count": exam_stats["exam_count"] or 0,
         "today_attendance_count": attendance_marked_count,
         "present_today": present_today,
         "absent_today": absent_today,
         "late_today": late_today,
         "attendance_rate": attendance_rate,
-        "open_homework_count": homework_qs.filter(Q(due_date__isnull=True) | Q(due_date__gte=today)).count(),
-        "due_soon_homework_count": homework_qs.filter(due_date__range=(today, week_end)).count(),
-        "overdue_homework_count": homework_qs.filter(due_date__lt=today).count(),
-        "published_exam_count": exam_qs.filter(is_published=True).count(),
-        "draft_exam_count": exam_qs.filter(is_published=False).count(),
-        "upcoming_exam_count": exam_qs.filter(exam_date__gte=today).count(),
-        "submitted_attempt_count": ExamAttempt.objects.filter(exam__in=exam_qs, submitted_at__isnull=False).count(),
-        "result_count": ExamAttempt.objects.filter(exam__in=exam_qs, submitted_at__isnull=False).count(),
+        "open_homework_count": hw_stats["open_homework_count"] or 0,
+        "due_soon_homework_count": hw_stats["due_soon_homework_count"] or 0,
+        "overdue_homework_count": hw_stats["overdue_homework_count"] or 0,
+        "published_exam_count": exam_stats["published_exam_count"] or 0,
+        "draft_exam_count": exam_stats["draft_exam_count"] or 0,
+        "upcoming_exam_count": exam_stats["upcoming_exam_count"] or 0,
+        "submitted_attempt_count": submitted_attempt_count,
+        "result_count": submitted_attempt_count,
         "assigned_batches": assigned_batches,
         "recent_homework": homework_qs.select_related("batch", "subject", "course").order_by("-created_at")[:6],
         "due_homework": due_homework,
@@ -2107,3 +2135,207 @@ def mobile_teacher_results(request):
         submitted_at__isnull=False,
     ).select_related("exam", "student", "student__user", "academic_session").order_by("-submitted_at")[:200]
     return JsonResponse({"results": [_attempt_payload(attempt) for attempt in attempts]})
+
+
+@teacher_required
+def class_tests(request):
+    from .class_test_views import class_test_list_view
+
+    return class_test_list_view(
+        request,
+        batches_fn=teacher_batches,
+        selected_year_fn=teacher_selected_academic_year,
+        portal="teacher",
+    )
+
+
+@teacher_required
+def class_test_students_lookup(request):
+    from .class_test_views import class_test_students_lookup_view
+
+    return class_test_students_lookup_view(request, batches_fn=teacher_batches)
+
+
+@teacher_required
+def class_test_create(request):
+    from .class_test_views import class_test_create_view
+
+    return class_test_create_view(
+        request,
+        batches_fn=teacher_batches,
+        selected_year_fn=teacher_selected_academic_year,
+        portal="teacher",
+    )
+
+
+@teacher_required
+def class_test_update(request, pk):
+    from .class_test_views import class_test_update_view
+
+    return class_test_update_view(request, pk, batches_fn=teacher_batches, portal="teacher")
+
+
+@teacher_required
+@require_POST
+def class_test_delete(request, pk):
+    from .class_test_views import class_test_delete_view
+
+    return class_test_delete_view(request, pk, batches_fn=teacher_batches, portal="teacher")
+
+
+@teacher_required
+def class_test_marks(request, pk):
+    from .class_test_views import class_test_marks_view
+
+    return class_test_marks_view(request, pk, batches_fn=teacher_batches, portal="teacher")
+
+
+@teacher_required
+def class_test_export(request, pk):
+    from .class_test_views import class_test_export_view
+
+    return class_test_export_view(request, pk, batches_fn=teacher_batches)
+
+
+@teacher_required
+def health_records(request):
+    from permissions import access_denied_response, user_has_features
+    from student_parent.health_views import health_record_list_view
+
+    required = ("students.health_view", "students.health_manage")
+    if not user_has_features(request.user, required):
+        return access_denied_response(
+            request,
+            required,
+            message="You do not have permission to view Student Height & Weight records.",
+        )
+
+    return health_record_list_view(
+        request,
+        batches_fn=teacher_batches,
+        selected_year_fn=teacher_selected_academic_year,
+        portal="teacher",
+        can_manage=user_has_features(request.user, ("students.health_manage",)),
+    )
+
+
+@teacher_required
+def health_record_students_lookup(request):
+    from permissions import access_denied_response, user_has_features
+    from student_parent.health_views import health_students_lookup_view
+
+    if not user_has_features(request.user, ("students.health_manage",)):
+        return access_denied_response(
+            request,
+            ("students.health_manage",),
+            message="You do not have permission to record or edit Student Height & Weight records.",
+        )
+
+    return health_students_lookup_view(request, batches_fn=teacher_batches, portal="teacher")
+
+
+@teacher_required
+def health_record_create(request):
+    from permissions import access_denied_response, user_has_features
+    from student_parent.health_views import health_sheet_create_view
+
+    if not user_has_features(request.user, ("students.health_manage",)):
+        return access_denied_response(
+            request,
+            ("students.health_manage",),
+            message="You do not have permission to record or edit Student Height & Weight records.",
+        )
+
+    return health_sheet_create_view(
+        request,
+        batches_fn=teacher_batches,
+        selected_year_fn=teacher_selected_academic_year,
+        portal="teacher",
+    )
+
+
+@teacher_required
+def health_records_bulk_entry(request):
+    from permissions import access_denied_response, user_has_features
+
+    if not user_has_features(request.user, ("students.health_manage",)):
+        return access_denied_response(
+            request,
+            ("students.health_manage",),
+            message="You do not have permission to record or edit Student Height & Weight records.",
+        )
+    return redirect("teacher:health_record_create")
+
+
+@teacher_required
+def health_record_edit(request, pk):
+    from permissions import access_denied_response, user_has_features
+    from student_parent.health_views import health_sheet_update_view
+
+    if not user_has_features(request.user, ("students.health_manage",)):
+        return access_denied_response(
+            request,
+            ("students.health_manage",),
+            message="You do not have permission to record or edit Student Height & Weight records.",
+        )
+
+    return health_sheet_update_view(
+        request,
+        pk,
+        batches_fn=teacher_batches,
+        selected_year_fn=teacher_selected_academic_year,
+        portal="teacher",
+    )
+
+
+@teacher_required
+@require_POST
+def health_record_delete(request, pk):
+    from permissions import access_denied_response, user_has_features
+    from student_parent.health_views import health_sheet_delete_view
+
+    if not user_has_features(request.user, ("students.health_manage",)):
+        return access_denied_response(
+            request,
+            ("students.health_manage",),
+            message="You do not have permission to delete Student Height & Weight records.",
+        )
+
+    return health_sheet_delete_view(request, pk, batches_fn=teacher_batches, portal="teacher")
+
+
+@teacher_required
+def health_record_sheet_export(request, pk):
+    from permissions import access_denied_response, user_has_features
+    from student_parent.health_views import health_sheet_export_view
+
+    required = ("students.health_view", "students.health_manage")
+    if not user_has_features(request.user, required):
+        return access_denied_response(
+            request,
+            required,
+            message="You do not have permission to export Student Height & Weight records.",
+        )
+
+    return health_sheet_export_view(request, pk, batches_fn=teacher_batches)
+
+
+@teacher_required
+def health_record_student_update(request, pk):
+    from permissions import access_denied_response, user_has_features
+    from student_parent.health_views import health_record_student_update_view
+
+    if not user_has_features(request.user, ("students.health_manage",)):
+        return access_denied_response(
+            request,
+            ("students.health_manage",),
+            message="You do not have permission to record or edit Student Height & Weight records.",
+        )
+
+    return health_record_student_update_view(
+        request,
+        pk,
+        batches_fn=teacher_batches,
+        selected_year_fn=teacher_selected_academic_year,
+        portal="teacher",
+    )

@@ -1,0 +1,82 @@
+{% extends "institute_admin/base.html" %}
+
+{% block title %}Dynamic Role Templates{% endblock title %}
+
+{% block content %}
+<main id="main" class="main">
+    <div class="pagetitle d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1>Dynamic Role Templates</h1>
+            <nav>
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="{% url 'school_dashboard' %}">Home</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'institute_admin:user_list' %}">Users &amp; Roles</a></li>
+                    <li class="breadcrumb-item active">Role Templates</li>
+                </ol>
+            </nav>
+        </div>
+        <div class="d-flex gap-2">
+            {% if can_manage_users %}
+                <a href="{% url 'institute_admin:user_list' %}?tab=users" class="btn btn-outline-secondary fw-bold">
+                    <i class="bi bi-people me-1"></i> Users Directory
+                </a>
+            {% endif %}
+            <a href="{% url 'institute_admin:role_create' %}" class="btn btn-primary fw-bold">
+                <i class="bi bi-shield-plus me-1"></i> New Role Template
+            </a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Role Name</th>
+                        <th>Description</th>
+                        <th>Features</th>
+                        <th>Assigned Users</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in role_rows %}
+                        <tr>
+                            <td><strong>{{ r.role.name }}</strong></td>
+                            <td class="small text-muted">{{ r.role.description|default:"-" }}</td>
+                            <td><span class="badge bg-primary-subtle text-primary-emphasis">{{ r.feature_count }} / {{ total_feature_count }}</span></td>
+                            <td>{{ r.role.assigned_user_count }}</td>
+                            <td>
+                                {% if r.role.is_active %}
+                                    <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+                                {% else %}
+                                    <span class="badge bg-danger-subtle text-danger-emphasis">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if r.can_manage %}
+                                    <a href="{% url 'institute_admin:role_create' %}?clone={{ r.role.pk }}" class="btn btn-sm btn-outline-primary">Clone</a>
+                                    <a href="{% url 'institute_admin:role_update' r.role.pk %}" class="btn btn-sm btn-outline-warning">Edit Features</a>
+                                    <form method="post" action="{% url 'institute_admin:role_delete' r.role.pk %}" class="d-inline" onsubmit="return confirm('Delete this role template? Assigned users remain safe.');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6" class="text-center py-4 text-muted">No dynamic role templates found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+{% endblock content %}

@@ -1,0 +1,816 @@
+{% extends base_template %}
+
+{% block title %}{{ title }}{% endblock title %}
+
+{% block content %}
+<style>
+  .hwf-page { color: #0f172a; }
+  .hwf-hero {
+    background: linear-gradient(135deg, #0f766e 0%, #0d9488 55%, #115e59 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 20px 24px;
+    box-shadow: 0 12px 28px rgba(15, 118, 110, 0.16);
+    margin-bottom: 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hwf-hero::after {
+    content: "";
+    position: absolute;
+    width: 200px;
+    height: 200px;
+    right: -60px;
+    top: -90px;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hwf-hero-inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+  }
+  .hwf-hero-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .hwf-hero h2 { margin: 0 0 4px; font-size: clamp(1.25rem, 2vw, 1.55rem); font-weight: 800; letter-spacing: -0.02em; }
+  .hwf-hero p { margin: 0; font-size: 0.9rem; opacity: 0.92; }
+  .hwf-hero-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    backdrop-filter: blur(8px);
+    transition: transform 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+  }
+  .hwf-hero-back:hover { background: #fff; color: #0f766e; transform: translateY(-1px); }
+
+  .hwf-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    margin-bottom: 18px;
+    position: relative;
+    overflow: visible;
+  }
+  .hwf-card:has(.choices.is-open) {
+    z-index: 45;
+  }
+  .hwf-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 20px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    border-radius: 14px 14px 0 0;
+  }
+  .hwf-card-title-group { display: flex; align-items: center; gap: 11px; }
+  .hwf-card-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #ccfbf1;
+    color: #0f766e;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    flex: 0 0 36px;
+  }
+  .hwf-card-head h6 { margin: 0; font-size: 0.96rem; font-weight: 800; color: #0f172a; }
+  .hwf-card-head small { display: block; color: #64748b; font-size: 0.8rem; }
+  .hwf-card-body { padding: 20px; border-radius: 0 0 14px 14px; }
+
+  .hwf-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 6px;
+  }
+  .hwf-page .form-control:not(.choices__input),
+  .hwf-page .form-select {
+    min-height: 40px;
+    border-radius: 10px;
+    border-color: #cbd5e1;
+    font-size: 0.9rem;
+    color: #0f172a;
+  }
+  .hwf-page textarea.form-control { min-height: 68px; resize: vertical; }
+  .hwf-page .form-control:not(.choices__input):focus,
+  .hwf-page .form-select:focus {
+    border-color: #0d9488;
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+  }
+  .hwf-page .choices.is-open {
+    position: relative;
+    z-index: 1080;
+  }
+  .hwf-page .choices__list--dropdown {
+    z-index: 1090;
+  }
+  .hwf-page .choices__list--dropdown .choices__input {
+    display: block;
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+  }
+  .hwf-page .choices__list--dropdown .choices__list {
+    margin-top: 0;
+    padding-top: 2px;
+  }
+  .hwf-page .choices__inner {
+    min-height: 40px;
+    border-radius: 10px !important;
+    border-color: #cbd5e1 !important;
+    display: flex;
+    align-items: center;
+  }
+  .hwf-lock-group .input-group-text {
+    min-height: 40px;
+    border-radius: 10px 0 0 10px;
+    border-color: #cbd5e1;
+    background: #f1f5f9;
+    color: #475569;
+  }
+  .hwf-lock-group .form-control { border-radius: 0 10px 10px 0; }
+
+  .hwf-live-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex: 1 1 auto;
+  }
+  .hwf-live-pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .hwf-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.77rem;
+    font-weight: 700;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    color: #334155;
+    white-space: nowrap;
+  }
+  .hwf-pill-done { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+  .hwf-pill-pending { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+  .hwf-pill-avg { background: #f0f9ff; border-color: #bae6fd; color: #0369a1; }
+
+  .hwf-search-wrap { position: relative; min-width: 220px; max-width: 280px; flex: 1 1 220px; }
+  .hwf-search-wrap > i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    pointer-events: none;
+  }
+  .hwf-search-wrap .form-control { min-height: 36px; padding-left: 34px; font-size: 0.84rem; border-radius: 9px; }
+
+  .hwf-empty-students {
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+    padding: 28px 18px;
+    text-align: center;
+    color: #64748b;
+  }
+  .hwf-empty-students i { font-size: 1.85rem; color: #0d9488; display: block; margin-bottom: 6px; }
+
+  .hwf-table-wrap { border: 1px solid #e2e8f0; border-radius: 12px; overflow: auto; max-height: 62vh; }
+  .hwf-table { margin-bottom: 0; }
+  .hwf-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #0f172a;
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 11px 12px;
+    white-space: nowrap;
+    border-bottom: 0;
+  }
+  .hwf-table tbody td { padding: 9px 12px; border-color: #eef2f7; vertical-align: middle; }
+  .hwf-table input.form-control { min-height: 36px; font-size: 0.87rem; border-radius: 8px; }
+  .hwf-bmi-chip {
+    display: inline-block;
+    min-width: 48px;
+    text-align: center;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: #f1f5f9;
+    color: #334155;
+  }
+
+  .hwf-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    border-radius: 0 0 14px 14px;
+  }
+  .hwf-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  .hwf-btn-cancel { background: #fff; border: 1px solid #cbd5e1; color: #334155; }
+  .hwf-btn-cancel:hover { background: #f1f5f9; color: #0f172a; }
+  .hwf-btn-save {
+    border: 0;
+    color: #fff;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
+  }
+  .hwf-btn-save:hover { color: #fff; transform: translateY(-1px); }
+  .hwf-btn-save:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+  @media (max-width: 767.98px) {
+    .hwf-table-wrap { max-height: none; border: 0; overflow: visible; }
+    .hwf-table thead { display: none; }
+    .hwf-table, .hwf-table tbody { display: block; width: 100%; }
+    .hwf-table tbody tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 10px;
+      padding: 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+    .hwf-table tbody td { display: block; padding: 0; border: 0; }
+    .hwf-table tbody td::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 3px;
+    }
+    .hwf-cell-name, .hwf-cell-remark { grid-column: 1 / -1; }
+    .hwf-cell-name::before { display: none; }
+    .hwf-footer-actions { width: 100%; flex-direction: column-reverse; }
+    .hwf-footer-actions .hwf-btn { width: 100%; }
+  }
+</style>
+
+<main id="main" class="main hwf-page">
+  <div class="pagetitle">
+    <h1>{{ title }}</h1>
+    <nav>
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url dashboard_url_name %}">Home</a></li>
+        <li class="breadcrumb-item"><a href="{% url list_url_name %}">Height &amp; Weight</a></li>
+        <li class="breadcrumb-item active">{% if is_edit %}Update{% else %}New{% endif %}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="hwf-hero">
+    <div class="hwf-hero-inner">
+      <div>
+        {% if selected_year %}
+          <span class="hwf-hero-meta"><i class="bi bi-calendar-range"></i> Session: {{ selected_year.name }}</span>
+        {% endif %}
+        <h2>{{ title }}</h2>
+        <p>{{ subtitle }}</p>
+      </div>
+      <a href="{% url list_url_name %}" class="hwf-hero-back">
+        <i class="bi bi-arrow-left"></i><span>Back to Height &amp; Weight</span>
+      </a>
+    </div>
+  </div>
+
+  {% if form_errors %}
+    <div class="alert alert-danger" role="alert">
+      <strong>Please fix the following:</strong>
+      <ul class="mb-0 mt-1">
+        {% for err in form_errors %}
+          <li>{{ err }}</li>
+        {% endfor %}
+      </ul>
+      {% if existing_conflict %}
+        <div class="mt-2">
+          <a href="{% url edit_url_name existing_conflict.pk %}" class="btn btn-sm btn-light border fw-bold">
+            <i class="bi bi-pencil-square me-1"></i>Open Existing Record to Update
+          </a>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div id="hwfConflictAlert" class="alert alert-warning d-none" role="alert">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div id="hwfConflictText"></div>
+      <a id="hwfConflictLink" href="#" class="btn btn-sm btn-warning fw-bold">
+        <i class="bi bi-pencil-square me-1"></i>Open Existing Record
+      </a>
+    </div>
+  </div>
+
+  <form method="post" id="hwfForm" novalidate>
+    {% csrf_token %}
+
+    <div class="hwf-card">
+      <div class="hwf-card-head">
+        <div class="hwf-card-title-group">
+          <div class="hwf-card-icon"><i class="bi bi-sliders"></i></div>
+          <div>
+            <h6>Record Details</h6>
+            <small>Select Class &rarr; Division &rarr; Term, set date once, and confirm the teacher.</small>
+          </div>
+        </div>
+        {% if is_edit and sheet %}
+          <span class="badge bg-light text-dark border px-3 py-2">
+            <i class="bi bi-person-check me-1"></i>Created by: {{ sheet.created_by_display_name }}
+          </span>
+        {% endif %}
+      </div>
+
+      <div class="hwf-card-body">
+        <div class="row g-3">
+          <div class="col-12 col-sm-6 col-xl-3">
+            <label class="hwf-label" for="id_hw_course">Class <span class="text-danger">*</span></label>
+            <select name="course" id="id_hw_course" class="form-select" required>
+              <option value="">--- Select Class ---</option>
+              {% for course in courses %}
+                <option value="{{ course.pk }}" {% if form_values.course == course.pk|stringformat:"s" %}selected{% endif %}>{{ course.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <label class="hwf-label" for="id_hw_batch">Division <span class="text-danger">*</span></label>
+            <select name="batch" id="id_hw_batch" class="form-select" {% if not form_values.course %}disabled{% endif %} required>
+              <option value="">{% if form_values.course %}--- Select Division ---{% else %}--- Select Class First ---{% endif %}</option>
+              {% for div in division_options %}
+                <option value="{{ div.id }}" data-course-ids="{{ div.course_ids }}" {% if form_values.batch == div.id|stringformat:"s" %}selected{% endif %}>{{ div.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <label class="hwf-label" for="id_hw_term">Term <span class="text-danger">*</span></label>
+            <select name="term" id="id_hw_term" class="form-select" required>
+              <option value="">--- Select Term ---</option>
+              {% for val, label in term_choices %}
+                <option value="{{ val }}" {% if form_values.term == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <label class="hwf-label" for="id_hw_date">Date <span class="text-danger">*</span></label>
+            <input type="date" name="record_date" id="id_hw_date" class="form-control" value="{{ form_values.record_date }}" required>
+          </div>
+
+          <div class="col-12 col-lg-4">
+            <label class="hwf-label" for="{% if is_teacher_locked %}id_hw_teacher_locked{% else %}id_hw_teacher{% endif %}">Teacher <span class="text-danger">*</span></label>
+            {% if is_teacher_locked %}
+              <input type="hidden" name="teacher" value="{{ locked_teacher_id }}">
+              <div class="input-group hwf-lock-group">
+                <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+                <input type="text" id="id_hw_teacher_locked" class="form-control bg-light fw-semibold" value="{{ locked_teacher_name }}" readonly>
+              </div>
+            {% else %}
+              <select name="teacher" id="id_hw_teacher" class="form-select" required>
+                <option value="">--- Select Teacher ---</option>
+                {% for t in teachers %}
+                  <option value="{{ t.pk }}" {% if form_values.teacher == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.get_full_name|default:t.username }}</option>
+                {% endfor %}
+              </select>
+            {% endif %}
+          </div>
+
+          <div class="col-12 col-lg-4">
+            <label class="hwf-label" for="id_hw_title">Title <span class="text-muted fw-normal">(Optional)</span></label>
+            <input type="text" name="title" id="id_hw_title" maxlength="120" class="form-control" value="{{ form_values.title }}" placeholder="e.g. First Term Health Checkup">
+          </div>
+
+          <div class="col-12 col-lg-4">
+            <label class="hwf-label" for="id_hw_note">Note <span class="text-muted fw-normal">(Optional)</span></label>
+            <input type="text" name="note" id="id_hw_note" class="form-control" value="{{ form_values.note }}" placeholder="Optional note for this sheet">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hwf-card">
+      <div class="hwf-card-head">
+        <div class="hwf-card-title-group">
+          <div class="hwf-card-icon"><i class="bi bi-people"></i></div>
+          <div>
+            <h6>Student Height &amp; Weight Entry</h6>
+            <small>Height ({{ min_height }}&ndash;{{ max_height }} cm) &middot; Weight ({{ min_weight }}&ndash;{{ max_weight }} kg). Leave blank to skip/clear.</small>
+          </div>
+        </div>
+
+        <div class="hwf-live-controls d-none" id="hwfLiveControls">
+          <div class="hwf-live-pills">
+            <span class="hwf-live-pill">Total: <strong id="hwfTotalCount">0</strong></span>
+            <span class="hwf-live-pill hwf-pill-done">Entered: <strong id="hwfEnteredCount">0</strong></span>
+            <span class="hwf-live-pill hwf-pill-pending">Pending: <strong id="hwfPendingCount">0</strong></span>
+            <span class="hwf-live-pill hwf-pill-avg">Avg Ht: <strong id="hwfAvgHt">-</strong></span>
+            <span class="hwf-live-pill hwf-pill-avg">Avg Wt: <strong id="hwfAvgWt">-</strong></span>
+          </div>
+          <div class="hwf-search-wrap">
+            <i class="bi bi-search"></i>
+            <input type="search" id="hwfStudentSearch" class="form-control" placeholder="Search name, roll, adm no...">
+          </div>
+        </div>
+      </div>
+
+      <div class="hwf-card-body">
+        <div id="hwfEmptyState" class="hwf-empty-students">
+          <i class="bi bi-rulers"></i>
+          <strong>Select Class, Division, and Term above</strong> to load students automatically.
+        </div>
+
+        <div id="hwfLoadingState" class="hwf-empty-students d-none">
+          <div class="spinner-border text-primary mb-2" role="status"></div>
+          <div>Loading students...</div>
+        </div>
+
+        <div id="hwfTableWrap" class="hwf-table-wrap d-none">
+          <table class="table hwf-table align-middle">
+            <thead>
+              <tr>
+                <th>Roll</th>
+                <th>Admission No.</th>
+                <th>Student Name</th>
+                <th>Height (cm)</th>
+                <th>Weight (kg)</th>
+                <th class="text-center">BMI</th>
+                <th>Remark</th>
+              </tr>
+            </thead>
+            <tbody id="hwfStudentsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="hwf-footer">
+        <div class="small text-muted">
+          <i class="bi bi-shield-check text-success me-1"></i>
+          Saves date &amp; teacher once for the sheet. Existing student profile &amp; payment records stay untouched.
+        </div>
+        <div class="d-flex gap-2 hwf-footer-actions">
+          <a href="{% url list_url_name %}" class="hwf-btn hwf-btn-cancel">Cancel</a>
+          <button type="submit" class="hwf-btn hwf-btn-save" id="hwfSaveBtn">
+            <i class="bi bi-check2-circle"></i><span>{{ button_text }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </form>
+</main>
+
+<script>
+(function () {
+  var lookupUrl = "{{ students_lookup_url|escapejs }}";
+  var sheetId = "{% if sheet %}{{ sheet.pk }}{% endif %}";
+  var minH = {{ min_height }};
+  var maxH = {{ max_height }};
+  var minW = {{ min_weight }};
+  var maxW = {{ max_weight }};
+  var initialRows = {{ initial_rows_json|safe }};
+
+  var courseSelect = document.getElementById("id_hw_course");
+  var batchSelect = document.getElementById("id_hw_batch");
+  var termSelect = document.getElementById("id_hw_term");
+  var tbody = document.getElementById("hwfStudentsBody");
+  var tableWrap = document.getElementById("hwfTableWrap");
+  var emptyState = document.getElementById("hwfEmptyState");
+  var loadingState = document.getElementById("hwfLoadingState");
+  var liveControls = document.getElementById("hwfLiveControls");
+  var searchInput = document.getElementById("hwfStudentSearch");
+  var conflictAlert = document.getElementById("hwfConflictAlert");
+  var conflictText = document.getElementById("hwfConflictText");
+  var conflictLink = document.getElementById("hwfConflictLink");
+  var saveBtn = document.getElementById("hwfSaveBtn");
+
+  var allDivisions = Array.from(batchSelect.options)
+    .filter(function (opt) { return Boolean(opt.value); })
+    .map(function (opt) {
+      return {
+        value: opt.value,
+        label: opt.textContent,
+        courseIds: (opt.dataset.courseIds || "").split(",").filter(Boolean)
+      };
+    });
+
+  function syncDivisions(preserveBatch) {
+    var selectedCourse = courseSelect.value;
+    var targetBatch = preserveBatch !== undefined ? preserveBatch : batchSelect.value;
+    batchSelect.innerHTML = "";
+
+    var placeholder = document.createElement("option");
+    placeholder.value = "";
+    if (!selectedCourse) {
+      placeholder.textContent = "--- Select Class First ---";
+      batchSelect.appendChild(placeholder);
+      batchSelect.value = "";
+      batchSelect.disabled = true;
+      if (typeof window.syncSearchableDropdown === "function") {
+        window.syncSearchableDropdown(batchSelect);
+      }
+      return;
+    }
+
+    placeholder.textContent = "--- Select Division ---";
+    batchSelect.appendChild(placeholder);
+
+    var matching = allDivisions.filter(function (item) {
+      return item.courseIds.indexOf(selectedCourse) !== -1;
+    });
+    var restored = false;
+    matching.forEach(function (item) {
+      var opt = document.createElement("option");
+      opt.value = item.value;
+      opt.textContent = item.label;
+      opt.dataset.courseIds = item.courseIds.join(",");
+      if (String(item.value) === String(targetBatch)) {
+        opt.selected = true;
+        restored = true;
+      }
+      batchSelect.appendChild(opt);
+    });
+    if (!restored) batchSelect.value = "";
+    batchSelect.disabled = matching.length === 0;
+    if (typeof window.syncSearchableDropdown === "function") {
+      window.syncSearchableDropdown(batchSelect);
+    }
+  }
+
+  function calcBmi(hStr, wStr) {
+    var h = parseFloat(hStr);
+    var w = parseFloat(wStr);
+    if (!h || !w || h <= 0 || w <= 0) return "-";
+    var hm = h / 100.0;
+    return (w / (hm * hm)).toFixed(1);
+  }
+
+  function updateCounts() {
+    var rows = Array.from(tbody.querySelectorAll("tr"));
+    var total = rows.length;
+    var entered = 0;
+    var hSum = 0, hCnt = 0;
+    var wSum = 0, wCnt = 0;
+
+    rows.forEach(function (tr) {
+      var hInp = tr.querySelector(".js-hwf-h");
+      var wInp = tr.querySelector(".js-hwf-w");
+      var bmiEl = tr.querySelector(".js-hwf-bmi");
+      var hVal = hInp ? hInp.value.trim() : "";
+      var wVal = wInp ? wInp.value.trim() : "";
+      if (hVal || wVal) entered += 1;
+      if (hVal && !isNaN(parseFloat(hVal))) { hSum += parseFloat(hVal); hCnt += 1; }
+      if (wVal && !isNaN(parseFloat(wVal))) { wSum += parseFloat(wVal); wCnt += 1; }
+      if (bmiEl) bmiEl.textContent = calcBmi(hVal, wVal);
+    });
+
+    document.getElementById("hwfTotalCount").textContent = total;
+    document.getElementById("hwfEnteredCount").textContent = entered;
+    document.getElementById("hwfPendingCount").textContent = Math.max(total - entered, 0);
+    document.getElementById("hwfAvgHt").textContent = hCnt ? (hSum / hCnt).toFixed(1) + " cm" : "-";
+    document.getElementById("hwfAvgWt").textContent = wCnt ? (wSum / wCnt).toFixed(1) + " kg" : "-";
+  }
+
+  function makeCell(label, className) {
+    var td = document.createElement("td");
+    td.setAttribute("data-label", label);
+    if (className) td.className = className;
+    return td;
+  }
+
+  function renderStudents(rows) {
+    tbody.innerHTML = "";
+    loadingState.classList.add("d-none");
+
+    if (!rows || !rows.length) {
+      tableWrap.classList.add("d-none");
+      liveControls.classList.add("d-none");
+      emptyState.classList.remove("d-none");
+      if (courseSelect.value && batchSelect.value && termSelect.value) {
+        emptyState.innerHTML = '<i class="bi bi-people"></i><strong>No active students found</strong> for the selected Class and Division.';
+      } else {
+        emptyState.innerHTML = '<i class="bi bi-rulers"></i><strong>Select Class, Division, and Term above</strong> to load students automatically.';
+      }
+      return;
+    }
+
+    rows.forEach(function (st) {
+      var sid = st.session_id;
+      var tr = document.createElement("tr");
+      var searchHay = [st.name || "", st.roll_number || "", st.admission_number || ""].join(" ").toLowerCase();
+      tr.dataset.search = searchHay;
+
+      var tdRoll = makeCell("Roll");
+      tdRoll.textContent = st.roll_number || "-";
+      var hiddenId = document.createElement("input");
+      hiddenId.type = "hidden";
+      hiddenId.name = "student_ids";
+      hiddenId.value = sid;
+      tdRoll.appendChild(hiddenId);
+
+      var tdAdm = makeCell("Admission No.");
+      tdAdm.className = "small text-muted";
+      tdAdm.textContent = st.admission_number || "-";
+
+      var tdName = makeCell("Student", "hwf-cell-name");
+      var strong = document.createElement("strong");
+      strong.textContent = st.name || "";
+      tdName.appendChild(strong);
+
+      var tdH = makeCell("Height (cm)");
+      var inpH = document.createElement("input");
+      inpH.type = "number";
+      inpH.step = "0.01";
+      inpH.min = minH;
+      inpH.max = maxH;
+      inpH.name = "height_" + sid;
+      inpH.className = "form-control js-hwf-h";
+      inpH.placeholder = "cm";
+      inpH.value = st.height_cm || "";
+      inpH.addEventListener("input", updateCounts);
+      tdH.appendChild(inpH);
+
+      var tdW = makeCell("Weight (kg)");
+      var inpW = document.createElement("input");
+      inpW.type = "number";
+      inpW.step = "0.01";
+      inpW.min = minW;
+      inpW.max = maxW;
+      inpW.name = "weight_" + sid;
+      inpW.className = "form-control js-hwf-w";
+      inpW.placeholder = "kg";
+      inpW.value = st.weight_kg || "";
+      inpW.addEventListener("input", updateCounts);
+      tdW.appendChild(inpW);
+
+      var tdBmi = makeCell("BMI", "text-center");
+      var bmiSpan = document.createElement("span");
+      bmiSpan.className = "hwf-bmi-chip js-hwf-bmi";
+      bmiSpan.textContent = "-";
+      tdBmi.appendChild(bmiSpan);
+
+      var tdRemark = makeCell("Remark", "hwf-cell-remark");
+      var inpR = document.createElement("input");
+      inpR.type = "text";
+      inpR.maxLength = 255;
+      inpR.name = "remark_" + sid;
+      inpR.className = "form-control";
+      inpR.placeholder = "Optional remark";
+      inpR.value = st.remark || "";
+      tdRemark.appendChild(inpR);
+
+      tr.appendChild(tdRoll);
+      tr.appendChild(tdAdm);
+      tr.appendChild(tdName);
+      tr.appendChild(tdH);
+      tr.appendChild(tdW);
+      tr.appendChild(tdBmi);
+      tr.appendChild(tdRemark);
+      tbody.appendChild(tr);
+    });
+
+    emptyState.classList.add("d-none");
+    tableWrap.classList.remove("d-none");
+    liveControls.classList.remove("d-none");
+    updateCounts();
+  }
+
+  function clearConflict() {
+    conflictAlert.classList.add("d-none");
+    saveBtn.disabled = false;
+  }
+
+  var activeRequest = 0;
+  function loadStudents() {
+    var cId = courseSelect.value;
+    var bId = batchSelect.value;
+    var term = termSelect.value;
+    clearConflict();
+
+    if (!cId || !bId || !term) {
+      renderStudents([]);
+      return;
+    }
+
+    var reqId = ++activeRequest;
+    emptyState.classList.add("d-none");
+    tableWrap.classList.add("d-none");
+    liveControls.classList.add("d-none");
+    loadingState.classList.remove("d-none");
+
+    var url = lookupUrl + "?course_id=" + encodeURIComponent(cId) +
+      "&batch_id=" + encodeURIComponent(bId) +
+      "&term=" + encodeURIComponent(term) +
+      (sheetId ? "&sheet_id=" + encodeURIComponent(sheetId) : "");
+
+    fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        if (reqId !== activeRequest) return;
+        if (data.existing_sheet) {
+          conflictText.textContent = "A record already exists for this Class, Division & Term (Date: " +
+            data.existing_sheet.record_date + ", Teacher: " + data.existing_sheet.teacher_name + "). Open it to update.";
+          conflictLink.href = data.existing_sheet.edit_url;
+          conflictAlert.classList.remove("d-none");
+          saveBtn.disabled = true;
+        }
+        renderStudents(data.students || []);
+      })
+      .catch(function () {
+        if (reqId !== activeRequest) return;
+        loadingState.classList.add("d-none");
+        emptyState.classList.remove("d-none");
+        emptyState.textContent = "Unable to load students right now. Please try again.";
+      });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener("input", function () {
+      var q = searchInput.value.trim().toLowerCase();
+      Array.from(tbody.querySelectorAll("tr")).forEach(function (tr) {
+        var hay = tr.dataset.search || "";
+        tr.style.display = !q || hay.indexOf(q) !== -1 ? "" : "none";
+      });
+    });
+  }
+
+  var initialBatchValue = batchSelect.value;
+  syncDivisions(initialBatchValue);
+
+  if (initialRows && initialRows.length) {
+    renderStudents(initialRows);
+  } else if (courseSelect.value && batchSelect.value && termSelect.value) {
+    loadStudents();
+  }
+
+  courseSelect.addEventListener("change", function () {
+    syncDivisions("");
+    loadStudents();
+  });
+  batchSelect.addEventListener("change", loadStudents);
+  termSelect.addEventListener("change", loadStudents);
+})();
+</script>
+{% endblock content %}

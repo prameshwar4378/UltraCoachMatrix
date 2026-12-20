@@ -85,8 +85,9 @@ def capture_session_metadata(request, force=False):
 
 def user_web_sessions(user, current_session=None):
     sessions = []
-    active_sessions = Session.objects.filter(expire_date__gte=timezone.now())
-    for session in active_sessions.iterator():
+    now = timezone.now()
+    active_sessions = Session.objects.filter(expire_date__gte=now).only("session_key", "session_data")
+    for session in active_sessions.iterator(chunk_size=500):
         try:
             decoded = session.get_decoded()
         except Exception:
@@ -112,6 +113,6 @@ def user_web_sessions(user, current_session=None):
 
     return sorted(
         sessions,
-        key=lambda item: item["last_activity"] or item["login_at"] or timezone.now(),
+        key=lambda item: item["last_activity"] or item["login_at"] or now,
         reverse=True,
     )

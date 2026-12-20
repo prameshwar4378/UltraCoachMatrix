@@ -36,7 +36,17 @@ def verify_access_token(token, *, check_institute_access=True):
         payload = signing.loads(token, salt=ACCESS_TOKEN_SALT, max_age=ACCESS_TOKEN_SECONDS)
     except signing.BadSignature:
         return None
-    user = User.objects.filter(pk=payload.get("user_id"), is_active=True).first()
+    user = (
+        User.objects.select_related(
+            "profile",
+            "profile__institute",
+            "profile__institute__subscription",
+            "access_profile",
+            "access_profile__custom_role",
+        )
+        .filter(pk=payload.get("user_id"), is_active=True)
+        .first()
+    )
     if not user:
         return None
     if check_institute_access:
@@ -77,21 +87,31 @@ def revoke_refresh_token(raw_token):
     return True
 
 
-def bearer_user(request):
+def _cached_bearer_identity(request):
+    if hasattr(request, "_cached_bearer_user"):
+        return request._cached_bearer_user
     authorization = request.headers.get("Authorization", "")
     if not authorization.startswith("Bearer "):
+        request._cached_bearer_user = None
         return None
     token = authorization.removeprefix("Bearer ").strip()
     if not token:
+        request._cached_bearer_user = None
         return None
-    return verify_access_token(token)
+    user = verify_access_token(token, check_institute_access=False)
+    request._cached_bearer_user = user
+    return user
+
+
+def bearer_user(request):
+    user = _cached_bearer_identity(request)
+    if not user:
+        return None
+    allowed, _message = institute_access_status(user)
+    if not allowed:
+        return None
+    return user
 
 
 def bearer_identity_user(request):
-    authorization = request.headers.get("Authorization", "")
-    if not authorization.startswith("Bearer "):
-        return None
-    token = authorization.removeprefix("Bearer ").strip()
-    if not token:
-        return None
-    return verify_access_token(token, check_institute_access=False)
+    return _cached_bearer_identity(request)

@@ -773,6 +773,37 @@ class MobileHomeworkPlannerTests(TestCase):
         self.assertEqual(download_response.status_code, 200)
         self.assertContains(download_response, f"<strong>Division:</strong> {expected_display}")
 
+    def test_mobile_profile_auto_selects_today_date_range_session_over_future_session(self):
+        today = date.today()
+        future_year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="Future Session",
+            start_date=today.replace(year=today.year + 1),
+            end_date=today.replace(year=today.year + 2),
+            is_active=True,
+        )
+        future_session = StudentAcademicSession.objects.create(
+            institute=self.institute,
+            student=self.student,
+            academic_year=future_year,
+            admission_number="ADM-FUTURE",
+        )
+        self.academic_year.is_active = False
+        self.academic_year.start_date = today.replace(month=1, day=1)
+        self.academic_year.end_date = today.replace(month=12, day=31)
+        self.academic_year.save(update_fields=["is_active", "start_date", "end_date"])
+
+        default_resp = self.client.get("/api/mobile/profile/", **self.auth_headers())
+        self.assertEqual(default_resp.status_code, 200)
+        self.assertEqual(default_resp.json()["active_session"]["id"], self.session.pk)
+
+        switched_resp = self.client.get(
+            f"/api/mobile/profile/?academic_session_id={future_session.pk}",
+            **self.auth_headers(),
+        )
+        self.assertEqual(switched_resp.status_code, 200)
+        self.assertEqual(switched_resp.json()["active_session"]["id"], future_session.pk)
+
 
 class MobilePushNotificationTests(TestCase):
     def setUp(self):

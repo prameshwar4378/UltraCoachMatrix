@@ -4,68 +4,95 @@
 
 {% block content %}
 <style>
-    .rc-grade-main { background:#f5f7fb; min-height:calc(100vh - 80px); }
-    .rc-admin-page { --primary:#6042c8; --dark:#442c9f; --light:#f5f3ff; --border:#ddd6fe; width:100%; max-width:1180px; margin:0 auto; color:#0f172a; }
-    .rc-card { background:#fff; border:1px solid #e2e8f0; border-radius:8px; box-shadow:0 12px 35px rgba(15,23,42,.07); }
-    .rc-head { padding:22px; border-bottom:1px solid #e2e8f0; }
-    .rc-head h2 { margin:0 0 6px; font-weight:900; }
-    .rc-head p { margin:0; color:#64748b; font-weight:700; }
-    .rc-body { padding:22px; }
-    .rc-btn { border-radius:8px; font-weight:800; }
-    .btn-gradient { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-weight:800; }
-    .btn-gradient:hover { color:#fff; transform:translateY(-1px); }
-    .form-control, .form-select { border:2px solid var(--border); border-radius:10px; padding:10px 13px; }
     .field-error { margin-top:6px; color:#dc2626; font-size:.82rem; font-weight:700; }
-    .help-text { color:#64748b; font-size:.82rem; font-weight:700; margin-top:5px; }
-    .allocation-table-wrap { border:1px solid var(--border); border-radius:12px; overflow:hidden; background:#fff; }
-    .allocation-table { width:100%; margin:0; }
+    .help-text { color:#64748b; font-size:.82rem; font-weight:600; margin-top:5px; }
+    .allocation-table-wrap { border:1px solid #e2e8f0; border-radius:14px; overflow-x:auto; background:#fff; }
+    .allocation-table { width:100%; margin:0; border-collapse:collapse; }
     .allocation-toolbar { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
-    .allocation-batch-field { flex:1 1 420px; max-width:620px; }
-    .allocation-hint { display:flex; align-items:flex-start; gap:10px; flex:1 1 280px; color:#64748b; font-size:.86rem; font-weight:750; line-height:1.45; }
-    .allocation-hint i { color:var(--primary); margin-top:2px; }
-    .allocation-table th { background:#f8fafc; color:#334155; font-size:.75rem; letter-spacing:.04em; text-transform:uppercase; padding:12px; }
-    .allocation-table td { padding:10px 12px; vertical-align:middle; border-top:1px solid #eef2f7; }
-    .row-number { width:70px; font-weight:900; color:#0f172a; }
-    .action-cell { width:100px; text-align:center; }
-    .btn-danger-soft { background:#e63946; color:#fff; border:none; border-radius:8px; width:42px; height:42px; display:inline-grid; place-items:center; }
-    .btn-add-row { margin-top:14px; float:right; }
-    .empty-row td { text-align:center; color:#64748b; font-weight:800; padding:24px; }
+    .allocation-batch-field { flex:1 1 360px; max-width:540px; }
+    .allocation-hint {
+        display:flex; align-items:flex-start; gap:10px; flex:1 1 280px;
+        background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px;
+        color:#475569; font-size:.84rem; font-weight:600; line-height:1.45;
+    }
+    .allocation-hint i { color:#4f46e5; margin-top:2px; }
+    .allocation-table th { background:#f8fafc; color:#475569; font-size:11px; letter-spacing:.04em; text-transform:uppercase; padding:12px; font-weight:800; border-bottom:1px solid #e2e8f0; }
+    .allocation-table td { padding:10px 12px; vertical-align:middle; border-top:1px solid #f1f5f9; }
+    .row-number { width:64px; font-weight:800; color:#475569; }
+    .action-cell { width:90px; text-align:center; }
+    .btn-danger-soft { background:#fee2e2; color:#dc2626; border:1px solid #fecaca; border-radius:10px; width:38px; height:38px; display:inline-grid; place-items:center; }
+    .btn-danger-soft:hover { background:#dc2626; color:#ffffff; }
+    .empty-row td { text-align:center; color:#64748b; font-weight:700; padding:26px; }
     .duplicate-row td { background:#fff7ed; }
     .duplicate-row .form-select { border-color:#fb923c; }
-    .row-error { color:#c2410c; font-size:.78rem; font-weight:800; margin-top:5px; display:none; }
+    .row-error { color:#c2410c; font-size:.78rem; font-weight:700; margin-top:5px; display:none; }
     .duplicate-row .row-error { display:block; }
-    @media(max-width:768px){ .rc-body, .rc-head { padding:18px; } }
+    @media(max-width:767.98px){
+        .allocation-table thead { display:none; }
+        .allocation-table tbody tr:not(.empty-row) {
+            display:block; border-bottom:1px solid #e2e8f0; padding:12px; background:#ffffff;
+        }
+        .allocation-table tbody tr:not(.empty-row) td {
+            display:block; width:100%; border:0; padding:6px 0; text-align:left !important;
+        }
+        .allocation-table tbody tr:not(.empty-row) td[data-label]::before {
+            content:attr(data-label); display:block; font-size:11px; font-weight:800;
+            text-transform:uppercase; color:#64748b; margin-bottom:4px;
+        }
+        .allocation-table tbody tr.empty-row td { display:block; width:100%; }
+        .btn-danger-soft { width:100%; }
+        .alloc-footer-bar { flex-direction:column; align-items:stretch !important; }
+        .alloc-footer-actions { width:100%; flex-direction:column-reverse; }
+        .alloc-footer-actions .btn, .alloc-add-wrap .btn { width:100%; }
+    }
 </style>
 
-<main id="main" class="main rc-grade-main">
-<div class="rc-admin-page">
-    <section class="rc-card">
-        <div class="rc-head">
-            <h2>{{ page_title }}</h2>
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <div class="rc-hero-banner">
+        <div>
+            <div class="rc-hero-eyebrow">
+                <i class="bi bi-person-plus"></i> Teacher Mapping
+                {% if academic_year %}<span class="rc-session-pill ms-1">Session: {{ academic_year.name }}{% if not academic_year.is_active %} (Inactive){% endif %}</span>{% endif %}
+            </div>
+            <h1 class="rc-hero-title">{{ page_title }}</h1>
+            <p class="rc-hero-subtitle">
+                {% if bulk_mode %}
+                    Select a division (with its Class), add subject-teacher rows locally, then save all marks-entry permissions in one bulk action.
+                {% else %}
+                    Assign one teacher to one division and subject for report-card marks entry.
+                {% endif %}
+            </p>
+        </div>
+        <div class="rc-hero-actions">
+            <a class="btn btn-light btn-sm rc-btn" href="{% url 'report_card_admin:allocation_list' %}"><i class="bi bi-arrow-left"></i> Back</a>
             {% if bulk_mode %}
-                <p>Select one class, add subject-teacher rows locally, then save all marks-entry permissions in one bulk action.</p>
-            {% else %}
-                <p>Assign one teacher to one class and subject for report-card marks entry.</p>
+                <a class="btn btn-warning btn-sm rc-btn" href="{% url 'report_card_admin:allocation_copy' %}">
+                    <i class="bi bi-copy"></i> Copy from Another Division
+                </a>
             {% endif %}
         </div>
+    </div>
+
+    <section class="rc-surface-card rc-form-shell">
         {% if bulk_mode %}
         {{ subjects_json|json_script:"allocation-subject-options" }}
         {{ teachers_json|json_script:"allocation-teacher-options" }}
         {{ allocations_json|json_script:"allocation-existing-data" }}
         {{ posted_rows|json_script:"allocation-posted-rows" }}
-        <form method="post" class="rc-body" id="bulkAllocationForm">
+        <form method="post" class="p-3 p-md-4" id="bulkAllocationForm">
             {% csrf_token %}
-            {% for error in bulk_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+            {% for error in bulk_errors %}<div class="alert alert-danger rounded-3">{{ error }}</div>{% endfor %}
             <div class="allocation-toolbar">
                 <div class="allocation-batch-field">
-                    <label class="form-label fw-bold" for="id_batch">Class / division</label>
+                    <label class="form-label fw-bold small text-dark" for="id_batch">Division (Class)</label>
                     <select class="form-select" id="id_batch" name="batch" required>
-                        <option value="">Select class / division</option>
+                        <option value="">--- Select Division ---</option>
                         {% for batch in batches %}
-                            <option value="{{ batch.pk }}" {% if selected_batch_id == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.name }}</option>
+                            <option value="{{ batch.pk }}" {% if selected_batch_id == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.label_with_class }}</option>
                         {% endfor %}
                     </select>
-                    <div class="help-text">Choose class once. Add all subject-teacher allocations below.</div>
+                    <div class="help-text">Choose division once. Add all subject-teacher allocations below.</div>
                 </div>
                 <div class="allocation-hint">
                     <i class="bi bi-shield-check"></i>
@@ -86,15 +113,16 @@
                     <tbody id="allocationRows"></tbody>
                 </table>
             </div>
-            <button class="btn btn-gradient btn-add-row" type="button" id="addAllocationRow"><i class="bi bi-plus-circle me-1"></i> Add Row</button>
-            <div class="clearfix"></div>
+            <div class="d-flex justify-content-end mt-3 alloc-add-wrap">
+                <button class="btn btn-outline-primary rc-btn" type="button" id="addAllocationRow"><i class="bi bi-plus-circle me-1"></i> Add Row</button>
+            </div>
             <input type="hidden" name="allocation_rows_json" id="allocationRowsJson">
 
-            <div class="d-flex justify-content-between align-items-center gap-2 mt-4 pt-3 border-top">
+            <div class="d-flex justify-content-between align-items-center gap-2 mt-4 pt-3 border-top alloc-footer-bar">
                 <div class="help-text mb-0"><i class="bi bi-info-circle me-1"></i>Rows are stored locally until you click Save Allocations.</div>
-                <div class="d-flex gap-2">
+                <div class="d-flex gap-2 alloc-footer-actions">
                     <a class="btn btn-light border rc-btn" href="{% url 'report_card_admin:allocation_list' %}">Cancel</a>
-                    <button class="btn btn-gradient" type="submit"><i class="bi bi-check2-circle me-1"></i> Save Allocations</button>
+                    <button class="btn rc-btn-gradient" type="submit"><i class="bi bi-check2-circle me-1"></i> Save Allocations</button>
                 </div>
             </div>
         </form>
@@ -167,16 +195,16 @@
 
             function renderRows(){
                 if (!rows.length) {
-                    tbody.innerHTML = '<tr class="empty-row"><td colspan="4">Select a class and add subject-teacher rows.</td></tr>';
+                    tbody.innerHTML = '<tr class="empty-row"><td colspan="4">Select a division and add subject-teacher rows.</td></tr>';
                     syncHidden();
                     return;
                 }
                 tbody.innerHTML = rows.map((row, index) => `
                     <tr>
-                        <td class="row-number">${index + 1}<input type="hidden" class="allocation-id" value="${escapeHtml(row.id)}"></td>
-                        <td><select class="form-select subject-select" required>${optionHtml(subjects, row.subject_id, 'Select subject')}</select><div class="row-error">This subject is already selected for this class.</div></td>
-                        <td><select class="form-select teacher-select" required>${optionHtml(teachers, row.teacher_id, 'Select teacher')}</select></td>
-                        <td class="action-cell"><button class="btn-danger-soft remove-row" type="button" title="Delete row"><i class="bi bi-trash"></i></button></td>
+                        <td class="row-number" data-label="Row #">${index + 1}<input type="hidden" class="allocation-id" value="${escapeHtml(row.id)}"></td>
+                        <td data-label="Subject"><select data-searchable="false" class="form-select subject-select" required>${optionHtml(subjects, row.subject_id, '--- Select Subject ---')}</select><div class="row-error">This subject is already selected for this division.</div></td>
+                        <td data-label="Teacher"><select data-searchable="false" class="form-select teacher-select" required>${optionHtml(teachers, row.teacher_id, '--- Select Teacher ---')}</select></td>
+                        <td class="action-cell" data-label="Remove"><button class="btn-danger-soft remove-row" type="button" title="Delete row"><i class="bi bi-trash"></i></button></td>
                     </tr>
                 `).join('');
                 tbody.querySelectorAll('.subject-select').forEach((select, index) => {
@@ -225,37 +253,37 @@
         })();
         </script>
         {% else %}
-        <form method="post" class="rc-body">
+        <form method="post" class="p-3 p-md-4">
             {% csrf_token %}
-            {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+            {% for error in form.non_field_errors %}<div class="alert alert-danger rounded-3">{{ error }}</div>{% endfor %}
             <div class="row g-3">
                 {{ form.academic_year }}
                 <div class="col-md-6">
-                    <label class="form-label fw-bold" for="{{ form.teacher.id_for_label }}">{{ form.teacher.label }}</label>
+                    <label class="form-label fw-bold small text-dark" for="{{ form.teacher.id_for_label }}">{{ form.teacher.label }}</label>
                     {{ form.teacher }}
                     {% for error in form.teacher.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label fw-bold" for="{{ form.batch.id_for_label }}">{{ form.batch.label }}</label>
+                    <label class="form-label fw-bold small text-dark" for="{{ form.batch.id_for_label }}">{{ form.batch.label }}</label>
                     {{ form.batch }}
                     {% for error in form.batch.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label fw-bold" for="{{ form.subject.id_for_label }}">{{ form.subject.label }}</label>
+                    <label class="form-label fw-bold small text-dark" for="{{ form.subject.id_for_label }}">{{ form.subject.label }}</label>
                     {{ form.subject }}
                     {% for error in form.subject.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
                 </div>
                 <div class="col-12">
-                    <div class="form-check">
+                    <div class="form-check form-switch">
                         {{ form.is_active }}
-                        <label class="form-check-label fw-bold" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
+                        <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
                     </div>
                     {% for error in form.is_active.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
                 </div>
             </div>
-            <div class="d-flex justify-content-end gap-2 mt-4">
+            <div class="d-flex flex-wrap justify-content-end gap-2 mt-4 pt-3 border-top alloc-footer-actions">
                 <a class="btn btn-light border rc-btn" href="{% url 'report_card_admin:allocation_list' %}">Cancel</a>
-                <button class="btn btn-gradient" type="submit"><i class="bi bi-check2-circle me-1"></i> Save Allocation</button>
+                <button class="btn rc-btn-gradient" type="submit"><i class="bi bi-check2-circle me-1"></i> Save Allocation</button>
             </div>
         </form>
         {% endif %}

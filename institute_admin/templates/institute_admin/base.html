@@ -1,4 +1,4 @@
-{% load static %}
+{% load static rbac_tags %}
 <html lang="en">
 
 <head>
@@ -13,46 +13,90 @@
     <!-- Google Fonts -->
     <link href="https://fonts.gstatic.com" rel="preconnect">
     <link
-        href="https://fonts.googleapis.com/css?family=Open+Sans:300,300i,400,400i,600,600i,700,700i|Nunito:300,300i,400,400i,600,600i,700,700i|Poppins:300,300i,400,400i,500,500i,600,600i,700,700i"
+        href="https://fonts.googleapis.com/css?family=Open+Sans:300,300i,400,400i,600,600i,700,700i|Nunito:300,300i,400,400i,600,600i,700,700i|Poppins:300,300i,400,400i,500,500i,600,600i,700,700i&display=swap"
         rel="stylesheet">
     <!-- Template Main CSS File -->
 
-
-    <!--  #link for animation -->
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-
-    <link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.11.5/css/jquery.dataTables.min.css">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js" defer></script>
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.3/font/bootstrap-icons.css">
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css" />
     <link rel="stylesheet" href="{% static 'css/institute-panel.css' %}?v=20261213-4">
     <link rel="stylesheet" href="{% static 'css/student-autocomplete.css' %}">
     <link rel="stylesheet" href="{% static 'css/ucm-form-modal.css' %}?v=20261213-14">
+    <link rel="stylesheet" href="{% static 'css/ucm-sidebar.css' %}?v=20261218-2">
+    <link rel="stylesheet" href="{% static 'css/ucm-loader.css' %}?v=20261217-1">
+    <link rel="stylesheet" href="{% static 'css/ucm-report-card.css' %}?v=20261218-1">
+    <link rel="stylesheet" href="{% static 'css/ucm-header-search.css' %}?v=20261220-1">
 
 </head>
 
 <body>
-    <div id="loader-wrapper">
-        <div id="loader"></div>
-    </div>
+    <script>
+        (function() {
+            try {
+                if (window.innerWidth >= 1200 && localStorage.getItem("ultramatrix.sidebar.railCollapsed") === "true") {
+                    document.body.classList.add("toggle-sidebar");
+                }
+            } catch (err) {}
+        })();
+    </script>
+    {% include "includes/ucm_loader.html" %}
 <!-- ======= Header ======= -->
+{% has_any_feature request.user "students.view" "students.manage" "students.documents" "students.promotion" "fees.view" "fees.collect" as nav_global_student_search %}
+{% has_any_feature request.user "students.view" "students.manage" "students.documents" "students.promotion" as nav_global_student_dir %}
 <header id="header" class="header fixed-top d-flex align-items-center">
 
     <div class="d-flex align-items-center justify-content-between">
-        <a href=" " class="logo d-flex align-items-center">
+        <a href="{% url 'school_dashboard' %}" class="logo d-flex align-items-center">
             <!--<img src="{% static 'img/snyam_logo.jpg' %}" alt="SnyamTech - Logo">-->
              <span class="d-none d-lg-block">UltraCoachMatrix</span>
         </a>
-        <i class="bi bi-list toggle-sidebar-btn"></i>
+        <button type="button" class="toggle-sidebar-btn" aria-label="Collapse menu to icons" aria-expanded="true" data-ucm-hint="Collapse menu to icons">
+            <i class="bi bi-layout-sidebar-inset"></i>
+        </button>
     </div><!-- End Logo -->
 
+    {% if nav_global_student_search %}
+    <div id="ucmHeaderStudentSearch"
+         class="ucm-hdr-search"
+         data-search-url="{% url 'institute_admin:student_quick_search' %}"
+         data-student-list-url="{% if nav_global_student_dir %}{% url 'institute_admin:student_list' %}{% endif %}"
+         data-academic-year="{{ selected_academic_year.pk|default:'' }}"
+         data-user-scope="{{ request.user.pk }}_{{ current_school.pk|default:'0' }}">
+        <div class="ucm-hdr-search-box" role="combobox" aria-expanded="false" aria-owns="ucmHeaderStudentDropdown" aria-haspopup="listbox">
+            <button type="button" id="ucmMobileStudentSearchClose" class="ucm-hdr-mobile-close" aria-label="Close student search"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+            <i class="bi bi-search ucm-hdr-search-icon" aria-hidden="true"></i>
+            <input type="search"
+                   id="ucmHeaderStudentInput"
+                   class="ucm-hdr-search-input"
+                   placeholder="Search student (name, adm no, roll, phone)..."
+                   autocomplete="off"
+                   spellcheck="false"
+                   aria-label="Search students">
+            <span class="ucm-hdr-spinner spinner-border spinner-border-sm text-primary d-none" id="ucmHeaderStudentSpinner" role="status" aria-hidden="true"></span>
+            <button type="button" id="ucmHeaderStudentClear" class="ucm-hdr-clear-btn" hidden aria-label="Clear student search">&times;</button>
+            <kbd class="ucm-hdr-kbd d-none d-xl-inline-flex" title="Shortcut: Ctrl + K">Ctrl K</kbd>
+        </div>
+        <div id="ucmHeaderStudentDropdown" class="ucm-hdr-dropdown" role="listbox" aria-label="Matching students"></div>
+    </div>
+    {% endif %}
 
     <nav class="header-nav ms-auto">
         <ul class="d-flex align-items-center">
+            {% if nav_global_student_search %}
+            <li class="nav-item d-md-none me-2">
+                <button type="button"
+                        id="ucmMobileStudentSearchToggle"
+                        class="ucm-hdr-mobile-trigger"
+                        aria-label="Search students"
+                        aria-expanded="false"
+                        data-ucm-hint="Search student (Ctrl+K)">
+                    <i class="bi bi-search"></i>
+                </button>
+            </li>
+            {% endif %}
             {% if academic_years %}
             <li class="nav-item me-3">
                 <form method="post" action="{% url 'institute_admin:academic_year_switch' %}" class="d-flex align-items-center gap-2" style="margin:0;">
@@ -103,18 +147,18 @@
                                     {% endif %}
                                 </h6>
                                 <span class="profile-panel-role">
-                                    {% if current_school_user %}
-                                        {{ current_school_user.get_role_display }}
+                                    {% if ucm_role_display %}
+                                        {{ ucm_role_display }}
                                     {% else %}
-                                        Admin
+                                        {{ request.user|role_display }}
                                     {% endif %}
                                 </span>
                             </div>
                         </div>
 
-                        {% if request.user.profile.role != "ACCOUNTANT" or current_subscription %}
+                        {% if request.user|has_feature:"admin.settings" or current_subscription %}
                         <div class="profile-panel-actions">
-                            {% if request.user.profile.role != "ACCOUNTANT" %}
+                            {% if request.user|has_feature:"admin.settings" %}
                                 <a class="profile-view-btn" href="{% url 'institute_profile' %}">
                                     <i class="bi bi-person-badge"></i>
                                     <span>View Profile</span>
@@ -136,7 +180,7 @@
                     </li>
 
                     <li class="profile-menu-list">
-                        {% if request.user.profile.role != "ACCOUNTANT" %}
+                        {% if request.user|has_feature:"admin.settings" %}
                             <a class="dropdown-item profile-menu-item" href="{% url 'institute_profile' %}">
                                 <i class="bi bi-building-gear"></i>
                                 <span class="profile-menu-copy">
@@ -144,15 +188,15 @@
                                     <small>Manage institute identity and contact details</small>
                                 </span>
                             </a>
-                        {% endif %}
 
-                        <a class="dropdown-item profile-menu-item" href="{% url 'subscription_billing' %}">
-                            <i class="bi bi-credit-card"></i>
-                            <span class="profile-menu-copy">
-                                Subscription & Billing
-                                <small>Plan, trial, invoices, and payments</small>
-                            </span>
-                        </a>
+                            <a class="dropdown-item profile-menu-item" href="{% url 'subscription_billing' %}">
+                                <i class="bi bi-credit-card"></i>
+                                <span class="profile-menu-copy">
+                                    Subscription & Billing
+                                    <small>Plan, trial, invoices, and payments</small>
+                                </span>
+                            </a>
+                        {% endif %}
 
                         <a class="dropdown-item profile-menu-item" href="{% url 'security_settings' %}">
                             <i class="bi bi-shield-lock"></i>
@@ -189,234 +233,375 @@
 </header><!-- End Header -->
 
 <!-- ======= Sidebar ======= -->
-<aside id="sidebar" class="sidebar">
+<aside id="sidebar" class="sidebar" aria-label="Main navigation">
 
-    {% with current_url=request.resolver_match.url_name %}
-    <ul class="sidebar-nav" id="sidebar-nav">
-        <li class="sidebar-menu-search">
+    <div class="ucm-sidebar-sticky">
+        <div class="ucm-sidebar-controls">
+            <span class="ucm-sidebar-eyebrow">Navigation</span>
+            <div class="ucm-sidebar-action-cluster">
+                <button type="button" id="ucmSidebarGroupsToggle" class="ucm-sidebar-ctrl-btn" data-ucm-hint="Expand all sections" aria-label="Expand all sections">
+                    <i class="bi bi-arrows-expand"></i>
+                    <span class="ucm-ctrl-text">Expand all</span>
+                </button>
+                <button type="button" id="ucmSidebarRailToggle" class="ucm-sidebar-ctrl-btn ucm-rail-btn" data-ucm-hint="Collapse to icon-only menu" aria-label="Collapse to icon-only menu" aria-expanded="true">
+                    <i class="bi bi-chevron-double-left" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="sidebar-menu-search" id="sidebarMenuSearchBox">
             <label class="search-shell" for="sidebarMenuSearch">
                 <i class="bi bi-search"></i>
                 <input id="sidebarMenuSearch" type="search" placeholder="Search menu..." autocomplete="off">
+                <button type="button" id="ucmSidebarSearchClear" class="ucm-search-clear" hidden aria-label="Clear menu search">&times;</button>
+                <kbd class="ucm-search-kbd">/</kbd>
             </label>
-        </li>
+        </div>
+
+        <button type="button" id="ucmCollapsedSearchBtn" class="ucm-collapsed-search-btn" data-ucm-hint="Search menu ( / )" aria-label="Search menu">
+            <i class="bi bi-search"></i>
+        </button>
+    </div>
+
+    {% with current_url=request.resolver_match.url_name current_ns=request.resolver_match.namespace %}
+    {% has_any_feature request.user "students.view" "students.manage" "students.documents" "students.promotion" as nav_students %}
+    {% has_any_feature request.user "students.health_view" "students.health_manage" as nav_health_records %}
+    {% has_any_feature request.user "students.view" "students.manage" as nav_enrollments %}
+    {% has_any_feature request.user "academics.classes" as nav_academics_core %}
+    {% has_any_feature request.user "academics.classes" "academics.timetable" as nav_divisions %}
+    {% has_any_feature request.user "operations.front_office_view" "operations.front_office_manage" as nav_front_office %}
+    {% has_any_feature request.user "admin.users" "admin.roles" "admin.audit_logs" as nav_staff_access %}
+    {% has_any_feature request.user "academics.attendance_view" "academics.attendance_mark" as nav_attendance %}
+    {% has_any_feature request.user "academics.homework" as nav_homework %}
+    {% has_any_feature request.user "exams.setup" "exams.publish" as nav_online_exams %}
+    {% has_any_feature request.user "exams.setup" "exams.marks_entry" as nav_class_tests %}
+    {% has_any_feature request.user "exams.publish" as nav_exam_results %}
+    {% has_any_feature request.user "exams.setup" "exams.marks_entry" "exams.publish" as nav_report_cards %}
+    {% has_any_feature request.user "fees.view" "fees.collect" "fees.cancel_refund" as nav_fees %}
+    {% has_any_feature request.user "fees.view" "fees.collect" as nav_fee_cat_exp %}
+    {% has_any_feature request.user "fees.view" "fees.cancel_refund" as nav_expense_bin %}
+    {% has_any_feature request.user "operations.notices_view" "operations.notices_manage" as nav_notices %}
+    {% has_any_feature request.user "reports.view" as nav_reports %}
+    {% has_any_feature request.user "admin.settings" as nav_admin_settings %}
+    {% has_any_feature request.user "admin.settings" "academics.classes" as nav_sessions %}
+    <ul class="sidebar-nav" id="sidebar-nav">
+        <li class="sidebar-section-label">Core</li>
 
         <li class="nav-item menu-blue">
-            <a class="nav-link {% if current_url != 'school_dashboard' %}collapsed{% endif %}" href="{% url 'school_dashboard' %}">
+            <a class="nav-link {% if current_url == 'school_dashboard' or current_url == 'dashboard' %}active{% else %}collapsed{% endif %}" href="{% url 'school_dashboard' %}" data-nav-title="Dashboard" aria-label="Dashboard">
                 <i class="bi bi-grid"></i>
                 <span>Dashboard</span>
             </a>
         </li>
 
-          <li class="nav-item menu-indigo">
-            <a class="nav-link"
-               href="{% url 'institute_admin:course_list' %}">
+        {% if nav_students %}
+        <li class="nav-item menu-teal">
+            <a class="nav-link {% if current_url == 'student_list' or current_url == 'student_create' or current_url == 'student_dummy_create' or current_url == 'student_dashboard' or current_url == 'student_update' or current_url == 'student_basic_update' or current_url == 'student_education_update' or current_url == 'student_guardian_update' or current_url == 'student_promote' or current_url == 'student_bulk_import' or current_url == 'student_add_fee' or current_url == 'student_receive_fee' or current_url == 'payment_receipt' or current_url == 'payment_update' %}active{% else %}collapsed{% endif %}" href="{% url 'institute_admin:student_list' %}" data-nav-title="Students" aria-label="Students">
+                <i class="bi bi-person-vcard"></i>
+                <span>Students</span>
+            </a>
+        </li>
+        {% endif %}
+
+        {% if nav_enrollments %}
+        <li class="nav-item menu-indigo">
+            <a class="nav-link {% if current_url == 'enrollment_list' or current_url == 'enrollment_create' or current_url == 'enrollment_update' or current_url == 'enrollment_delete' %}active{% else %}collapsed{% endif %}" href="{% url 'institute_admin:enrollment_list' %}" data-nav-title="Enrollments" aria-label="Enrollments">
+                <i class="bi bi-diagram-3"></i>
+                <span>Enrollments</span>
+            </a>
+        </li>
+        {% endif %}
+
+        {% if nav_academics_core %}
+        <li class="nav-item menu-indigo">
+            <a class="nav-link {% if current_url == 'course_list' or current_url == 'course_create' or current_url == 'course_bulk_create' or current_url == 'course_update' or current_url == 'course_delete' %}active{% else %}collapsed{% endif %}" href="{% url 'institute_admin:course_list' %}" data-nav-title="Classes" aria-label="Classes">
                 <i class="bi bi-journals"></i>
                 <span>Classes</span>
             </a>
         </li>
 
         <li class="nav-item menu-cyan">
-            <a class="nav-link"
-               href="{% url 'institute_admin:subject_list' %}">
+            <a class="nav-link {% if current_url == 'subject_list' or current_url == 'subject_create' or current_url == 'subject_update' or current_url == 'subject_delete' %}active{% else %}collapsed{% endif %}" href="{% url 'institute_admin:subject_list' %}" data-nav-title="Subjects" aria-label="Subjects">
                 <i class="bi bi-book"></i>
                 <span>Subjects</span>
             </a>
         </li>
+        {% endif %}
 
+        {% if nav_divisions %}
         <li class="nav-item menu-violet">
-            <a class="nav-link"
-               href="{% url 'institute_admin:batch_list' %}">
+            <a class="nav-link {% if current_url == 'batch_list' or current_url == 'batch_copy_from_session' or current_url == 'batch_create' or current_url == 'batch_update' or current_url == 'batch_delete' %}active{% else %}collapsed{% endif %}" href="{% url 'institute_admin:batch_list' %}" data-nav-title="Divisions" aria-label="Divisions">
                 <i class="bi bi-layers"></i>
                 <span>Divisions</span>
             </a>
         </li>
+        {% endif %}
 
-        <li class="nav-item menu-orange">
-            <a class="nav-link collapsed" data-bs-target="#front-office-nav" data-bs-toggle="collapse" href="#">
-                <i class="bi bi-clipboard2-check"></i>
-                <span>Front Office</span>
-                <i class="bi bi-chevron-down ms-auto"></i>
-            </a>
-            <ul id="front-office-nav" class="nav-content collapse" data-bs-parent="#sidebar-nav">
+        {% if nav_front_office or nav_staff_access or nav_attendance or nav_homework or nav_online_exams or nav_class_tests or nav_health_records or nav_exam_results or nav_report_cards %}
+        <li class="sidebar-section-label">Operations</li>
+        {% endif %}
+
+        {% if nav_front_office %}
+        <li class="nav-item ucm-has-submenu menu-orange">
+            {% if current_url == 'lead_list' or current_url == 'lead_create' or current_url == 'lead_update' or current_url == 'lead_delete' or current_url == 'lead_convert' or current_url == 'visitor_list' or current_url == 'visitor_create' or current_url == 'visitor_update' or current_url == 'visitor_delete' %}
+                <a class="nav-link is-active-parent" data-bs-target="#front-office-nav" data-bs-toggle="collapse" href="#" aria-expanded="true" data-nav-title="Front Office" aria-label="Front Office">
+                    <i class="bi bi-clipboard2-check"></i>
+                    <span>Front Office</span>
+                    <span class="ucm-chevron-badge ms-auto"><i class="bi bi-chevron-down"></i></span>
+                </a>
+                <ul id="front-office-nav" class="nav-content collapse show">
+            {% else %}
+                <a class="nav-link collapsed" data-bs-target="#front-office-nav" data-bs-toggle="collapse" href="#" aria-expanded="false" data-nav-title="Front Office" aria-label="Front Office">
+                    <i class="bi bi-clipboard2-check"></i>
+                    <span>Front Office</span>
+                    <span class="ucm-chevron-badge ms-auto"><i class="bi bi-chevron-down"></i></span>
+                </a>
+                <ul id="front-office-nav" class="nav-content collapse">
+            {% endif %}
                 <li>
-                    <a href="{% url 'institute_admin:lead_list' %}" class="menu-orange" style="text-decoration:none;">
+                    <a href="{% url 'institute_admin:lead_list' %}" class="menu-orange{% if current_url == 'lead_list' or current_url == 'lead_create' or current_url == 'lead_update' or current_url == 'lead_delete' or current_url == 'lead_convert' %} active{% endif %}" style="text-decoration:none;">
                         <i class="bi bi-person-plus" style="font-size:15px;"></i><span>Lead</span>
                     </a>
                 </li>
                 <li>
-                    <a href="{% url 'institute_admin:visitor_list' %}" class="menu-teal" style="text-decoration:none;">
+                    <a href="{% url 'institute_admin:visitor_list' %}" class="menu-teal{% if current_url == 'visitor_list' or current_url == 'visitor_create' or current_url == 'visitor_update' or current_url == 'visitor_delete' %} active{% endif %}" style="text-decoration:none;">
                         <i class="bi bi-person-bounding-box" style="font-size:15px;"></i><span>Visitor</span>
                     </a>
                 </li>
             </ul>
         </li>
+        {% endif %}
 
-        {% if request.user.profile.role != "ACCOUNTANT" %}
-            <li class="nav-item menu-blue">
-                <a class="nav-link collapsed" data-bs-target="#staff-nav" data-bs-toggle="collapse" href="#">
-                    <i class="bi bi-people"></i>
-                    <span>Staff & Roles</span>
-                    <i class="bi bi-chevron-down ms-auto"></i>
-                </a>
-                <ul id="staff-nav" class="nav-content collapse" data-bs-parent="#sidebar-nav">
+        {% if nav_staff_access %}
+            <li class="nav-item ucm-has-submenu menu-blue">
+                {% if current_url == 'user_list' or current_url == 'user_create' or current_url == 'user_update' or current_url == 'user_delete' or current_url == 'user_permissions_view' or current_url == 'role_list' or current_url == 'role_create' or current_url == 'role_update' or current_url == 'teacher_list' or current_url == 'teacher_create' or current_url == 'teacher_update' or current_url == 'teacher_delete' %}
+                    <a class="nav-link is-active-parent" data-bs-target="#staff-nav" data-bs-toggle="collapse" href="#" aria-expanded="true" data-nav-title="Staff & Roles" aria-label="Staff & Roles">
+                        <i class="bi bi-people"></i>
+                        <span>Staff & Roles</span>
+                        <span class="ucm-chevron-badge ms-auto"><i class="bi bi-chevron-down"></i></span>
+                    </a>
+                    <ul id="staff-nav" class="nav-content collapse show">
+                {% else %}
+                    <a class="nav-link collapsed" data-bs-target="#staff-nav" data-bs-toggle="collapse" href="#" aria-expanded="false" data-nav-title="Staff & Roles" aria-label="Staff & Roles">
+                        <i class="bi bi-people"></i>
+                        <span>Staff & Roles</span>
+                        <span class="ucm-chevron-badge ms-auto"><i class="bi bi-chevron-down"></i></span>
+                    </a>
+                    <ul id="staff-nav" class="nav-content collapse">
+                {% endif %}
                     <li>
-                        <a href="{% url 'institute_admin:user_list' %}" class="menu-blue" style="text-decoration:none;">
+                        <a href="{% url 'institute_admin:user_list' %}" class="menu-blue{% if current_url == 'user_list' or current_url == 'user_create' or current_url == 'user_update' or current_url == 'user_delete' or current_url == 'user_permissions_view' %} active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-person-badge" style="font-size:15px;"></i><span>All Users & Roles</span>
                         </a>
                     </li>
+                    {% if request.user|has_feature:"admin.roles" %}
                     <li>
-                        <a href="{% url 'institute_admin:teacher_list' %}" class="menu-violet" style="text-decoration:none;">
+                        <a href="{% url 'institute_admin:role_list' %}" class="menu-indigo{% if current_url == 'role_list' or current_url == 'role_create' or current_url == 'role_update' %} active{% endif %}" style="text-decoration:none;">
+                            <i class="bi bi-shield-check" style="font-size:15px;"></i><span>Role Templates</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                    {% if request.user|has_feature:"admin.users" %}
+                    <li>
+                        <a href="{% url 'institute_admin:teacher_list' %}" class="menu-violet{% if current_url == 'teacher_list' or current_url == 'teacher_create' or current_url == 'teacher_update' or current_url == 'teacher_delete' %} active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-person-workspace" style="font-size:15px;"></i><span>Teachers</span>
                         </a>
                     </li>
+                    {% endif %}
                 </ul>
             </li>
         {% endif %}
 
-        <li class="nav-item menu-teal">
-            <a class="nav-link collapsed" data-bs-target="#student-nav" data-bs-toggle="collapse" href="#">
-                <i class="bi bi-person-hearts"></i>
-                <span>Students & Parents</span>
-                <i class="bi bi-chevron-down ms-auto"></i>
-            </a>
-            <ul id="student-nav" class="nav-content collapse" data-bs-parent="#sidebar-nav">
-                <li>
-                    <a href="{% url 'institute_admin:student_list' %}" class="menu-teal" style="text-decoration:none;">
-                        <i class="bi bi-person-vcard" style="font-size:15px;"></i><span>Students</span>
+        {% if nav_attendance or nav_homework or nav_online_exams or nav_class_tests or nav_health_records or nav_exam_results %}
+            <li class="nav-item ucm-has-submenu menu-green">
+                {% if current_url == 'attendance_list' or current_url == 'attendance_export' or current_url == 'homework_list' or current_url == 'homework_create' or current_url == 'homework_update' or current_url == 'homework_delete' or current_url == 'institute_exams' or current_url == 'institute_exam_create' or current_url == 'institute_exam_update' or current_url == 'institute_exam_questions' or current_url == 'institute_exam_question_create' or current_url == 'institute_exam_question_bulk_import' or current_url == 'institute_exam_question_update' or current_url == 'institute_exam_submissions' or current_url == 'institute_exam_attempt_manage' or current_url == 'institute_results' or current_url == 'institute_class_tests' or current_url == 'institute_class_test_create' or current_url == 'institute_class_test_update' or current_url == 'institute_class_test_marks' or current_url == 'student_health_records' or current_url == 'student_health_create' or current_url == 'student_health_edit' or current_url == 'student_health_bulk_entry' %}
+                    <a class="nav-link is-active-parent" data-bs-target="#academic-nav" data-bs-toggle="collapse" href="#" aria-expanded="true" data-nav-title="Academic Work" aria-label="Academic Work">
+                        <i class="bi bi-mortarboard"></i>
+                        <span>Academic Work</span>
+                        <span class="ucm-chevron-badge ms-auto"><i class="bi bi-chevron-down"></i></span>
                     </a>
-                </li>
-                <li>
-                    <a href="{% url 'institute_admin:enrollment_list' %}" class="menu-indigo" style="text-decoration:none;">
-                        <i class="bi bi-diagram-3" style="font-size:15px;"></i><span>Enrollments</span>
+                    <ul id="academic-nav" class="nav-content collapse show">
+                {% else %}
+                    <a class="nav-link collapsed" data-bs-target="#academic-nav" data-bs-toggle="collapse" href="#" aria-expanded="false" data-nav-title="Academic Work" aria-label="Academic Work">
+                        <i class="bi bi-mortarboard"></i>
+                        <span>Academic Work</span>
+                        <span class="ucm-chevron-badge ms-auto"><i class="bi bi-chevron-down"></i></span>
                     </a>
-                </li>
-            </ul>
-        </li>
-
-        {% if request.user.profile.role != "ACCOUNTANT" %}
-            <li class="nav-item menu-green">
-                <a class="nav-link collapsed" data-bs-target="#academic-nav" data-bs-toggle="collapse" href="#">
-                    <i class="bi bi-mortarboard"></i>
-                    <span>Academic Work</span>
-                    <i class="bi bi-chevron-down ms-auto"></i>
-                </a>
-                <ul id="academic-nav" class="nav-content collapse" data-bs-parent="#sidebar-nav">
+                    <ul id="academic-nav" class="nav-content collapse">
+                {% endif %}
+                    {% if nav_attendance %}
                     <li>
-                        <a href="{% url 'institute_admin:attendance_list' %}" class="menu-green" style="text-decoration:none;">
+                        <a href="{% url 'institute_admin:attendance_list' %}" class="menu-green{% if current_url == 'attendance_list' or current_url == 'attendance_export' %} active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-person-check" style="font-size:15px;"></i><span>Attendance</span>
                         </a>
                     </li>
+                    {% endif %}
+                    {% if nav_homework %}
                     <li>
-                        <a href="{% url 'institute_admin:homework_list' %}" class="menu-orange" style="text-decoration:none;">
+                        <a href="{% url 'institute_admin:homework_list' %}" class="menu-orange{% if current_url == 'homework_list' or current_url == 'homework_create' or current_url == 'homework_update' or current_url == 'homework_delete' %} active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-journal-text" style="font-size:15px;"></i><span>Homework</span>
                         </a>
                     </li>
+                    {% endif %}
+                    {% if nav_online_exams %}
                     <li>
-                        <a href="{% url 'institute_admin:institute_exams' %}" class="menu-indigo" style="text-decoration:none;">
+                        <a href="{% url 'institute_admin:institute_exams' %}" class="menu-indigo{% if current_url == 'institute_exams' or current_url == 'institute_exam_create' or current_url == 'institute_exam_update' or current_url == 'institute_exam_questions' or current_url == 'institute_exam_question_create' or current_url == 'institute_exam_question_bulk_import' or current_url == 'institute_exam_question_update' or current_url == 'institute_exam_submissions' or current_url == 'institute_exam_attempt_manage' %} active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-file-earmark-check" style="font-size:15px;"></i><span>Tests / Exams</span>
                         </a>
                     </li>
+                    {% endif %}
+                    {% if nav_class_tests %}
                     <li>
-                        <a href="{% url 'institute_admin:institute_results' %}" class="menu-pink" style="text-decoration:none;">
+                        <a href="{% url 'institute_admin:institute_class_tests' %}" class="menu-teal{% if current_url == 'institute_class_tests' or current_url == 'institute_class_test_create' or current_url == 'institute_class_test_update' or current_url == 'institute_class_test_marks' %} active{% endif %}" style="text-decoration:none;">
+                            <i class="bi bi-clipboard2-check" style="font-size:15px;"></i><span>Class Tests</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                    {% if nav_health_records %}
+                    <li>
+                        <a href="{% url 'institute_admin:student_health_records' %}" class="menu-cyan{% if current_url == 'student_health_records' or current_url == 'student_health_create' or current_url == 'student_health_edit' or current_url == 'student_health_bulk_entry' %} active{% endif %}" style="text-decoration:none;">
+                            <i class="bi bi-activity" style="font-size:15px;"></i><span>Height &amp; Weight</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                    {% if nav_exam_results %}
+                    <li>
+                        <a href="{% url 'institute_admin:institute_results' %}" class="menu-pink{% if current_url == 'institute_results' %} active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-award" style="font-size:15px;"></i><span>Exam Results</span>
                         </a>
                     </li>
+                    {% endif %}
                 </ul>
             </li>
+        {% endif %}
 
-            <li class="nav-item menu-violet">
-                <a class="nav-link {% if request.resolver_match.namespace == 'report_card_admin' %}{% else %}collapsed{% endif %}" data-bs-target="#report-card-nav" data-bs-toggle="collapse" href="#">
+        {% if nav_report_cards %}
+            <li class="nav-item ucm-has-submenu menu-violet">
+                <a class="nav-link {% if current_ns == 'report_card_admin' %}is-active-parent{% else %}collapsed{% endif %}" data-bs-target="#report-card-nav" data-bs-toggle="collapse" href="#" aria-expanded="{% if current_ns == 'report_card_admin' %}true{% else %}false{% endif %}" data-nav-title="Report Card Generator" aria-label="Report Card Generator">
                     <i class="bi bi-journal-check"></i>
                     <span>Report Card Generator</span>
-                    <i class="bi bi-chevron-down ms-auto"></i>
+                    <span class="ucm-chevron-badge ms-auto"><i class="bi bi-chevron-down"></i></span>
                 </a>
-                <ul id="report-card-nav" class="nav-content collapse {% if request.resolver_match.namespace == 'report_card_admin' %}show{% endif %}" data-bs-parent="#sidebar-nav">
+                <ul id="report-card-nav" class="nav-content collapse {% if current_ns == 'report_card_admin' %}show{% endif %}">
                     <li>
-                        <a href="{% url 'report_card_admin:assessment_list' %}" class="menu-violet {% if request.resolver_match.namespace == 'report_card_admin' and current_url == 'assessment_list' %}active{% endif %}" style="text-decoration:none;">
+                        <a href="{% url 'report_card_admin:assessment_list' %}" class="menu-violet {% if current_ns == 'report_card_admin' and current_url == 'assessment_list' or current_ns == 'report_card_admin' and current_url == 'assessment_detail' or current_ns == 'report_card_admin' and current_url == 'assessment_create' or current_ns == 'report_card_admin' and current_url == 'assessment_update' or current_ns == 'report_card_admin' and current_url == 'assessment_classes' or current_ns == 'report_card_admin' and current_url == 'assessment_structure' or current_ns == 'report_card_admin' and current_url == 'assessment_bulk_setup' or current_ns == 'report_card_admin' and current_url == 'completion_dashboard' or current_ns == 'report_card_admin' and current_url == 'marks_grid' or current_ns == 'report_card_admin' and current_url == 'results_preview' %}active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-clipboard2-data" style="font-size:15px;"></i><span>Report Cards</span>
                         </a>
                     </li>
+                    {% if request.user|has_feature:"exams.setup" %}
                     <li>
-                        <a href="{% url 'report_card_admin:assessment_bin' %}" class="menu-red {% if request.resolver_match.namespace == 'report_card_admin' and current_url == 'assessment_bin' %}active{% endif %}" style="text-decoration:none;">
-                            <i class="bi bi-trash3" style="font-size:15px;"></i><span>Recycle Bin</span>
+                        <a href="{% url 'report_card_admin:blueprint_list' %}" class="menu-emerald {% if current_ns == 'report_card_admin' and current_url == 'blueprint_list' or current_ns == 'report_card_admin' and current_url == 'blueprint_create' or current_ns == 'report_card_admin' and current_url == 'blueprint_update' %}active{% endif %}" style="text-decoration:none;">
+                            <i class="bi bi-layers-half" style="font-size:15px;"></i><span>Class Blueprints</span>
                         </a>
                     </li>
                     <li>
-                        <a href="{% url 'report_card_admin:allocation_list' %}" class="menu-blue {% if request.resolver_match.namespace == 'report_card_admin' and current_url == 'allocation_list' %}active{% endif %}" style="text-decoration:none;">
+                        <a href="{% url 'report_card_admin:allocation_list' %}" class="menu-blue {% if current_ns == 'report_card_admin' and current_url == 'allocation_list' or current_ns == 'report_card_admin' and current_url == 'allocation_create' or current_ns == 'report_card_admin' and current_url == 'allocation_copy' or current_ns == 'report_card_admin' and current_url == 'allocation_update' %}active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-person-lines-fill" style="font-size:15px;"></i><span>Teacher Subject Allocation</span>
                         </a>
                     </li>
                     <li>
-                        <a href="{% url 'report_card_admin:grade_rule_list' %}" class="menu-orange {% if request.resolver_match.namespace == 'report_card_admin' and current_url == 'grade_rule_list' %}active{% endif %}" style="text-decoration:none;">
+                        <a href="{% url 'report_card_admin:grade_rule_list' %}" class="menu-orange {% if current_ns == 'report_card_admin' and current_url == 'grade_rule_list' or current_ns == 'report_card_admin' and current_url == 'grade_rule_create' or current_ns == 'report_card_admin' and current_url == 'grade_rule_update' %}active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-award-fill" style="font-size:15px;"></i><span>Grade Rules</span>
                         </a>
                     </li>
+                    <li>
+                        <a href="{% url 'report_card_admin:assessment_bin' %}" class="menu-red {% if current_ns == 'report_card_admin' and current_url == 'assessment_bin' %}active{% endif %}" style="text-decoration:none;">
+                            <i class="bi bi-trash3" style="font-size:15px;"></i><span>Recycle Bin</span>
+                        </a>
+                    </li>
+                    {% endif %}
                 </ul>
             </li>
         {% endif %}
 
-        <li class="nav-item menu-indigo">
-            <a class="nav-link collapsed" data-bs-target="#accounts-nav" data-bs-toggle="collapse" href="#">
-                <i class="bi bi-wallet2"></i>
-                <span>Fees & Accounts</span>
-                <i class="bi bi-chevron-down ms-auto"></i>
-            </a>
-            <ul id="accounts-nav" class="nav-content collapse" data-bs-parent="#sidebar-nav">
+        {% if nav_fees or nav_notices or nav_reports %}
+        <li class="sidebar-section-label">Finance &amp; Insights</li>
+        {% endif %}
+
+        {% if nav_fees %}
+        <li class="nav-item ucm-has-submenu menu-indigo">
+            {% if current_url == 'fee_category_list' or current_url == 'fee_category_create' or current_url == 'fee_category_update' or current_url == 'expense_list' or current_url == 'expense_create' or current_url == 'expense_update' or current_url == 'expense_bin_list' %}
+                <a class="nav-link is-active-parent" data-bs-target="#accounts-nav" data-bs-toggle="collapse" href="#" aria-expanded="true" data-nav-title="Fees & Accounts" aria-label="Fees & Accounts">
+                    <i class="bi bi-wallet2"></i>
+                    <span>Fees & Accounts</span>
+                    <span class="ucm-chevron-badge ms-auto"><i class="bi bi-chevron-down"></i></span>
+                </a>
+                <ul id="accounts-nav" class="nav-content collapse show">
+            {% else %}
+                <a class="nav-link collapsed" data-bs-target="#accounts-nav" data-bs-toggle="collapse" href="#" aria-expanded="false" data-nav-title="Fees & Accounts" aria-label="Fees & Accounts">
+                    <i class="bi bi-wallet2"></i>
+                    <span>Fees & Accounts</span>
+                    <span class="ucm-chevron-badge ms-auto"><i class="bi bi-chevron-down"></i></span>
+                </a>
+                <ul id="accounts-nav" class="nav-content collapse">
+            {% endif %}
+                {% if nav_fee_cat_exp %}
                 <li>
-                    <a href="{% url 'institute_admin:fee_category_list' %}" class="menu-indigo" style="text-decoration:none;">
+                    <a href="{% url 'institute_admin:fee_category_list' %}" class="menu-indigo{% if current_url == 'fee_category_list' or current_url == 'fee_category_create' or current_url == 'fee_category_update' %} active{% endif %}" style="text-decoration:none;">
                         <i class="bi bi-receipt" style="font-size:15px;"></i><span>Fee Categories</span>
                     </a>
                 </li>
                 <li>
-                    <a href="{% url 'institute_admin:expense_list' %}" class="menu-red" style="text-decoration:none;">
+                    <a href="{% url 'institute_admin:expense_list' %}" class="menu-red{% if current_url == 'expense_list' or current_url == 'expense_create' or current_url == 'expense_update' %} active{% endif %}" style="text-decoration:none;">
                         <i class="bi bi-graph-down-arrow" style="font-size:15px;"></i><span>Expenses</span>
                     </a>
                 </li>
+                {% endif %}
+                {% if nav_expense_bin %}
                 <li>
-                    <a href="{% url 'institute_admin:expense_bin_list' %}" class="menu-slate" style="text-decoration:none;">
+                    <a href="{% url 'institute_admin:expense_bin_list' %}" class="menu-slate{% if current_url == 'expense_bin_list' %} active{% endif %}" style="text-decoration:none;">
                         <i class="bi bi-archive" style="font-size:15px;"></i><span>Expense Bin</span>
                     </a>
                 </li>
+                {% endif %}
             </ul>
         </li>
+        {% endif %}
 
-        {% if request.user.profile.role != "ACCOUNTANT" %}
+        {% if nav_notices %}
             <li class="nav-item menu-orange">
-                <a class="nav-link"
-                   href="{% url 'institute_admin:notice_list' %}">
+                <a class="nav-link {% if current_url == 'notice_list' or current_url == 'notice_create' or current_url == 'notice_update' or current_url == 'notice_delete' %}active{% else %}collapsed{% endif %}"
+                   href="{% url 'institute_admin:notice_list' %}" data-nav-title="Notices" aria-label="Notices">
                     <i class="bi bi-megaphone"></i>
                     <span>Notices</span>
                 </a>
             </li>
         {% endif %}
 
+        {% if nav_reports %}
         <li class="nav-item menu-cyan">
-            <a class="nav-link {% if current_url != 'reports_dashboard' %}collapsed{% endif %}"
-               href="{% url 'institute_admin:reports_dashboard' %}">
+            <a class="nav-link {% if current_url == 'reports_dashboard' or current_url == 'profit_loss_report' or current_url == 'fee_collection_report' or current_url == 'student_admission_report' or current_url == 'inactive_students_report' %}active{% else %}collapsed{% endif %}"
+               href="{% url 'institute_admin:reports_dashboard' %}" data-nav-title="Reports" aria-label="Reports">
                 <i class="bi bi-bar-chart"></i>
                 <span>Reports</span>
             </a>
         </li>
+        {% endif %}
 
-        <li class="nav-item menu-slate">
-            <a class="nav-link {% if current_url == 'institute_profile' or current_url == 'academic_session_settings' or current_url == 'print_template_list' or current_url == 'print_template_create' or current_url == 'print_template_update' or current_url == 'subscription_billing' or current_url == 'security_settings' or current_url == 'help_support' or current_url == 'software_tour' %}{% else %}collapsed{% endif %}" data-bs-target="#account-nav" data-bs-toggle="collapse" href="#">
+        <li class="sidebar-section-label">System</li>
+
+        <li class="nav-item ucm-has-submenu menu-slate">
+            <a class="nav-link {% if current_url == 'institute_profile' or current_url == 'academic_session_settings' or current_url == 'print_template_list' or current_url == 'print_template_create' or current_url == 'print_template_update' or current_url == 'subscription_billing' or current_url == 'security_settings' or current_url == 'help_support' or current_url == 'software_tour' %}is-active-parent{% else %}collapsed{% endif %}" data-bs-target="#account-nav" data-bs-toggle="collapse" href="#" aria-expanded="{% if current_url == 'institute_profile' or current_url == 'academic_session_settings' or current_url == 'print_template_list' or current_url == 'print_template_create' or current_url == 'print_template_update' or current_url == 'subscription_billing' or current_url == 'security_settings' or current_url == 'help_support' or current_url == 'software_tour' %}true{% else %}false{% endif %}" data-nav-title="Setting" aria-label="Setting">
                 <i class="bi bi-gear"></i>
                 <span>Setting</span>
-                <i class="bi bi-chevron-down ms-auto"></i>
+                <span class="ucm-chevron-badge ms-auto"><i class="bi bi-chevron-down"></i></span>
             </a>
-            <ul id="account-nav" class="nav-content collapse {% if current_url == 'institute_profile' or current_url == 'academic_session_settings' or current_url == 'print_template_list' or current_url == 'print_template_create' or current_url == 'print_template_update' or current_url == 'subscription_billing' or current_url == 'security_settings' or current_url == 'help_support' or current_url == 'software_tour' %}show{% endif %}" data-bs-parent="#sidebar-nav">
-                {% if request.user.profile.role != "ACCOUNTANT" %}
+            <ul id="account-nav" class="nav-content collapse {% if current_url == 'institute_profile' or current_url == 'academic_session_settings' or current_url == 'print_template_list' or current_url == 'print_template_create' or current_url == 'print_template_update' or current_url == 'subscription_billing' or current_url == 'security_settings' or current_url == 'help_support' or current_url == 'software_tour' %}show{% endif %}">
+                {% if nav_admin_settings %}
                     <li>
                         <a href="{% url 'institute_profile' %}" class="menu-blue {% if current_url == 'institute_profile' %}active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-building-gear" style="font-size:15px;"></i><span>Institute Profile</span>
                         </a>
                     </li>
                 {% endif %}
+                {% if nav_sessions %}
                 <li>
                     <a href="{% url 'institute_admin:academic_session_settings' %}" class="menu-cyan {% if current_url == 'academic_session_settings' %}active{% endif %}" style="text-decoration:none;">
                         <i class="bi bi-calendar3" style="font-size:15px;"></i><span>Academic Sessions</span>
                     </a>
                 </li>
+                {% endif %}
+                {% if nav_admin_settings %}
                 <li>
                     <a href="{% url 'institute_admin:print_template_list' %}" class="menu-orange {% if current_url == 'print_template_list' or current_url == 'print_template_create' or current_url == 'print_template_update' %}active{% endif %}" style="text-decoration:none;">
                         <i class="bi bi-filetype-html" style="font-size:15px;"></i><span>Template List</span>
@@ -427,6 +612,7 @@
                         <i class="bi bi-credit-card" style="font-size:15px;"></i><span>Subscription & Billing</span>
                     </a>
                 </li>
+                {% endif %}
                 <li>
                     <a href="{% url 'security_settings' %}" class="menu-violet {% if current_url == 'security_settings' %}active{% endif %}" style="text-decoration:none;">
                         <i class="bi bi-shield-lock" style="font-size:15px;"></i><span>Security Settings</span>
@@ -440,7 +626,7 @@
             </ul>
         </li>
         <li class="nav-item menu-red sidebar-logout-item">
-            <a class="nav-link collapsed" href="#" data-bs-toggle="modal" data-bs-target="#logout_model">
+            <a class="nav-link collapsed" href="#" data-bs-toggle="modal" data-bs-target="#logout_model" data-nav-title="Logout" aria-label="Logout">
                 <i class="bi bi-box-arrow-right"></i>
                 <span>Logout</span>
             </a>
@@ -449,7 +635,10 @@
     </ul>
     {% endwith %}
 
-</aside><!--  End Sidebar-->
+</aside><!-- End Sidebar -->
+<div id="ucmSidebarBackdrop" class="ucm-sidebar-backdrop" aria-hidden="true"></div>
+<div id="ucmSidebarTooltip" class="ucm-sidebar-tooltip" role="tooltip" aria-hidden="true"><span class="ucm-tooltip-dot"></span><span id="ucmSidebarTooltipText"></span></div>
+<div id="ucmSidebarFlyout" class="ucm-sidebar-flyout" aria-hidden="true"></div>
 
 
 
@@ -495,7 +684,7 @@
         <!-- You can delete the links only if you purchased the pro version. -->
         <!-- Licensing information: https://bootstrapmade.com/license/ -->
         <!-- Purchase the pro version with working PHP/AJAX contact form: https://bootstrapmade.com/nice-admin-bootstrap-admin-html-template/ -->
-        Developed by <a href="https://ultoxy.com" style="text-decoration:none;">ULTOXY TECHNOLOGIES</a>
+        Developed by <a href="https://ultoxy-tech.github.io/ultoxy/" style="text-decoration:none;">ULTOXY TECHNOLOGIES</a>
     </div>
 </footer><!-- End Footer -->
 
@@ -509,67 +698,197 @@
 <script src="{% static 'js/ucm-form-modal.js' %}?v=20261213-14"></script>
 <script src="/static/js/form-submit-lock.js"></script>
 <script src="{% static 'js/ucm-export-handler.js' %}?v=20261213-11"></script>
-</body>
-<script src="{% static 'js/institute-niceadmin.js' %}"></script>
+<script src="{% static 'js/ucm-loader.js' %}?v=20261217-1"></script>
+<script src="{% static 'js/institute-niceadmin.js' %}?v=20261218-2"></script>
 <script src="{% static 'js/bootstrap.bundle.5.2.3.js' %}"></script>
-
-
-
-<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-<script>
-    AOS.init();
-</script>
-
-
-
-
-<!-- DataTables JS -->
-<script type="text/javascript" charset="utf8" src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
 <script src="{% static 'js/ucm-select.js' %}?v=20261213-13"></script>
 <script src="{% static 'js/student-autocomplete.js' %}"></script>
-
-
-
-
+<script src="{% static 'js/ucm-header-search.js' %}?v=20261218-1"></script>
 
 <script>
     document.addEventListener("DOMContentLoaded", function() {
-        var sidebar = document.getElementById("sidebar-nav");
+        var sidebarEl = document.getElementById("sidebar");
+        var sidebarNav = document.getElementById("sidebar-nav");
+        var searchBox = document.getElementById("sidebarMenuSearchBox");
         var searchInput = document.getElementById("sidebarMenuSearch");
+        var searchClearBtn = document.getElementById("ucmSidebarSearchClear");
+        var collapsedSearchBtn = document.getElementById("ucmCollapsedSearchBtn");
+        var groupsToggleBtn = document.getElementById("ucmSidebarGroupsToggle");
         var emptyState = document.getElementById("sidebarMenuEmpty");
-        if (!sidebar || !searchInput) return;
+        var tooltipEl = document.getElementById("ucmSidebarTooltip");
+        var tooltipTextEl = document.getElementById("ucmSidebarTooltipText");
+        var flyoutEl = document.getElementById("ucmSidebarFlyout");
+        var collapseStorageKey = "ultramatrix.sidebar.collapseState";
 
-        var menuItems = Array.prototype.filter.call(sidebar.children, function(item) {
+        if (!sidebarEl || !sidebarNav) return;
+
+        var isDesktopViewport = function() {
+            return window.innerWidth >= 1200;
+        };
+
+        var isDesktopRailCollapsed = function() {
+            return isDesktopViewport() && document.body.classList.contains("toggle-sidebar");
+        };
+
+        var menuItems = Array.prototype.filter.call(sidebarNav.children, function(item) {
             return item.classList.contains("nav-item");
         });
+        var sectionLabels = Array.prototype.slice.call(sidebarNav.querySelectorAll(".sidebar-section-label"));
+        var collapseGroups = Array.prototype.slice.call(sidebarNav.querySelectorAll(".nav-content.collapse[id]"));
         var searchActive = false;
 
-        function setGroupState(group, expanded) {
-            var trigger = sidebar.querySelector('[data-bs-target="#' + group.id + '"]');
-            group.classList.toggle("show", expanded);
+        function readGroupState() {
+            try {
+                return JSON.parse(localStorage.getItem(collapseStorageKey) || "{}");
+            } catch (error) {
+                return {};
+            }
+        }
+
+        function writeGroupState(state) {
+            try {
+                localStorage.setItem(collapseStorageKey, JSON.stringify(state));
+            } catch (error) {}
+        }
+
+        function setGroupState(groupEl, expanded) {
+            var trigger = sidebarNav.querySelector('[data-bs-target="#' + groupEl.id + '"]');
+            groupEl.classList.remove("collapsing");
+            groupEl.style.height = "";
+            groupEl.classList.toggle("show", expanded);
             if (trigger) {
                 trigger.classList.toggle("collapsed", !expanded);
                 trigger.setAttribute("aria-expanded", expanded ? "true" : "false");
             }
         }
 
-        function restoreGroups() {
-            sidebar.querySelectorAll(".nav-content.collapse[id]").forEach(function(group) {
+        function syncActiveParents() {
+            collapseGroups.forEach(function(groupEl) {
+                var trigger = sidebarNav.querySelector('[data-bs-target="#' + groupEl.id + '"]');
+                var hasActiveChild = groupEl.querySelector("a.active") !== null;
+                if (trigger) {
+                    trigger.classList.toggle("is-active-parent", hasActiveChild);
+                }
+            });
+        }
+
+        function syncGroupsToggleBtn() {
+            if (!groupsToggleBtn || collapseGroups.length === 0) return;
+            var openCount = collapseGroups.filter(function(groupEl) {
+                return groupEl.classList.contains("show");
+            }).length;
+            var shouldCollapseAll = openCount === collapseGroups.length || openCount > 1;
+            var iconEl = groupsToggleBtn.querySelector("i");
+            var textEl = groupsToggleBtn.querySelector(".ucm-ctrl-text");
+            var label = shouldCollapseAll ? "Collapse all" : "Expand all";
+            var hint = shouldCollapseAll ? "Collapse all menu sections" : "Expand all menu sections";
+
+            groupsToggleBtn.dataset.mode = shouldCollapseAll ? "collapse" : "expand";
+            groupsToggleBtn.setAttribute("aria-label", hint);
+            groupsToggleBtn.setAttribute("data-ucm-hint", hint);
+            if (iconEl) {
+                iconEl.className = shouldCollapseAll ? "bi bi-arrows-collapse" : "bi bi-arrows-expand";
+            }
+            if (textEl) {
+                textEl.textContent = label;
+            }
+        }
+
+        // Restore saved accordion open/closed states while keeping current active route expanded
+        var savedGroupState = readGroupState();
+        collapseGroups.forEach(function(collapseEl) {
+            var hasActiveChild = collapseEl.querySelector("a.active") !== null;
+            if (hasActiveChild) {
+                setGroupState(collapseEl, true);
+            } else if (Object.prototype.hasOwnProperty.call(savedGroupState, collapseEl.id)) {
+                setGroupState(collapseEl, savedGroupState[collapseEl.id] === "open");
+            }
+
+            collapseEl.addEventListener("shown.bs.collapse", function() {
+                if (!searchActive) {
+                    var state = readGroupState();
+                    state[collapseEl.id] = "open";
+                    writeGroupState(state);
+                }
+                syncGroupsToggleBtn();
+            });
+
+            collapseEl.addEventListener("hidden.bs.collapse", function() {
+                if (!searchActive) {
+                    var state = readGroupState();
+                    state[collapseEl.id] = "closed";
+                    writeGroupState(state);
+                }
+                syncGroupsToggleBtn();
+            });
+        });
+
+        syncActiveParents();
+        syncGroupsToggleBtn();
+
+        if (groupsToggleBtn) {
+            groupsToggleBtn.addEventListener("click", function() {
+                var expandAll = groupsToggleBtn.dataset.mode !== "collapse";
+                var state = readGroupState();
+                collapseGroups.forEach(function(groupEl) {
+                    setGroupState(groupEl, expandAll);
+                    state[groupEl.id] = expandAll ? "open" : "closed";
+                });
+                writeGroupState(state);
+                syncGroupsToggleBtn();
+                hideTooltip();
+            });
+        }
+
+        // Search filtering + clear + keyboard '/' shortcut
+        function syncSectionLabels(query) {
+            if (!query) {
+                sectionLabels.forEach(function(label) {
+                    label.classList.remove("menu-search-hidden");
+                });
+                return;
+            }
+            sectionLabels.forEach(function(label) {
+                var sibling = label.nextElementSibling;
+                var hasVisibleInSection = false;
+                while (sibling && !sibling.classList.contains("sidebar-section-label") && !sibling.classList.contains("sidebar-menu-empty")) {
+                    if (sibling.classList.contains("nav-item") && !sibling.classList.contains("menu-search-hidden")) {
+                        hasVisibleInSection = true;
+                        break;
+                    }
+                    sibling = sibling.nextElementSibling;
+                }
+                label.classList.toggle("menu-search-hidden", !hasVisibleInSection);
+            });
+        }
+
+        function restoreGroupsAfterSearch() {
+            collapseGroups.forEach(function(group) {
                 if (group.dataset.searchWasOpen !== undefined) {
                     setGroupState(group, group.dataset.searchWasOpen === "true");
                     delete group.dataset.searchWasOpen;
                 }
             });
+            syncGroupsToggleBtn();
         }
 
         function filterMenu() {
-            var query = searchInput.value.trim().toLowerCase();
+            if (!searchInput) return;
+            var raw = searchInput.value;
+            var query = raw.trim().toLowerCase();
             var hasMatches = false;
 
+            if (searchBox) {
+                searchBox.classList.toggle("has-value", raw.length > 0);
+            }
+            if (searchClearBtn) {
+                searchClearBtn.hidden = raw.length === 0;
+            }
+
             if (query && !searchActive) {
-                sidebar.querySelectorAll(".nav-content.collapse[id]").forEach(function(group) {
+                collapseGroups.forEach(function(group) {
                     group.dataset.searchWasOpen = group.classList.contains("show") ? "true" : "false";
                 });
                 searchActive = true;
@@ -600,88 +919,322 @@
             });
 
             if (!query && searchActive) {
-                restoreGroups();
+                restoreGroupsAfterSearch();
                 searchActive = false;
             }
+
+            syncSectionLabels(query);
+            syncGroupsToggleBtn();
 
             if (emptyState) {
                 emptyState.style.display = query && !hasMatches ? "block" : "none";
             }
         }
 
-        searchInput.addEventListener("input", filterMenu);
-        searchInput.addEventListener("keydown", function(event) {
-            if (event.key === "Escape") {
+        if (searchInput) {
+            searchInput.addEventListener("input", filterMenu);
+            searchInput.addEventListener("keydown", function(event) {
+                if (event.key === "Escape") {
+                    searchInput.value = "";
+                    filterMenu();
+                    searchInput.blur();
+                }
+            });
+        }
+
+        if (searchClearBtn) {
+            searchClearBtn.addEventListener("click", function() {
                 searchInput.value = "";
                 filterMenu();
-                searchInput.blur();
+                searchInput.focus();
+            });
+        }
+
+        if (collapsedSearchBtn && searchInput) {
+            collapsedSearchBtn.addEventListener("click", function() {
+                hideTooltip();
+                hideFlyout();
+                if (window.ucmSetSidebarCollapsed) {
+                    window.ucmSetSidebarCollapsed(false);
+                }
+                setTimeout(function() {
+                    searchInput.focus();
+                }, 120);
+            });
+        }
+
+        // Global '/' shortcut to jump to menu search (outside inputs)
+        document.addEventListener("keydown", function(event) {
+            if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                var tag = document.activeElement ? document.activeElement.tagName : "";
+                var isEditable = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (document.activeElement && document.activeElement.isContentEditable);
+                if (isEditable) return;
+                event.preventDefault();
+                if (isDesktopRailCollapsed() && window.ucmSetSidebarCollapsed) {
+                    window.ucmSetSidebarCollapsed(false);
+                } else if (!isDesktopViewport() && !document.body.classList.contains("toggle-sidebar") && window.ucmSetSidebarCollapsed) {
+                    window.ucmSetSidebarCollapsed(true, { persistDesktop: false });
+                }
+                if (searchInput) {
+                    setTimeout(function() {
+                        searchInput.focus();
+                        searchInput.select();
+                    }, 80);
+                }
+            } else if (event.key === "Escape") {
+                hideFlyout();
+                hideTooltip();
             }
+        });
+
+        // Floating Hint Tooltip & Submenu Flyout Portal
+        var flyoutHideTimer = null;
+        var activeFlyoutTrigger = null;
+
+        function cancelFlyoutHide() {
+            if (flyoutHideTimer) {
+                clearTimeout(flyoutHideTimer);
+                flyoutHideTimer = null;
+            }
+        }
+
+        function scheduleFlyoutHide() {
+            cancelFlyoutHide();
+            flyoutHideTimer = setTimeout(function() {
+                hideFlyout();
+            }, 140);
+        }
+
+        function hideTooltip() {
+            if (!tooltipEl) return;
+            tooltipEl.classList.remove("is-visible");
+            tooltipEl.setAttribute("aria-hidden", "true");
+        }
+
+        function hideFlyout() {
+            cancelFlyoutHide();
+            activeFlyoutTrigger = null;
+            if (!flyoutEl) return;
+            flyoutEl.classList.remove("is-open");
+            flyoutEl.setAttribute("aria-hidden", "true");
+        }
+
+        function showTooltip(targetEl, hintText, accentColor) {
+            if (!tooltipEl || !tooltipTextEl || !hintText) return;
+            var rect = targetEl.getBoundingClientRect();
+            tooltipTextEl.textContent = hintText;
+            if (accentColor) {
+                tooltipEl.style.setProperty("--tip-color", accentColor);
+            } else {
+                tooltipEl.style.removeProperty("--tip-color");
+            }
+            tooltipEl.classList.add("is-visible");
+            tooltipEl.setAttribute("aria-hidden", "false");
+
+            var tipRect = tooltipEl.getBoundingClientRect();
+            var isSidebarItem = sidebarEl.contains(targetEl);
+            var anchorRight = isSidebarItem ? sidebarEl.getBoundingClientRect().right : rect.right;
+            var left = Math.min(anchorRight + 10, window.innerWidth - tipRect.width - 10);
+            var top = rect.top + (rect.height - tipRect.height) / 2;
+            top = Math.max(8, Math.min(top, window.innerHeight - tipRect.height - 8));
+
+            tooltipEl.style.left = left + "px";
+            tooltipEl.style.top = top + "px";
+        }
+
+        function showFlyout(triggerEl, submenuEl) {
+            if (!flyoutEl || !submenuEl) return;
+            cancelFlyoutHide();
+            hideTooltip();
+            activeFlyoutTrigger = triggerEl;
+
+            var parentItem = triggerEl.closest(".nav-item");
+            var parentStyles = parentItem ? getComputedStyle(parentItem) : null;
+            var groupColor = parentStyles ? parentStyles.getPropertyValue("--menu-icon-color").trim() : "#4f46e5";
+            var groupBg = parentStyles ? parentStyles.getPropertyValue("--menu-icon-bg").trim() : "#eef2ff";
+            var iconNode = triggerEl.querySelector("i:first-child");
+            var iconClass = iconNode ? iconNode.className : "bi bi-folder";
+            var title = triggerEl.dataset.navTitle || triggerEl.getAttribute("aria-label") || "Menu";
+
+            flyoutEl.innerHTML = "";
+
+            var header = document.createElement("div");
+            header.className = "ucm-flyout-header";
+            header.style.setProperty("--flyout-icon-color", groupColor || "#4f46e5");
+            header.style.setProperty("--flyout-icon-bg", groupBg || "#eef2ff");
+
+            var hIconWrap = document.createElement("span");
+            hIconWrap.className = "ucm-flyout-header-icon";
+            var hIcon = document.createElement("i");
+            hIcon.className = iconClass;
+            hIconWrap.appendChild(hIcon);
+
+            var hTitle = document.createElement("span");
+            hTitle.className = "ucm-flyout-title";
+            hTitle.textContent = title;
+
+            header.appendChild(hIconWrap);
+            header.appendChild(hTitle);
+            flyoutEl.appendChild(header);
+
+            var list = document.createElement("div");
+            list.className = "ucm-flyout-list";
+
+            submenuEl.querySelectorAll("li > a").forEach(function(origLink) {
+                var cloned = document.createElement("a");
+                cloned.href = origLink.getAttribute("href") || "#";
+                cloned.className = "ucm-flyout-link" + (origLink.classList.contains("active") ? " active" : "");
+
+                var origStyles = getComputedStyle(origLink);
+                var cColor = origStyles.getPropertyValue("--menu-icon-color").trim();
+                var cBg = origStyles.getPropertyValue("--menu-icon-bg").trim();
+                if (cColor) cloned.style.setProperty("--menu-icon-color", cColor);
+                if (cBg) cloned.style.setProperty("--menu-icon-bg", cBg);
+
+                var cIconOrig = origLink.querySelector("i:first-child");
+                var cIcon = document.createElement("i");
+                cIcon.className = cIconOrig ? cIconOrig.className : "bi bi-dot";
+
+                var cSpan = document.createElement("span");
+                var labelNode = origLink.querySelector("span");
+                cSpan.textContent = labelNode ? labelNode.textContent.trim() : origLink.textContent.trim();
+
+                cloned.appendChild(cIcon);
+                cloned.appendChild(cSpan);
+                list.appendChild(cloned);
+            });
+
+            flyoutEl.appendChild(list);
+            flyoutEl.classList.add("is-open");
+            flyoutEl.setAttribute("aria-hidden", "false");
+
+            var sidebarRect = sidebarEl.getBoundingClientRect();
+            var triggerRect = triggerEl.getBoundingClientRect();
+            var flyoutRect = flyoutEl.getBoundingClientRect();
+            var left = Math.min(sidebarRect.right + 10, window.innerWidth - flyoutRect.width - 10);
+            var top = triggerRect.top - 6;
+            if (top + flyoutRect.height > window.innerHeight - 12) {
+                top = Math.max(68, window.innerHeight - flyoutRect.height - 12);
+            }
+            top = Math.max(68, top);
+
+            flyoutEl.style.left = left + "px";
+            flyoutEl.style.top = top + "px";
+        }
+
+        // Bind hover & focus hint listeners across nav items + control buttons
+        sidebarNav.querySelectorAll(".nav-link").forEach(function(link) {
+            var targetSelector = link.getAttribute("data-bs-target");
+            var submenuEl = targetSelector ? document.querySelector(targetSelector) : null;
+
+            link.addEventListener("mouseenter", function() {
+                if (!isDesktopRailCollapsed()) return;
+                if (submenuEl) {
+                    showFlyout(link, submenuEl);
+                } else {
+                    hideFlyout();
+                    var parentItem = link.closest(".nav-item");
+                    var accent = parentItem ? getComputedStyle(parentItem).getPropertyValue("--menu-icon-color").trim() : "";
+                    var labelNode = link.querySelector("span:not(.ucm-chevron-badge)");
+                    var text = link.dataset.navTitle || (labelNode ? labelNode.textContent.trim() : "");
+                    showTooltip(link, text, accent);
+                }
+            });
+
+            link.addEventListener("focus", function() {
+                if (!isDesktopRailCollapsed()) return;
+                if (submenuEl) {
+                    showFlyout(link, submenuEl);
+                } else {
+                    var parentItem = link.closest(".nav-item");
+                    var accent = parentItem ? getComputedStyle(parentItem).getPropertyValue("--menu-icon-color").trim() : "";
+                    var labelNode = link.querySelector("span:not(.ucm-chevron-badge)");
+                    var text = link.dataset.navTitle || (labelNode ? labelNode.textContent.trim() : "");
+                    showTooltip(link, text, accent);
+                }
+            });
+
+            link.addEventListener("mouseleave", function() {
+                hideTooltip();
+                if (submenuEl && isDesktopRailCollapsed()) {
+                    scheduleFlyoutHide();
+                }
+            });
+
+            link.addEventListener("blur", function() {
+                hideTooltip();
+            });
+
+            // Intercept group click in icon-only collapsed mode so flyout opens instead of hidden inline collapse
+            if (submenuEl) {
+                link.addEventListener("click", function(event) {
+                    if (isDesktopRailCollapsed()) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (activeFlyoutTrigger === link && flyoutEl && flyoutEl.classList.contains("is-open")) {
+                            hideFlyout();
+                        } else {
+                            showFlyout(link, submenuEl);
+                        }
+                    }
+                }, true);
+            } else {
+                // Close mobile drawer when tapping a navigation link on small screens
+                link.addEventListener("click", function() {
+                    if (!isDesktopViewport() && link.getAttribute("href") && link.getAttribute("href") !== "#") {
+                        if (window.ucmSetSidebarCollapsed) {
+                            window.ucmSetSidebarCollapsed(false, { persistDesktop: false });
+                        }
+                    }
+                });
+            }
+        });
+
+        // Control buttons hover hints ([data-ucm-hint])
+        document.querySelectorAll("[data-ucm-hint]").forEach(function(btn) {
+            btn.addEventListener("mouseenter", function() {
+                hideFlyout();
+                showTooltip(btn, btn.getAttribute("data-ucm-hint"), "#6366f1");
+            });
+            btn.addEventListener("focus", function() {
+                if (isDesktopRailCollapsed()) {
+                    showTooltip(btn, btn.getAttribute("data-ucm-hint"), "#6366f1");
+                }
+            });
+            btn.addEventListener("mouseleave", hideTooltip);
+            btn.addEventListener("blur", hideTooltip);
+            btn.addEventListener("click", hideTooltip);
+        });
+
+        if (flyoutEl) {
+            flyoutEl.addEventListener("mouseenter", cancelFlyoutHide);
+            flyoutEl.addEventListener("mouseleave", scheduleFlyoutHide);
+            flyoutEl.addEventListener("click", function(event) {
+                if (event.target.closest("a.ucm-flyout-link")) {
+                    hideFlyout();
+                }
+            });
+        }
+
+        document.addEventListener("click", function(event) {
+            if (flyoutEl && flyoutEl.classList.contains("is-open")) {
+                if (!flyoutEl.contains(event.target) && !sidebarEl.contains(event.target)) {
+                    hideFlyout();
+                }
+            }
+        });
+
+        sidebarEl.addEventListener("scroll", function() {
+            hideTooltip();
+            hideFlyout();
+        }, { passive: true });
+
+        document.addEventListener("ucm:sidebar-toggled", function() {
+            hideTooltip();
+            hideFlyout();
         });
     });
 </script>
-
-<script>
-    document.addEventListener("DOMContentLoaded", function() {
-        var storageKey = "ultramatrix.sidebar.collapseState";
-        var sidebar = document.getElementById("sidebar-nav");
-        if (!sidebar) return;
-
-        function readState() {
-            try {
-                return JSON.parse(localStorage.getItem(storageKey) || "{}");
-            } catch (error) {
-                return {};
-            }
-        }
-
-        function writeState(state) {
-            localStorage.setItem(storageKey, JSON.stringify(state));
-        }
-
-        function setGroupState(collapseEl, expanded) {
-            var trigger = sidebar.querySelector('[data-bs-target="#' + collapseEl.id + '"]');
-            collapseEl.classList.toggle("show", expanded);
-            if (trigger) {
-                trigger.classList.toggle("collapsed", !expanded);
-                trigger.setAttribute("aria-expanded", expanded ? "true" : "false");
-            }
-        }
-
-        var savedState = readState();
-
-        sidebar.querySelectorAll(".nav-content.collapse[id]").forEach(function(collapseEl) {
-            if (Object.prototype.hasOwnProperty.call(savedState, collapseEl.id)) {
-                setGroupState(collapseEl, savedState[collapseEl.id] === "open");
-            }
-
-            collapseEl.addEventListener("shown.bs.collapse", function() {
-                var state = readState();
-                state[collapseEl.id] = "open";
-                writeState(state);
-            });
-
-            collapseEl.addEventListener("hidden.bs.collapse", function() {
-                var state = readState();
-                state[collapseEl.id] = "closed";
-                writeState(state);
-            });
-        });
-    });
-</script>
-
- <script>
-    // loader.js
-    window.addEventListener('load', function() {
-        var loaderWrapper = document.getElementById('loader-wrapper');
-        var dashboardContent = document.getElementById('dashboard-content');
-
-        // Hide the loader
-        if (loaderWrapper) loaderWrapper.style.display = 'none';
-
-        // Show the dashboard content
-        if (dashboardContent) dashboardContent.style.display = 'block';
-    });
- </script>
 
 <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
@@ -902,7 +1455,5 @@
         });
     })();
 </script>
-
-
-
+</body>
 </html>

@@ -12,9 +12,30 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from institute_admin.models import AcademicYear, Batch, Subject
+from institute_admin.models import AcademicYear, Batch, Course, Subject
+from .workflow_views import (
+    admin_assessment_apply_blueprint,
+    admin_assessment_bulk_setup,
+    admin_assessment_group_action,
+    admin_assessment_save_blueprint,
+    admin_blueprint_create,
+    admin_blueprint_delete,
+    admin_blueprint_list,
+    admin_blueprint_update,
+    admin_quick_add_subject,
+    admin_results_bulk_pdf_download,
+    allocation_copy,
+    build_admin_assessment_classes_context,
+    build_admin_assessment_detail_context,
+    build_admin_assessment_list_context,
+    build_admin_assessment_structure_context,
+    handle_admin_assessment_create,
+    sibling_assessments_queryset,
+    sync_subject_inline_teachers,
+)
+from permissions import feature_required, get_teaching_faculty_users
 from student_parent.models import StudentAcademicSession
-from super_admin.decorators import institute_admin_required, student_parent_required, teacher_required
+from super_admin.decorators import student_parent_required, teacher_required
 from super_admin.models import UserProfile
 
 from .forms import (
@@ -51,6 +72,8 @@ from .permissions import (
 from .selectors import (
     get_active_academic_year_for_institute,
     get_active_academic_year_for_request,
+    get_admin_academic_year_for_request,
+    get_assessment_analytics,
     get_assessment_subjects,
     get_assessment_subject_components,
     get_completion_summary,
@@ -816,88 +839,19 @@ def _get_admin_deleted_assessment(request, assessment_id):
     return get_object_or_404(_admin_deleted_assessment_queryset(request), pk=assessment_id)
 
 
-@institute_admin_required
+@feature_required("exams.setup", "exams.marks_entry", "exams.publish")
 def admin_assessment_list(request):
-    institute = _admin_institute(request)
-    assessments = _admin_assessment_queryset(request)
-    current_academic_year = get_active_academic_year_for_request(request)
-    batches = institute.batches.filter(is_active=True).select_related("academic_year").order_by("academic_year__start_date", "name") if institute else Batch.objects.none()
-
-    filter_batch = (request.GET.get("batch") or "").strip()
-    filter_status = (request.GET.get("status") or "").strip()
-    search_query = (request.GET.get("q") or "").strip()
-
-    if current_academic_year:
-        assessments = assessments.filter(academic_year=current_academic_year)
-        batches = batches.filter(academic_year=current_academic_year)
-
-    summary_queryset = assessments
-    summary = {
-        "total": summary_queryset.count(),
-        "draft": summary_queryset.filter(status=ReportCardAssessment.Status.DRAFT).count(),
-        "marks_entry_open": summary_queryset.filter(status=ReportCardAssessment.Status.MARKS_ENTRY_OPEN).count(),
-        "published": summary_queryset.filter(status=ReportCardAssessment.Status.PUBLISHED).count(),
-    }
-
-    if filter_batch:
-        assessments = assessments.filter(batch_id=filter_batch)
-    if filter_status in dict(ReportCardAssessment.Status.choices):
-        assessments = assessments.filter(status=filter_status)
-    if search_query:
-        assessments = assessments.filter(
-            Q(title__icontains=search_query)
-            | Q(batch_name_snapshot__icontains=search_query)
-            | Q(academic_year_name_snapshot__icontains=search_query)
-        )
-
-    grouped_assessments = []
-    grouped_by_key = {}
-    for assessment in assessments:
-        group_key = (
-            assessment.title,
-            assessment.academic_year_id,
-            assessment.assessment_date,
-            assessment.result_date,
-            assessment.status,
-            assessment.created_at.date(),
-        )
-        row = grouped_by_key.get(group_key)
-        if not row:
-            row = {
-                "assessment": assessment,
-                "batch_names": [],
-                "batch_count": 0,
-                "subject_count": 0,
-            }
-            grouped_by_key[group_key] = row
-            grouped_assessments.append(row)
-        batch_name = assessment.batch_name_snapshot or getattr(assessment.batch, "name", "")
-        if batch_name and batch_name not in row["batch_names"]:
-            row["batch_names"].append(batch_name)
-        row["batch_count"] = len(row["batch_names"])
-        row["subject_count"] += assessment.assessment_subjects.count()
-
     return render(
         request,
         "report_card/institute_admin/assessment_list.html",
-        {
-            "institute": institute,
-            "assessments": assessments,
-            "assessment_rows": grouped_assessments,
-            "batches": batches,
-            "filter_batch": filter_batch,
-            "filter_status": filter_status,
-            "search_query": search_query,
-            "status_choices": ReportCardAssessment.Status.choices,
-            "summary": summary,
-        },
+        build_admin_assessment_list_context(request),
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def admin_assessment_bin(request):
     institute = _admin_institute(request)
-    current_academic_year = get_active_academic_year_for_request(request)
+    current_academic_year = get_admin_academic_year_for_request(request)
     assessments = get_deleted_assessments_for_admin(institute, academic_year=current_academic_year)
     batches = (
         institute.batches.filter(is_active=True)
@@ -955,47 +909,12 @@ def admin_assessment_bin(request):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def admin_assessment_create(request):
-    institute = _admin_institute(request)
-    academic_year = get_active_academic_year_for_request(request)
-    form = ReportCardAssessmentForm(request.POST or None, institute=institute, academic_year=academic_year)
-    if request.method == "POST" and form.is_valid():
-        selected_batches = list(form.cleaned_data.get("batches") or [])
-        if not selected_batches:
-            selected_batches = [form.cleaned_data["batch"]]
-        try:
-            with transaction.atomic():
-                for batch in selected_batches:
-                    create_assessment(
-                        institute=form.effective_institute,
-                        academic_year=form.cleaned_data["academic_year"],
-                        batch=batch,
-                        title=form.cleaned_data["title"],
-                        assessment_date=form.cleaned_data.get("assessment_date"),
-                        result_date=form.cleaned_data.get("result_date"),
-                        created_by=request.user,
-                    )
-            messages.success(request, f"Report card assessment created for {len(selected_batches)} class(es).")
-            if _is_popup_request(request):
-                return _popup_close_response(reverse("report_card_admin:assessment_list"))
-            return redirect("report_card_admin:assessment_list")
-        except ValidationError as error:
-            _handle_validation_error(request, error)
-    return render(
-        request,
-        "report_card/institute_admin/assessment_form.html",
-        {
-            "form": form,
-            "page_title": "Create Report Card Assessment",
-            "cancel_url": "report_card_admin:assessment_list",
-            "academic_year": academic_year,
-            "is_popup": _is_popup_request(request),
-        },
-    )
+    return handle_admin_assessment_create(request)
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def admin_assessment_update(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     if not admin_can_manage_assessment(request.user, assessment):
@@ -1016,30 +935,14 @@ def admin_assessment_update(request, assessment_id):
         academic_year=assessment.academic_year,
     )
     if request.method != "POST":
-        sibling_assessments = ReportCardAssessment.objects.filter(
-            institute=original_group["institute"],
-            academic_year=original_group["academic_year"],
-            title=original_group["title"],
-            assessment_date=original_group["assessment_date"],
-            result_date=original_group["result_date"],
-            is_deleted=False,
-        )
+        sibling_assessments = sibling_assessments_queryset(assessment)
         form.fields["batches"].initial = list(sibling_assessments.values_list("batch_id", flat=True))
     if request.method == "POST" and form.is_valid():
         try:
             selected_batches = list(form.cleaned_data.get("batches") or [])
             if not selected_batches and form.cleaned_data.get("batch"):
                 selected_batches = [form.cleaned_data["batch"]]
-            sibling_assessments = list(
-                ReportCardAssessment.objects.filter(
-                    institute=original_group["institute"],
-                    academic_year=original_group["academic_year"],
-                    title=original_group["title"],
-                    assessment_date=original_group["assessment_date"],
-                    result_date=original_group["result_date"],
-                    is_deleted=False,
-                )
-            )
+            sibling_assessments = list(sibling_assessments_queryset(assessment))
             sibling_by_batch = {item.batch_id: item for item in sibling_assessments}
             selected_batch_ids = {batch.pk for batch in selected_batches}
             skipped_batches = [
@@ -1058,6 +961,7 @@ def admin_assessment_update(request, assessment_id):
                             academic_year=form.cleaned_data["academic_year"],
                             batch=batch,
                             title=form.cleaned_data["title"],
+                            notes=form.cleaned_data.get("notes", ""),
                             assessment_date=form.cleaned_data.get("assessment_date"),
                             result_date=form.cleaned_data.get("result_date"),
                         )
@@ -1068,7 +972,9 @@ def admin_assessment_update(request, assessment_id):
                             institute=form.effective_institute,
                             academic_year=form.cleaned_data["academic_year"],
                             batch=batch,
+                            exam_group=assessment.exam_group,
                             title=form.cleaned_data["title"],
+                            notes=form.cleaned_data.get("notes", ""),
                             assessment_date=form.cleaned_data.get("assessment_date"),
                             result_date=form.cleaned_data.get("result_date"),
                             created_by=request.user,
@@ -1101,7 +1007,7 @@ def admin_assessment_update(request, assessment_id):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def admin_assessment_delete(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     if not admin_can_manage_assessment(request.user, assessment):
@@ -1131,7 +1037,7 @@ def admin_assessment_delete(request, assessment_id):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 @require_POST
 def admin_assessment_restore(request, assessment_id):
     assessment = _get_admin_deleted_assessment(request, assessment_id)
@@ -1146,7 +1052,7 @@ def admin_assessment_restore(request, assessment_id):
     return redirect("report_card_admin:assessment_bin")
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def admin_assessment_permanent_delete(request, assessment_id):
     assessment = _get_admin_deleted_assessment(request, assessment_id)
     if not admin_can_manage_assessment(request.user, assessment):
@@ -1175,58 +1081,27 @@ def admin_assessment_permanent_delete(request, assessment_id):
     return redirect("report_card_admin:assessment_bin")
 
 
-@institute_admin_required
+@feature_required("exams.setup", "exams.marks_entry", "exams.publish")
 def admin_assessment_classes(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
-    class_assessments = (
-        ReportCardAssessment.objects.filter(
-            institute=assessment.institute,
-            academic_year=assessment.academic_year,
-            title=assessment.title,
-            assessment_date=assessment.assessment_date,
-            result_date=assessment.result_date,
-            is_deleted=False,
-        )
-        .select_related("academic_year", "batch")
-        .prefetch_related("assessment_subjects")
-        .order_by("batch__name", "id")
-    )
     return render(
         request,
         "report_card/institute_admin/assessment_classes.html",
-        {
-            "assessment": assessment,
-            "class_assessments": class_assessments,
-        },
+        build_admin_assessment_classes_context(request, assessment),
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup", "exams.marks_entry", "exams.publish")
 def admin_assessment_detail(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
-    subjects = list(get_assessment_subjects(assessment))
-    summary = get_completion_summary(assessment)
-    results = get_generated_results(assessment)
     return render(
         request,
         "report_card/institute_admin/assessment_detail.html",
-        {
-            "assessment": assessment,
-            "can_reopen_marks_entry": assessment.status in {
-                ReportCardAssessment.Status.MARKS_ENTRY_COMPLETED,
-                ReportCardAssessment.Status.GENERATED,
-                ReportCardAssessment.Status.PUBLISHED,
-                ReportCardAssessment.Status.LOCKED,
-            },
-            "can_close_marks_entry": _can_admin_close_marks_entry(request.user, assessment),
-            "subjects": subjects,
-            "summary": summary,
-            "results": results,
-        },
+        build_admin_assessment_detail_context(request, assessment),
     )
 
 
-@institute_admin_required
+@feature_required("exams.marks_entry", "exams.setup")
 def admin_completion_dashboard(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     subjects = list(get_assessment_subjects(assessment))
@@ -1328,7 +1203,7 @@ def admin_completion_dashboard(request, assessment_id):
     )
 
 
-@institute_admin_required
+@feature_required("exams.marks_entry", "exams.setup")
 def admin_marks_grid(request, assessment_id, assessment_subject_id):
     assessment = _get_admin_assessment(request, assessment_id)
     assessment_subject = _get_assessment_subject_or_404(assessment, assessment_subject_id)
@@ -1373,7 +1248,7 @@ def _admin_result_warning_messages(assessment):
     return warnings
 
 
-@institute_admin_required
+@feature_required("exams.publish")
 def admin_results_preview(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     results = get_generated_results(assessment)
@@ -1412,12 +1287,13 @@ def admin_results_preview(request, assessment_id):
             "results": results,
             "search_query": search_query,
             "summary": summary,
+            "analytics": get_assessment_analytics(assessment),
             "warning_messages": _admin_result_warning_messages(assessment),
         },
     )
 
 
-@institute_admin_required
+@feature_required("exams.publish")
 @require_POST
 def admin_generate_results(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1435,7 +1311,7 @@ def admin_generate_results(request, assessment_id):
     return redirect("report_card_admin:results_preview", assessment_id=assessment.pk)
 
 
-@institute_admin_required
+@feature_required("exams.publish")
 @require_POST
 def admin_publish_results(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1450,7 +1326,7 @@ def admin_publish_results(request, assessment_id):
     return redirect("report_card_admin:results_preview", assessment_id=assessment.pk)
 
 
-@institute_admin_required
+@feature_required("exams.publish")
 @require_POST
 def admin_lock_assessment(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1465,13 +1341,13 @@ def admin_lock_assessment(request, assessment_id):
     return redirect("report_card_admin:results_preview", assessment_id=assessment.pk)
 
 
-@institute_admin_required
+@feature_required("exams.publish")
 def admin_results_export(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     return consolidated_results_response(assessment)
 
 
-@institute_admin_required
+@feature_required("exams.publish")
 def admin_result_pdf_download(request, assessment_id, result_id):
     assessment = _get_admin_assessment(request, assessment_id)
     result = get_object_or_404(
@@ -1482,66 +1358,17 @@ def admin_result_pdf_download(request, assessment_id, result_id):
     return report_card_pdf_response(result)
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def admin_assessment_structure(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
-    subjects = list(get_assessment_subjects(assessment))
-    allocated_subject_ids = set(
-        ReportCardTeacherSubjectAllocation.objects.filter(
-            institute=assessment.institute,
-            academic_year=assessment.academic_year,
-            batch=assessment.batch,
-            subject__in=[subject.subject_id for subject in subjects],
-            is_active=True,
-        ).values_list("subject_id", flat=True)
-    )
-    unallocated_subjects = [
-        subject
-        for subject in subjects
-        if subject.subject_id not in allocated_subject_ids
-    ]
-    can_edit = admin_can_manage_assessment(request.user, assessment) and assessment.status in {
-        ReportCardAssessment.Status.DRAFT,
-        ReportCardAssessment.Status.STRUCTURE_READY,
-    }
-    can_open_marks = (
-        admin_can_manage_assessment(request.user, assessment)
-        and assessment.status == ReportCardAssessment.Status.STRUCTURE_READY
-        and bool(subjects)
-        and not unallocated_subjects
-    )
-    admin_warnings = []
-    if not subjects:
-        admin_warnings.append("Add at least one subject before opening marks entry.")
-    if unallocated_subjects:
-        names = ", ".join(subject.subject_name_snapshot for subject in unallocated_subjects)
-        admin_warnings.append(f"Teacher allocation is missing for: {names}. Assign teachers before opening marks entry.")
-    if subjects and assessment.status == ReportCardAssessment.Status.DRAFT:
-        admin_warnings.append("Save at least one subject to make the assessment structure ready.")
-    summary = {
-        "subject_count": len(subjects),
-        "total_marks": sum(subject.max_marks for subject in subjects if subject.include_in_total),
-        "included_subject_count": sum(1 for subject in subjects if subject.include_in_total),
-        "optional_subject_count": sum(1 for subject in subjects if subject.is_optional),
-    }
     return render(
         request,
         "report_card/teacher/assessment_structure.html",
-        {
-            "assessment": assessment,
-            "subjects": subjects,
-            "can_edit": can_edit,
-            "can_open_marks": can_open_marks,
-            "can_close_marks_entry": _can_admin_close_marks_entry(request.user, assessment),
-            "admin_warnings": admin_warnings,
-            "summary": summary,
-            "admin_mode": True,
-            "base_template": "institute_admin/base.html",
-        },
+        build_admin_assessment_structure_context(request, assessment),
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 @require_POST
 def admin_open_marks_entry(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1585,7 +1412,7 @@ def admin_open_marks_entry(request, assessment_id):
     return redirect("report_card_admin:assessment_structure", assessment_id=assessment.pk)
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 @require_POST
 def admin_reopen_marks_entry(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1604,7 +1431,7 @@ def admin_reopen_marks_entry(request, assessment_id):
     return redirect("report_card_admin:completion_dashboard", assessment_id=assessment.pk)
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 @require_POST
 def admin_close_marks_entry(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1627,7 +1454,7 @@ def admin_close_marks_entry(request, assessment_id):
     return redirect("report_card_admin:assessment_structure", assessment_id=assessment.pk)
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 @require_POST
 def admin_reopen_subject_marks_entry(request, assessment_id, assessment_subject_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1649,7 +1476,7 @@ def admin_reopen_subject_marks_entry(request, assessment_id, assessment_subject_
     return redirect("report_card_admin:marks_grid", assessment_id=assessment.pk, assessment_subject_id=assessment_subject.pk)
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def admin_assessment_subject_create(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     if not admin_can_manage_assessment(request.user, assessment):
@@ -1675,6 +1502,7 @@ def admin_assessment_subject_create(request, assessment_id):
                 form.cleaned_data["components"],
                 actor=request.user,
             )
+            sync_subject_inline_teachers(request, assessment, assessment_subject.subject)
             messages.success(request, "Assessment subject added.")
             return redirect("report_card_admin:assessment_structure", assessment_id=assessment.pk)
         except ValidationError as error:
@@ -1693,7 +1521,7 @@ def admin_assessment_subject_create(request, assessment_id):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def admin_assessment_subject_update(request, assessment_id, assessment_subject_id):
     assessment = _get_admin_assessment(request, assessment_id)
     assessment_subject = _get_assessment_subject_or_404(assessment, assessment_subject_id)
@@ -1724,6 +1552,7 @@ def admin_assessment_subject_update(request, assessment_id, assessment_subject_i
                 form.cleaned_data["components"],
                 actor=request.user,
             )
+            sync_subject_inline_teachers(request, assessment, assessment_subject.subject)
             messages.success(request, "Assessment subject updated.")
             return redirect("report_card_admin:assessment_structure", assessment_id=assessment.pk)
         except ValidationError as error:
@@ -1743,7 +1572,7 @@ def admin_assessment_subject_update(request, assessment_id, assessment_subject_i
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 @require_POST
 def admin_assessment_subject_delete(request, assessment_id, assessment_subject_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1760,28 +1589,28 @@ def admin_assessment_subject_delete(request, assessment_id, assessment_subject_i
     return redirect("report_card_admin:assessment_structure", assessment_id=assessment.pk)
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def allocation_list(request):
     institute = _admin_institute(request)
     allocations = (
         ReportCardTeacherSubjectAllocation.objects.filter(institute=institute)
         .select_related("academic_year", "batch", "subject", "teacher", "created_by")
+        .prefetch_related("batch__courses")
         .order_by("academic_year__start_date", "batch__name", "subject__name", "teacher__username")
     )
-    current_academic_year = get_active_academic_year_for_request(request)
+    current_academic_year = get_admin_academic_year_for_request(request)
+    courses = Course.objects.none()
     batches = Batch.objects.none()
     subjects = Subject.objects.none()
     teachers = User.objects.none()
     if institute:
-        batches = institute.batches.filter(is_active=True).select_related("academic_year").order_by("academic_year__start_date", "name")
+        courses = institute.courses.filter(is_active=True).order_by("name")
+        batches = institute.batches.filter(is_active=True).select_related("academic_year").prefetch_related("courses").order_by("academic_year__start_date", "name")
         subjects = institute.subjects.filter(is_active=True).select_related("academic_year").order_by("academic_year__start_date", "name")
-        teachers = User.objects.filter(
-            profile__institute=institute,
-            profile__role=UserProfile.Role.TEACHER,
-            is_active=True,
-        ).order_by("first_name", "last_name", "username")
+        teachers = get_teaching_faculty_users(institute)
 
     filter_teacher = (request.GET.get("teacher") or "").strip()
+    filter_course = (request.GET.get("course") or "").strip()
     filter_batch = (request.GET.get("batch") or "").strip()
     filter_subject = (request.GET.get("subject") or "").strip()
     filter_status = (request.GET.get("status") or "").strip()
@@ -1789,14 +1618,18 @@ def allocation_list(request):
 
     if current_academic_year:
         allocations = allocations.filter(academic_year=current_academic_year)
+        courses = courses.filter(academic_year=current_academic_year)
         batches = batches.filter(academic_year=current_academic_year)
         subjects = subjects.filter(academic_year=current_academic_year)
     else:
         allocations = allocations.none()
+        courses = courses.none()
         batches = batches.none()
         subjects = subjects.none()
     if filter_teacher:
         allocations = allocations.filter(teacher_id=filter_teacher)
+    if filter_course:
+        allocations = allocations.filter(batch__courses__id=filter_course)
     if filter_batch:
         allocations = allocations.filter(batch_id=filter_batch)
     if filter_subject:
@@ -1811,42 +1644,42 @@ def allocation_list(request):
             | Q(teacher__first_name__icontains=search_query)
             | Q(teacher__last_name__icontains=search_query)
             | Q(batch__name__icontains=search_query)
+            | Q(batch__courses__name__icontains=search_query)
             | Q(subject__name__icontains=search_query)
-        )
+        ).distinct()
 
     return render(
         request,
         "report_card/institute_admin/allocation_list.html",
         {
             "allocations": allocations,
+            "courses": courses,
             "batches": batches,
             "subjects": subjects,
             "teachers": teachers,
             "filter_teacher": filter_teacher,
+            "filter_course": filter_course,
             "filter_batch": filter_batch,
             "filter_subject": filter_subject,
             "filter_status": filter_status,
             "search_query": search_query,
             "institute": institute,
+            "academic_year": current_academic_year,
         },
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def allocation_create(request):
     institute = _admin_institute(request)
-    academic_year = get_active_academic_year_for_request(request)
+    academic_year = get_admin_academic_year_for_request(request)
     if not institute or not academic_year:
         messages.error(request, "Active academic year is required before creating teacher subject allocations.")
         return redirect("report_card_admin:allocation_list")
 
-    batches = Batch.objects.filter(institute=institute, academic_year=academic_year, is_active=True).order_by("name")
+    batches = Batch.objects.filter(institute=institute, academic_year=academic_year, is_active=True).prefetch_related("courses").order_by("name")
     subjects = Subject.objects.filter(institute=institute, academic_year=academic_year, is_active=True).order_by("name")
-    teachers = User.objects.filter(
-        profile__institute=institute,
-        profile__role=UserProfile.Role.TEACHER,
-        is_active=True,
-    ).order_by("first_name", "last_name", "username")
+    teachers = get_teaching_faculty_users(institute)
     existing_allocations = list(
         ReportCardTeacherSubjectAllocation.objects.filter(institute=institute, academic_year=academic_year)
         .select_related("batch", "subject", "teacher")
@@ -1895,7 +1728,7 @@ def allocation_create(request):
                 bulk_errors.append(f"Row {index}: selected teacher is not valid for this institute.")
                 continue
             if subject.pk in seen_subjects:
-                bulk_errors.append(f"Row {index}: {subject.name} is already added for this class.")
+                bulk_errors.append(f"Row {index}: {subject.name} is already added for this division.")
                 continue
             seen_subjects.add(subject.pk)
             cleaned_rows.append({"id": allocation_id, "subject": subject, "teacher": teacher})
@@ -1958,10 +1791,10 @@ def allocation_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def allocation_update(request, allocation_id):
     institute = _admin_institute(request)
-    academic_year = get_active_academic_year_for_request(request)
+    academic_year = get_admin_academic_year_for_request(request)
     allocation = get_object_or_404(
         ReportCardTeacherSubjectAllocation,
         pk=allocation_id,
@@ -1991,11 +1824,11 @@ def allocation_update(request, allocation_id):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 @require_POST
 def allocation_delete(request, allocation_id):
     institute = _admin_institute(request)
-    academic_year = get_active_academic_year_for_request(request)
+    academic_year = get_admin_academic_year_for_request(request)
     allocation = get_object_or_404(
         ReportCardTeacherSubjectAllocation,
         pk=allocation_id,
@@ -2007,10 +1840,10 @@ def allocation_delete(request, allocation_id):
     return redirect("report_card_admin:allocation_list")
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def grade_rule_list(request):
     institute = _admin_institute(request)
-    academic_year = get_active_academic_year_for_request(request)
+    academic_year = get_admin_academic_year_for_request(request)
     rules = (
         ReportCardGradeRule.objects.filter(institute=institute, academic_year=academic_year)
         .select_related("academic_year")
@@ -2036,10 +1869,10 @@ def grade_rule_list(request):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def grade_rule_create(request):
     institute = _admin_institute(request)
-    academic_year = get_active_academic_year_for_request(request)
+    academic_year = get_admin_academic_year_for_request(request)
     form = ReportCardGradeRuleForm(request.POST or None, institute=institute, academic_year=academic_year)
     if request.method == "POST" and form.is_valid():
         form.save()
@@ -2056,7 +1889,7 @@ def grade_rule_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def grade_rule_update(request, rule_id):
     institute = _admin_institute(request)
     rule = get_object_or_404(ReportCardGradeRule, pk=rule_id, institute=institute)
@@ -2077,7 +1910,7 @@ def grade_rule_update(request, rule_id):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 @require_POST
 def grade_rule_delete(request, rule_id):
     institute = _admin_institute(request)
@@ -2087,13 +1920,13 @@ def grade_rule_delete(request, rule_id):
     return redirect("report_card_admin:grade_rule_list")
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 @require_POST
 def grade_rule_create_defaults(request):
     institute = _admin_institute(request)
     scope = request.POST.get("scope") or "academic_year"
     academic_year_id = request.POST.get("academic_year_id") or ""
-    academic_year = get_active_academic_year_for_request(request)
+    academic_year = get_admin_academic_year_for_request(request)
     if scope == "academic_year" and academic_year_id:
         academic_year = get_object_or_404(AcademicYear, pk=academic_year_id, institute=institute)
 
@@ -2125,7 +1958,7 @@ def grade_rule_create_defaults(request):
     return redirect("report_card_admin:grade_rule_list")
 
 
-@institute_admin_required
+@feature_required("exams.publish")
 @require_POST
 def admin_unlock_assessment(request, assessment_id):
     institute = _admin_institute(request)

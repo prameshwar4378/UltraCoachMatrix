@@ -29,9 +29,9 @@
                 </div>
                 <p class="ucm-modal-subtitle">
                     {% if assessment %}
-                        Configure the class and report-card dates from institute admin.
+                        Update division selection and dates{% if academic_year %} for session {{ academic_year.name }}{% endif %}.
                     {% else %}
-                        Create one assessment for multiple classes/divisions in one step. Each class will receive its own marks-entry record.
+                        Create one exam across multiple divisions{% if academic_year %} in session {{ academic_year.name }}{% endif %} and auto-apply Class Blueprints.
                     {% endif %}
                 </p>
             </div>
@@ -96,10 +96,10 @@
 
                             <div class="ucm-field-group">
                                 <label class="ucm-field-label" for="{{ form.assessment_date.id_for_label }}">
-                                    {{ form.assessment_date.label }}<span class="ucm-req">*</span>
+                                    {{ form.assessment_date.label }}
                                 </label>
                                 {{ form.assessment_date }}
-                                <div class="ucm-field-help">Exam or assessment date.</div>
+                                <div class="ucm-field-help">Optional exam / assessment date.</div>
                                 {{ form.assessment_date.errors }}
                             </div>
 
@@ -113,6 +113,38 @@
                             </div>
                         </div>
                     </div>
+                    {% if not assessment %}
+                    <div class="ucm-field-group" style="grid-column: 1 / -1;">
+                        <label class="ucm-field-label" for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+                        {{ form.notes }}
+                    </div>
+                    <div class="ucm-field-group" style="grid-column: 1 / -1;">
+                        <div class="p-3 rounded-3 border bg-light">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <span class="fw-bold small text-uppercase text-primary"><i class="bi bi-magic me-1"></i>Quick Setup Automation</span>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="bpMatchSummary">Select division(s) to check Blueprints</span>
+                            </div>
+                            <div class="form-check form-switch mb-2">
+                                {{ form.auto_apply_blueprints }}
+                                <label class="form-check-label small fw-semibold" for="{{ form.auto_apply_blueprints.id_for_label }}">
+                                    Auto-apply each Class's Blueprint (subjects, marks columns, custom weightage &amp; default teachers)
+                                </label>
+                            </div>
+                            <div class="form-check form-switch mb-2">
+                                {{ form.auto_create_grade_rules }}
+                                <label class="form-check-label small fw-semibold" for="{{ form.auto_create_grade_rules.id_for_label }}">
+                                    Ensure standard grade rules exist if this year has none
+                                </label>
+                            </div>
+                            <div class="form-check form-switch mb-0">
+                                {{ form.open_immediately }}
+                                <label class="form-check-label small fw-semibold" for="{{ form.open_immediately.id_for_label }}">
+                                    Open marks entry immediately for divisions ready after blueprint apply
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
 
@@ -207,8 +239,23 @@
 
                     function renderSelectedBatches() {
                         const selected = getSelectedOptions();
+                        const bpMap = {{ batch_blueprints_json|default:"{}"|safe }};
+                        const bpSummaryEl = root.querySelector("#bpMatchSummary");
                         count.textContent = selected.length === 1 ? "1 selected" : selected.length + " selected";
                         list.innerHTML = "";
+
+                        if (bpSummaryEl) {
+                            if (!selected.length) {
+                                bpSummaryEl.textContent = "Select division(s) to check Blueprints";
+                                bpSummaryEl.className = "badge bg-primary-subtle text-primary border border-primary-subtle";
+                            } else {
+                                const matched = selected.filter(function (opt) { return Boolean(bpMap[String(opt.value)]); }).length;
+                                bpSummaryEl.textContent = matched + " / " + selected.length + " division(s) have Class Blueprint ready";
+                                bpSummaryEl.className = matched === selected.length
+                                    ? "badge bg-success-subtle text-success border border-success-subtle"
+                                    : "badge bg-warning-subtle text-warning border border-warning-subtle";
+                            }
+                        }
 
                         if (!selected.length) {
                             const empty = document.createElement("div");
@@ -231,6 +278,15 @@
 
                             const label = document.createElement("span");
                             label.textContent = option.textContent.trim();
+
+                            const bpInfo = bpMap[String(option.value)];
+                            if (bpInfo) {
+                                const bpBadge = document.createElement("span");
+                                bpBadge.className = "badge bg-success-subtle text-success border border-success-subtle ms-2";
+                                bpBadge.style.fontSize = "11px";
+                                bpBadge.textContent = "Blueprint: " + bpInfo.name + " (" + bpInfo.subject_count + " subj)";
+                                label.appendChild(bpBadge);
+                            }
 
                             const button = document.createElement("button");
                             button.className = "rc-selected-batch-remove";

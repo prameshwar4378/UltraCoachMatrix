@@ -4,641 +4,889 @@
 
 {% block content %}
 <style>
-    .reports-page {
-        --ink: #111827;
-        --muted: #6b7280;
-        --line: rgba(148, 163, 184, .28);
-        --panel: rgba(255,255,255,.88);
-        --soft: #f8fafc;
-        --royal: #312e81;
-        --royal-2: #4f46e5;
-        --blue: #2563eb;
-        --cyan: #0891b2;
-        --green: #16a34a;
-        --gold: #b7791f;
-
+    .rpt-page {
+        --rpt-ink: #0f172a;
+        --rpt-muted: #64748b;
+        --rpt-line: #e2e8f0;
+        --rpt-surface: #ffffff;
+        --rpt-soft: #f8fafc;
+        --rpt-primary: #312e81;
+        --rpt-accent: #2563eb;
+        --rpt-radius: 16px;
+        --rpt-shadow: 0 10px 28px rgba(15, 23, 42, 0.055);
         min-height: calc(100vh - 120px);
-        padding: 26px;
-        background:
-            radial-gradient(circle at 8% 8%, rgba(79,70,229,.15), transparent 30%),
-            radial-gradient(circle at 92% 18%, rgba(14,165,233,.14), transparent 28%),
-            linear-gradient(135deg, #f8fafc 0%, #eef2ff 48%, #f8fafc 100%);
-        color: var(--ink);
+        color: var(--rpt-ink);
+        padding-bottom: 36px;
     }
 
-    .reports-shell {
-        max-width: 1500px;
+    .rpt-page *,
+    .rpt-page *::before,
+    .rpt-page *::after {
+        box-sizing: border-box;
+    }
+
+    .rpt-shell {
+        max-width: 1460px;
         margin: 0 auto;
     }
 
-    .reports-hero {
+    /* Compact Studio Hero */
+    .rpt-hero {
         position: relative;
         overflow: hidden;
+        border-radius: 18px;
+        padding: 18px 24px;
+        margin-bottom: 16px;
+        background:
+            radial-gradient(circle at 92% 16%, rgba(56, 189, 248, 0.24), transparent 36%),
+            linear-gradient(135deg, #0f172a 0%, #1e1b4b 48%, #2563eb 100%);
+        box-shadow: 0 14px 32px rgba(30, 41, 59, 0.18);
+        color: #ffffff;
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
-        gap: 24px;
+        gap: 20px;
         align-items: center;
-        padding: 28px;
-        margin-bottom: 20px;
-        border: 1px solid rgba(255,255,255,.75);
-        border-radius: 26px;
-        background:
-            linear-gradient(135deg, rgba(255,255,255,.94), rgba(255,255,255,.72)),
-            linear-gradient(135deg, rgba(79,70,229,.12), rgba(14,165,233,.08));
-        box-shadow: 0 28px 70px rgba(30, 41, 59, .12);
-        backdrop-filter: blur(18px);
     }
 
-    .reports-hero::before {
+    .rpt-hero::after {
         content: "";
         position: absolute;
-        width: 300px;
-        height: 300px;
-        right: -120px;
-        top: -130px;
+        right: -50px;
+        bottom: -75px;
+        width: 210px;
+        height: 210px;
         border-radius: 50%;
-        background: radial-gradient(circle, rgba(79,70,229,.22), transparent 68%);
+        background: rgba(255, 255, 255, 0.07);
+        pointer-events: none;
     }
 
-    .reports-kicker {
+    .rpt-hero-main {
+        position: relative;
+        z-index: 1;
+        min-width: 0;
+    }
+
+    .rpt-kicker {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
-        padding: 8px 13px;
+        gap: 6px;
+        padding: 4px 10px;
         border-radius: 999px;
-        background: linear-gradient(135deg, #eef2ff, #e0f2fe);
-        color: var(--royal);
-        font-size: .75rem;
-        font-weight: 900;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(255, 255, 255, 0.12);
+        color: #e0e7ff;
+        font-size: 0.71rem;
+        font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: .07em;
-        border: 1px solid rgba(79,70,229,.16);
+        letter-spacing: 0.07em;
+        margin-bottom: 8px;
     }
 
-    .reports-title {
-        margin: 14px 0 8px;
-        font-size: clamp(1.8rem, 3vw, 2.65rem);
-        font-weight: 950;
-        letter-spacing: -.04em;
-        color: #0f172a;
-    }
-
-    .reports-title-row {
+    .rpt-title-row {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 10px;
         flex-wrap: wrap;
     }
 
-    .report-info-btn {
+    .rpt-title {
+        margin: 0;
+        font-size: clamp(1.3rem, 2.2vw, 1.78rem);
+        font-weight: 850;
+        letter-spacing: -0.025em;
+        color: #ffffff;
+    }
+
+    .rpt-info-btn {
         width: 26px;
         height: 26px;
-        border: 0;
-        padding: 0;
         border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.38);
+        background: rgba(255, 255, 255, 0.14);
+        color: #ffffff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         flex: 0 0 auto;
-        background: linear-gradient(135deg, #312e81, #2563eb);
-        color: #fff;
-        box-shadow: 0 5px 12px rgba(37, 99, 235, .2);
-        transition: transform .18s ease, box-shadow .18s ease;
+        font-size: 0.78rem;
+        cursor: pointer;
+        transition: 0.18s ease;
     }
 
-    .report-info-btn:hover,
-    .report-info-btn:focus {
-        color: #fff;
-        transform: translateY(-1px);
-        box-shadow: 0 7px 16px rgba(37, 99, 235, .28);
+    .rpt-info-btn:hover {
+        background: rgba(255, 255, 255, 0.28);
+        transform: scale(1.06);
     }
 
-    .report-info-btn i {
-        font-size: .78rem;
-        line-height: 1;
+    .rpt-subtitle {
+        margin: 5px 0 0;
+        max-width: 680px;
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 0.85rem;
+        line-height: 1.48;
     }
 
-    .reports-subtitle {
-        margin: 0;
-        max-width: 780px;
-        color: var(--muted);
-        line-height: 1.7;
-        font-size: .96rem;
-        font-weight: 600;
-    }
-
-    .hero-stats {
+    /* Fixed 4-in-a-row Hero Stats (no orphan 4th box) */
+    .rpt-hero-stats {
         position: relative;
         z-index: 1;
         display: grid;
-        grid-template-columns: repeat(3, 130px);
-        gap: 12px;
+        grid-template-columns: repeat(4, minmax(104px, 118px));
+        gap: 10px;
     }
 
-    .hero-stat {
-        padding: 17px 15px;
-        border-radius: 20px;
-        background: rgba(255,255,255,.8);
-        border: 1px solid rgba(226,232,240,.9);
-        box-shadow: 0 14px 35px rgba(15,23,42,.08);
+    .rpt-stat-box {
+        padding: 11px 12px;
+        border-radius: 13px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(10px);
     }
 
-    .hero-stat strong {
+    .rpt-stat-box strong {
         display: block;
-        font-size: 1.55rem;
-        font-weight: 950;
-        color: var(--royal);
-        line-height: 1;
+        font-size: 1.28rem;
+        font-weight: 850;
+        color: #ffffff;
+        line-height: 1.1;
     }
 
-    .hero-stat span {
+    .rpt-stat-box span {
         display: block;
-        margin-top: 7px;
-        color: var(--muted);
-        font-size: .72rem;
-        font-weight: 900;
+        margin-top: 4px;
+        font-size: 0.67rem;
+        font-weight: 750;
         text-transform: uppercase;
-        letter-spacing: .05em;
+        letter-spacing: 0.05em;
+        color: rgba(224, 231, 255, 0.88);
     }
 
-    .reports-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 370px;
-        gap: 20px;
-        align-items: start;
-    }
-
-    .report-section,
-    .filter-panel,
-    .saved-panel {
-        border-radius: 24px;
-        background: var(--panel);
-        border: 1px solid rgba(255,255,255,.8);
-        box-shadow: 0 22px 55px rgba(15,23,42,.09);
-        backdrop-filter: blur(18px);
-    }
-
-    .report-section {
-        padding: 20px;
-        margin-bottom: 20px;
-    }
-
-    .section-heading {
+    /* Toolbar */
+    .rpt-toolbar {
         display: flex;
+        align-items: center;
         justify-content: space-between;
-        align-items: center;
-        gap: 14px;
-        margin-bottom: 16px;
-        padding-bottom: 14px;
-        border-bottom: 1px solid rgba(226,232,240,.9);
-    }
-
-    .section-title {
-        margin: 0;
-        font-size: 1.1rem;
-        font-weight: 950;
-        color: #0f172a;
-    }
-
-    .section-count {
-        padding: 7px 11px;
-        border-radius: 999px;
-        background: #f1f5f9;
-        color: #475569;
-        font-size: .76rem;
-        font-weight: 900;
-        white-space: nowrap;
-    }
-
-    .report-card-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
-    }
-
-    .report-card {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        min-height: 310px;
-        overflow: hidden;
-        padding: 18px;
-        border-radius: 22px;
-        background: #ffffff;
-        border: 1px solid rgba(226,232,240,.9);
-        box-shadow: 0 15px 35px rgba(15,23,42,.06);
-        transition: .25s ease;
-    }
-
-    .report-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 24px 55px rgba(15,23,42,.12);
-        border-color: rgba(79,70,229,.25);
-    }
-
-    .report-card::before {
-        content: "";
-        position: absolute;
-        inset: 0 0 auto 0;
-        height: 5px;
-        background: linear-gradient(90deg, var(--royal-2), #38bdf8);
-    }
-
-    .accent-green .report-card::before { background: linear-gradient(90deg, #16a34a, #86efac); }
-    .accent-indigo .report-card::before { background: linear-gradient(90deg, #4f46e5, #818cf8); }
-    .accent-cyan .report-card::before { background: linear-gradient(90deg, #0891b2, #67e8f9); }
-
-    .report-card-top {
-        display: grid;
-        grid-template-columns: 48px minmax(0, 1fr) auto;
-        gap: 13px;
-        align-items: start;
-    }
-
-    .report-icon {
-        width: 48px;
-        height: 48px;
-        display: grid;
-        place-items: center;
-        border-radius: 16px;
-        color: #fff;
-        font-size: 1.25rem;
-        box-shadow: 0 12px 24px rgba(79,70,229,.22);
-    }
-
-    .accent-green .report-icon { background: linear-gradient(135deg, #16a34a, #22c55e); }
-    .accent-indigo .report-icon { background: linear-gradient(135deg, #312e81, #6366f1); }
-    .accent-cyan .report-icon { background: linear-gradient(135deg, #0e7490, #06b6d4); }
-
-    .report-title {
-        margin: 0;
-        color: #111827;
-        font-size: 1.02rem;
-        font-weight: 950;
-        line-height: 1.35;
-    }
-
-    .report-description {
-        margin: 7px 0 0;
-        color: var(--muted);
-        font-size: .86rem;
-        line-height: 1.55;
-        font-weight: 600;
-    }
-
-    .lifecycle-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        margin-top: 9px;
-        padding: 6px 10px;
-        border-radius: 999px;
-        color: #0f766e;
-        background: #f0fdfa;
-        border: 1px solid #99f6e4;
-        font-size: .72rem;
-        font-weight: 950;
-        white-space: nowrap;
-    }
-
-    .report-tag-row {
-        display: flex;
+        gap: 10px;
         flex-wrap: wrap;
-        gap: 7px;
+        padding: 10px 14px;
+        margin-bottom: 14px;
+        background: var(--rpt-surface);
+        border: 1px solid var(--rpt-line);
+        border-radius: 14px;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
     }
 
-    .export-badge {
+    .rpt-filter-pills {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+    }
+
+    .rpt-pill-btn {
+        border: 1px solid var(--rpt-line);
+        background: var(--rpt-soft);
+        color: #475569;
+        font-size: 0.77rem;
+        font-weight: 750;
+        padding: 6px 11px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: 0.16s ease;
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        margin-top: 9px;
-        padding: 6px 10px;
-        border-radius: 999px;
+        white-space: nowrap;
+    }
+
+    .rpt-pill-btn:hover {
+        border-color: #93c5fd;
         color: #1d4ed8;
         background: #eff6ff;
-        border: 1px solid #bfdbfe;
-        font-size: .72rem;
-        font-weight: 950;
-        white-space: nowrap;
     }
 
-    .priority-badge {
-        padding: 6px 10px;
-        border-radius: 999px;
-        font-size: .69rem;
-        font-weight: 950;
-        white-space: nowrap;
-        background: #fff7ed;
-        color: #9a3412;
-        border: 1px solid #fed7aa;
-    }
-
-    .report-block {
-        margin-top: 15px;
-    }
-
-    .block-label {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        color: #1e293b;
-        font-size: .74rem;
-        font-weight: 950;
-        text-transform: uppercase;
-        letter-spacing: .04em;
-    }
-
-    .chip-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 7px;
-        margin-top: 9px;
-    }
-
-    .filter-chip,
-    .output-chip {
-        border-radius: 999px;
-        padding: 7px 10px;
-        font-size: .76rem;
-        font-weight: 850;
-        line-height: 1.2;
-    }
-
-    .filter-chip {
-        color: #334155;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-    }
-
-    .output-chip {
-        color: #075985;
-        background: #f0f9ff;
-        border: 1px solid #bae6fd;
-    }
-
-    .report-actions {
-        display: flex;
-        gap: 9px;
-        margin-top: auto;
-        padding-top: 18px;
-    }
-
-    .report-action {
-        flex: 1;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        background: #fff;
-        color: #334155;
-        padding: 11px 12px;
-        font-size: .82rem;
-        font-weight: 950;
-        text-align: center;
-        text-decoration: none;
-        transition: .2s ease;
-    }
-
-    .report-action:hover {
-        background: #f8fafc;
-        transform: translateY(-1px);
-    }
-
-    .report-action.primary {
-        border: 0;
+    .rpt-pill-btn.is-active {
         background: linear-gradient(135deg, #312e81, #2563eb);
-        color: #fff;
-        box-shadow: 0 12px 25px rgba(37,99,235,.25);
+        border-color: transparent;
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
     }
 
-    .report-action:disabled {
-        opacity: .68;
-        cursor: not-allowed;
+    .rpt-pill-count {
+        font-size: 0.69rem;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.08);
+        color: inherit;
     }
 
-    .side-stack {
-        position: sticky;
-        top: 92px;
-        display: grid;
-        gap: 20px;
+    .rpt-pill-btn.is-active .rpt-pill-count {
+        background: rgba(255, 255, 255, 0.22);
     }
 
-    .filter-panel,
-    .saved-panel {
-        padding: 20px;
-    }
-
-    .panel-title {
-        margin: 0;
-        color: #0f172a;
-        font-size: 1.05rem;
-        font-weight: 950;
-    }
-
-    .panel-copy {
-        margin: 8px 0 17px;
-        color: var(--muted);
-        font-size: .86rem;
-        line-height: 1.6;
-        font-weight: 600;
-    }
-
-    .mock-form {
-        display: grid;
-        gap: 12px;
-    }
-
-    .mock-field {
-        display: grid;
-        gap: 6px;
-    }
-
-    .mock-field label {
-        color: #334155;
-        font-size: .75rem;
-        font-weight: 950;
-        text-transform: uppercase;
-        letter-spacing: .04em;
-    }
-
-    .mock-control {
-        height: 44px;
-        border-radius: 15px;
-        border: 1px solid #dbe3ef;
-        background: linear-gradient(135deg, #ffffff, #f8fafc);
-        color: #64748b;
+    .rpt-toolbar-right {
         display: flex;
         align-items: center;
-        padding: 0 13px;
-        font-size: .84rem;
-        font-weight: 750;
+        gap: 8px;
+        flex-wrap: wrap;
+        flex: 1;
+        justify-content: flex-end;
     }
 
-    .format-row {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 9px;
-        margin-top: 3px;
-    }
-
-    .format-pill {
-        height: 42px;
-        display: grid;
-        place-items: center;
-        border-radius: 14px;
-        border: 1px solid #dbe3ef;
-        background: #fff;
-        color: #334155;
-        font-size: .8rem;
-        font-weight: 950;
-    }
-
-    .saved-list {
-        display: grid;
-        gap: 13px;
-        max-height: 760px;
-        overflow-y: auto;
-        padding-right: 2px;
-    }
-
-    .saved-item {
+    .rpt-search-box {
         position: relative;
-        display: grid;
-        grid-template-columns: 34px minmax(0, 1fr);
-        gap: 12px;
-        align-items: start;
-        padding: 14px;
-        border-radius: 16px;
-        background:
-            linear-gradient(180deg, rgba(37, 99, 235, .045), rgba(255, 255, 255, 0) 42%),
-            #ffffff;
-        border: 1px solid #dbe3ef;
-        box-shadow: 0 14px 32px rgba(15, 23, 42, .07);
+        min-width: 210px;
+        flex: 1 1 220px;
+        max-width: 300px;
+    }
+
+    .rpt-search-box i {
+        position: absolute;
+        left: 11px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 0.84rem;
+        pointer-events: none;
+    }
+
+    .rpt-search-box input {
+        width: 100%;
+        height: 36px;
+        padding: 6px 12px 6px 32px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        background: #ffffff;
+        color: var(--rpt-ink);
+        font-size: 0.82rem;
+        outline: none;
+        transition: 0.16s ease;
+    }
+
+    .rpt-search-box input:focus {
+        border-color: var(--rpt-accent);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .rpt-ghost-btn {
+        height: 36px;
+        padding: 0 11px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.77rem;
+        font-weight: 750;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: 0.16s ease;
+    }
+
+    .rpt-ghost-btn:hover {
+        background: #f8fafc;
+        border-color: #94a3b8;
+    }
+
+    /* Collapsible Recent Generated Reports Dock */
+    .rpt-history-card {
+        background: var(--rpt-surface);
+        border: 1px solid var(--rpt-line);
+        border-radius: var(--rpt-radius);
+        box-shadow: var(--rpt-shadow);
+        margin-bottom: 16px;
         overflow: hidden;
     }
 
-    .saved-item::before {
-        content: "";
-        position: absolute;
-        inset: 0 auto 0 0;
-        width: 4px;
-        background: linear-gradient(180deg, #2563eb, #7c3aed);
-        opacity: .86;
+    .rpt-history-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 12px 16px;
+        background: linear-gradient(90deg, rgba(37, 99, 235, 0.04), rgba(255, 255, 255, 0));
     }
 
-    .saved-item > i {
+    .rpt-history-left {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-width: 0;
+        flex: 1 1 320px;
+        flex-wrap: wrap;
+    }
+
+    .rpt-history-ico {
         width: 34px;
         height: 34px;
+        flex: 0 0 34px;
+        border-radius: 10px;
+        background: #eef2ff;
+        color: #3730a3;
         display: grid;
         place-items: center;
-        border-radius: 11px;
-        background: #eef4ff;
-        color: #1d4ed8;
-        box-shadow: inset 0 0 0 1px rgba(37, 99, 235, .1);
+        font-size: 1rem;
     }
 
-    .saved-body {
-        min-width: 0;
-    }
-
-    .saved-title {
+    .rpt-history-title {
         margin: 0;
-        color: #0f172a;
-        font-size: .9rem;
-        line-height: 1.32;
-        font-weight: 950;
+        font-size: 0.94rem;
+        font-weight: 850;
+        color: var(--rpt-ink);
+        display: flex;
+        align-items: center;
+        gap: 7px;
     }
 
-    .saved-meta,
-    .saved-criteria {
+    .rpt-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.71rem;
+        font-weight: 800;
+        background: #eef2ff;
+        color: #3730a3;
+    }
+
+    .rpt-latest-preview {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        font-size: 0.76rem;
         color: #475569;
-        font-size: .76rem;
-        line-height: 1.45;
-        font-weight: 750;
+        max-width: 100%;
     }
 
-    .saved-meta {
-        margin-top: 5px;
-        color: #64748b;
-        font-size: .74rem;
+    .rpt-latest-preview strong {
+        color: var(--rpt-ink);
+        font-weight: 800;
     }
 
-    .saved-criteria {
+    .rpt-history-right {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+    }
+
+    .rpt-mini-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 10px;
+        border-radius: 8px;
+        font-size: 0.75rem;
+        font-weight: 800;
+        text-decoration: none;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: 0.15s ease;
+    }
+
+    .rpt-mini-btn:hover {
+        background: #f1f5f9;
+        color: var(--rpt-ink);
+    }
+
+    .rpt-mini-btn.is-primary {
+        border: 0;
+        background: linear-gradient(135deg, #312e81, #2563eb);
+        color: #ffffff;
+    }
+
+    .rpt-mini-btn.is-primary:hover {
+        opacity: 0.94;
+        color: #ffffff;
+    }
+
+    .rpt-mini-btn.is-toggle {
+        border-color: #c7d2fe;
+        background: #eef2ff;
+        color: #3730a3;
+    }
+
+    .rpt-history-body {
+        display: grid;
+        grid-template-rows: 0fr;
+        transition: grid-template-rows 0.24s ease;
+        border-top: 0 solid var(--rpt-line);
+    }
+
+    .rpt-history-card.is-expanded .rpt-history-body {
+        grid-template-rows: 1fr;
+        border-top-width: 1px;
+    }
+
+    .rpt-history-inner {
+        overflow: hidden;
+    }
+
+    .rpt-history-content {
+        padding: 14px 16px 16px;
+        background: #fafbff;
+    }
+
+    .rpt-history-note {
+        font-size: 0.78rem;
+        color: var(--rpt-muted);
+        margin: 0 0 10px;
+    }
+
+    .rpt-saved-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid var(--rpt-line);
+        border-radius: 12px;
+        background: #ffffff;
+    }
+
+    .rpt-saved-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0;
+    }
+
+    .rpt-saved-table thead th {
+        padding: 9px 12px;
+        background: #f8fafc;
+        border-bottom: 1px solid var(--rpt-line);
+        color: #475569;
+        font-size: 0.69rem;
+        font-weight: 850;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        white-space: nowrap;
+        text-align: left;
+    }
+
+    .rpt-saved-table thead th.text-end,
+    .rpt-saved-table tbody td.text-end {
+        text-align: right;
+    }
+
+    .rpt-saved-table tbody td {
+        padding: 10px 12px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+        font-size: 0.82rem;
+    }
+
+    .rpt-saved-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .rpt-saved-chips {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
-        margin-top: 9px;
+        gap: 5px;
     }
 
-    .saved-criteria span {
-        max-width: 100%;
+    .rpt-saved-chips span {
+        display: inline-block;
+        padding: 2px 8px;
         border-radius: 999px;
         background: #f1f5ff;
         border: 1px solid #e0e7ff;
-        color: #29338f;
-        padding: 5px 8px;
+        color: #3730a3;
+        font-size: 0.71rem;
+        font-weight: 700;
+        max-width: 240px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    .rpt-saved-empty {
+        padding: 16px;
+        border: 1px dashed #cbd5e1;
+        border-radius: 12px;
+        background: #ffffff;
+        color: var(--rpt-muted);
+        font-size: 0.82rem;
+        text-align: center;
+    }
+
+    /* Collapsible Group Sections */
+    .rpt-section {
+        background: var(--rpt-surface);
+        border: 1px solid var(--rpt-line);
+        border-radius: var(--rpt-radius);
+        box-shadow: var(--rpt-shadow);
+        margin-bottom: 16px;
+        overflow: hidden;
+    }
+
+    .rpt-section.is-filter-hidden {
+        display: none;
+    }
+
+    .rpt-section-head {
+        width: 100%;
+        border: 0;
+        background: #ffffff;
+        padding: 13px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        cursor: pointer;
+        text-align: left;
+        border-bottom: 1px solid var(--rpt-line);
+        transition: background-color 0.16s ease;
+    }
+
+    .rpt-section.is-collapsed .rpt-section-head {
+        border-bottom-color: transparent;
+    }
+
+    .rpt-section-head:hover {
+        background: #f8fafc;
+    }
+
+    .rpt-section-title-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .rpt-section-accent {
+        width: 4px;
+        height: 22px;
+        border-radius: 999px;
+        background: #2563eb;
+        flex-shrink: 0;
+    }
+
+    .accent-cyan .rpt-section-accent { background: linear-gradient(180deg, #0891b2, #22d3ee); }
+    .accent-green .rpt-section-accent { background: linear-gradient(180deg, #16a34a, #4ade80); }
+    .accent-indigo .rpt-section-accent { background: linear-gradient(180deg, #312e81, #6366f1); }
+
+    .rpt-section-title {
+        margin: 0;
+        font-size: 1.02rem;
         font-weight: 850;
+        color: var(--rpt-ink);
     }
 
-    .saved-actions {
+    .rpt-section-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+    }
+
+    .rpt-count-pill {
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 0.72rem;
+        font-weight: 800;
+    }
+
+    .rpt-chevron {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: #f1f5f9;
+        color: #475569;
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        margin-top: 13px;
+        place-items: center;
+        transition: transform 0.2s ease;
     }
 
-    .saved-action {
+    .rpt-section.is-collapsed .rpt-chevron {
+        transform: rotate(-90deg);
+    }
+
+    .rpt-section-collapse {
+        display: grid;
+        grid-template-rows: 1fr;
+        transition: grid-template-rows 0.22s ease;
+    }
+
+    .rpt-section.is-collapsed .rpt-section-collapse {
+        grid-template-rows: 0fr;
+    }
+
+    .rpt-section-inner {
+        overflow: hidden;
+    }
+
+    .rpt-card-grid {
+        padding: 16px 18px 18px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        background: #fafcff;
+    }
+
+    .rpt-card-grid.is-single {
+        grid-template-columns: 1fr;
+    }
+
+    /* Report Cards */
+    .rpt-card {
+        position: relative;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 15px;
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow: hidden;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .rpt-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 14px 28px rgba(15, 23, 42, 0.08);
+        border-color: #cbd5e1;
+    }
+
+    .rpt-card.is-filter-hidden {
+        display: none;
+    }
+
+    .rpt-card::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 4px;
+        background: linear-gradient(90deg, #312e81, #38bdf8);
+    }
+
+    .accent-green .rpt-card::before { background: linear-gradient(90deg, #16a34a, #4ade80); }
+    .accent-indigo .rpt-card::before { background: linear-gradient(90deg, #312e81, #6366f1); }
+    .accent-cyan .rpt-card::before { background: linear-gradient(90deg, #0891b2, #38bdf8); }
+
+    /* Single-card sections expand cleanly side-by-side horizontally so zero space is wasted */
+    .rpt-card-grid.is-single .rpt-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+        gap: 18px;
+        align-items: center;
+    }
+
+    .rpt-card-lead {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .rpt-card-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .rpt-card-ident {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .rpt-card-icon {
+        width: 44px;
+        height: 44px;
+        flex: 0 0 44px;
+        border-radius: 13px;
+        display: grid;
+        place-items: center;
+        color: #ffffff;
+        font-size: 1.18rem;
+        box-shadow: 0 8px 16px rgba(15, 23, 42, 0.14);
+    }
+
+    .accent-green .rpt-card-icon { background: linear-gradient(135deg, #16a34a, #22c55e); }
+    .accent-indigo .rpt-card-icon { background: linear-gradient(135deg, #312e81, #4f46e5); }
+    .accent-cyan .rpt-card-icon { background: linear-gradient(135deg, #0e7490, #06b6d4); }
+
+    .rpt-card-title {
+        margin: 0;
+        font-size: 1.02rem;
+        font-weight: 850;
+        color: var(--rpt-ink);
+        line-height: 1.3;
+    }
+
+    .rpt-card-tags {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 5px;
+    }
+
+    .rpt-tag-life {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.69rem;
+        font-weight: 800;
+        color: #0f766e;
+        background: #f0fdfa;
+        border: 1px solid #99f6e4;
+    }
+
+    .rpt-tag-export {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.69rem;
+        font-weight: 800;
+        color: #1d4ed8;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+    }
+
+    .rpt-priority-badge {
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 0.68rem;
+        font-weight: 850;
+        background: #fff7ed;
+        color: #9a3412;
+        border: 1px solid #fed7aa;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .rpt-card-desc {
+        margin: 0;
+        color: var(--rpt-muted);
+        font-size: 0.83rem;
+        line-height: 1.5;
+    }
+
+    /* Structured Compact Specs */
+    .rpt-card-specs {
+        display: grid;
+        gap: 9px;
+        min-width: 0;
+    }
+
+    .rpt-spec-box {
+        padding: 9px 11px;
+        border-radius: 11px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+    }
+
+    .rpt-spec-label {
+        font-size: 0.68rem;
+        font-weight: 850;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #475569;
+        margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .rpt-chip-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+
+    .rpt-chip {
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        line-height: 1.25;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        color: #334155;
+    }
+
+    .rpt-chip.is-output {
+        background: #f0f9ff;
+        border-color: #bae6fd;
+        color: #0369a1;
+    }
+
+    .rpt-card-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: auto;
+        padding-top: 4px;
+    }
+
+    .rpt-card-grid.is-single .rpt-card-actions {
+        margin-top: 4px;
+    }
+
+    .rpt-btn-generate {
+        width: 100%;
+        min-height: 40px;
+        border: 0;
+        border-radius: 11px;
+        padding: 9px 16px;
+        background: linear-gradient(135deg, #312e81, #2563eb);
+        color: #ffffff;
+        font-size: 0.84rem;
+        font-weight: 800;
+        text-decoration: none;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
-        min-height: 38px;
-        border-radius: 11px;
-        background: #f8fafc;
-        border: 1px solid #dbe3ef;
-        color: #334155;
-        text-decoration: none;
-        font-size: .78rem;
-        font-weight: 950;
-        transition: .2s ease;
+        gap: 7px;
+        box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
     }
 
-    .saved-action i {
-        width: auto;
-        height: auto;
-        display: inline-flex;
-        place-items: initial;
-        border-radius: 0;
-        background: transparent;
-        color: inherit;
-        box-shadow: none;
-        font-size: .9rem;
-    }
-
-    .saved-action:hover {
-        background: #eef2ff;
-        color: #1e293b;
+    .rpt-btn-generate:hover {
         transform: translateY(-1px);
+        box-shadow: 0 12px 22px rgba(37, 99, 235, 0.28);
+        color: #ffffff;
     }
 
-    .saved-action.primary {
-        border: 0;
-        background: linear-gradient(135deg, #312e81, #2563eb);
-        color: #fff;
+    .rpt-btn-generate:disabled {
+        opacity: 0.62;
+        cursor: not-allowed;
+        box-shadow: none;
     }
 
-    .saved-empty {
+    .rpt-catalog-empty {
+        display: none;
+        padding: 28px 18px;
+        border-radius: var(--rpt-radius);
+        background: #ffffff;
         border: 1px dashed #cbd5e1;
-        border-radius: 17px;
-        padding: 16px;
-        color: #64748b;
-        background: #f8fafc;
-        font-size: .84rem;
-        line-height: 1.55;
-        font-weight: 750;
+        text-align: center;
+        color: var(--rpt-muted);
     }
 
+    .rpt-catalog-empty.show {
+        display: block;
+    }
+
+    /* Info Modal */
     .feature-info-modal,
     .feature-info-modal .modal-content,
     .feature-info-modal .modal-title,
@@ -650,56 +898,57 @@
 
     .feature-info-modal .modal-content {
         border: 0;
-        border-radius: 24px;
+        border-radius: 20px;
         overflow: hidden;
-        box-shadow: 0 26px 70px rgba(49, 46, 129, .24);
+        box-shadow: 0 26px 70px rgba(49, 46, 129, 0.24);
     }
 
     .feature-info-modal .modal-header {
-        background: linear-gradient(135deg, #312e81, #2563eb);
-        color: #fff;
+        background: linear-gradient(135deg, #1e1b4b, #2563eb);
+        color: #ffffff;
         border-bottom: 0;
-        padding: 16px 22px;
+        padding: 15px 22px;
     }
 
     .feature-info-modal .modal-title {
-        font-weight: 850;
-        letter-spacing: 0; color: #ffffff; }
+        font-weight: 800;
+        color: #ffffff;
+    }
 
     .feature-info-modal .modal-body {
         background: #f8fbff;
-        padding: 24px;
+        padding: 22px;
     }
 
     .feature-info-modal .nav-pills {
         gap: 8px;
-        margin-bottom: 18px;
+        margin-bottom: 16px;
     }
 
     .feature-info-modal .nav-pills .nav-link {
         border-radius: 999px;
         color: #312e81;
         background: #eef2ff;
-        font-weight: 850;
-        padding: 8px 14px;
+        font-weight: 800;
+        padding: 7px 14px;
     }
 
     .feature-info-modal .nav-pills .nav-link.active {
         background: linear-gradient(135deg, #312e81, #2563eb);
-        color: #fff;
+        color: #ffffff;
     }
 
     .feature-info-panel {
-        background: #fff;
-        border: 1px solid rgba(79, 70, 229, .16);
-        border-radius: 18px;
-        padding: 20px;
+        background: #ffffff;
+        border: 1px solid rgba(79, 70, 229, 0.16);
+        border-radius: 16px;
+        padding: 18px;
     }
 
     .feature-info-panel p {
         color: #334155;
-        line-height: 1.65;
-        margin-bottom: 14px;
+        line-height: 1.62;
+        margin-bottom: 12px;
     }
 
     .feature-info-panel ul {
@@ -709,92 +958,147 @@
     }
 
     .feature-info-panel li {
-        margin-bottom: 10px;
-        line-height: 1.55;
+        margin-bottom: 9px;
+        line-height: 1.5;
     }
 
     .feature-info-note {
-        margin-top: 16px;
-        border-radius: 16px;
-        border: 1px solid rgba(37, 99, 235, .18);
+        margin-top: 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.18);
         background: #eef6ff;
         color: #1e3a8a;
-        padding: 14px 16px;
-        font-weight: 750;
-        line-height: 1.55;
+        padding: 12px 14px;
+        font-weight: 700;
+        line-height: 1.5;
     }
 
     .feature-info-modal .modal-footer {
-        border-top: 1px solid rgba(79, 70, 229, .12);
-        background: #fff;
+        border-top: 1px solid rgba(79, 70, 229, 0.12);
+        background: #ffffff;
     }
 
     .feature-info-close {
         border: 0;
-        border-radius: 12px;
+        border-radius: 10px;
         background: linear-gradient(135deg, #312e81, #2563eb);
-        color: #fff;
-        font-weight: 850;
-        padding: 10px 18px;
+        color: #ffffff;
+        font-weight: 800;
+        padding: 8px 16px;
     }
 
-    .feature-info-close:hover,
-    .feature-info-close:focus {
-        color: #fff;
-        opacity: .94;
-    }
-
-    @media (max-width: 1199px) {
-        .reports-grid,
-        .reports-hero {
+    /* Responsive Breakpoints */
+    @media (max-width: 1120px) {
+        .rpt-hero {
             grid-template-columns: 1fr;
         }
 
-        .side-stack {
-            position: static;
+        .rpt-hero-stats {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+
+        .rpt-card-grid.is-single .rpt-card {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 900px) {
+        .rpt-card-grid {
+            grid-template-columns: 1fr;
         }
     }
 
     @media (max-width: 767px) {
-        .reports-page {
-            padding: 14px;
+        .rpt-hero {
+            padding: 16px;
+            border-radius: 14px;
         }
 
-        .reports-hero {
-            padding: 20px;
-            border-radius: 22px;
+        .rpt-hero-stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
-        .hero-stats,
-        .report-card-grid {
-            grid-template-columns: 1fr;
+        .rpt-toolbar-right {
+            width: 100%;
+            justify-content: stretch;
         }
 
-        .report-card-top {
-            grid-template-columns: 44px minmax(0, 1fr);
+        .rpt-search-box {
+            max-width: none;
+            flex: 1 1 100%;
         }
 
-        .priority-badge {
-            grid-column: 2;
-            justify-self: start;
+        .rpt-card-grid {
+            padding: 12px;
         }
 
-        .section-heading {
-            align-items: flex-start;
-            flex-direction: column;
+        .rpt-saved-table-wrap {
+            border: 0;
+            background: transparent;
+            overflow: visible;
+        }
+
+        .rpt-saved-table thead {
+            display: none;
+        }
+
+        .rpt-saved-table,
+        .rpt-saved-table tbody,
+        .rpt-saved-table tr,
+        .rpt-saved-table td {
+            display: block;
+            width: 100%;
+        }
+
+        .rpt-saved-table tbody tr {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+        }
+
+        .rpt-saved-table tbody td {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 6px 0;
+            border-bottom: 1px dashed #e2e8f0;
+            text-align: right !important;
+        }
+
+        .rpt-saved-table tbody td:first-child {
+            text-align: left !important;
+            display: block;
+        }
+
+        .rpt-saved-table tbody td:last-child {
+            border-bottom: 0;
+        }
+
+        .rpt-saved-table tbody td:not(:first-child)::before {
+            content: attr(data-label);
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: var(--rpt-muted);
+            text-align: left;
+            flex-shrink: 0;
         }
     }
 </style>
 
-<main id="main" class="main reports-page">
-    <div class="reports-shell">
-        <section class="reports-hero">
-            <div>
-                <span class="reports-kicker"><i class="bi bi-bar-chart"></i> Report Center</span>
-                <div class="reports-title-row">
-                    <h1 class="reports-title">Premium Report Management Dashboard</h1>
+<main id="main" class="main rpt-page">
+    <div class="rpt-shell">
+        <!-- Compact Executive Hero -->
+        <section class="rpt-hero">
+            <div class="rpt-hero-main">
+                <span class="rpt-kicker"><i class="bi bi-bar-chart-fill"></i> Report Center</span>
+                <div class="rpt-title-row">
+                    <h1 class="rpt-title">Premium Report Management Dashboard</h1>
                     <button type="button"
-                            class="report-info-btn"
+                            class="rpt-info-btn"
                             data-bs-toggle="modal"
                             data-bs-target="#premiumReportFeatureInfoModal"
                             aria-label="Premium Report Management Dashboard information"
@@ -802,145 +1106,286 @@
                         <i class="bi bi-info-lg"></i>
                     </button>
                 </div>
-                <p class="reports-subtitle">
-                    Manage finance, fee, student and academic reports from one clean workspace. Generate reports, configure filters, export files and track saved reports with a modern professional layout.
+                <p class="rpt-subtitle">
+                    Generate finance, fee, admission, and retention reports from one structured workspace. Filter categories, review saved history, and export spreadsheets fast.
                 </p>
             </div>
 
-            <div class="hero-stats">
-                <div class="hero-stat">
+            <div class="rpt-hero-stats">
+                <div class="rpt-stat-box">
                     <strong>{{ report_count }}</strong>
                     <span>Total Reports</span>
                 </div>
-                <div class="hero-stat">
-                    <strong>3</strong>
+                <div class="rpt-stat-box">
+                    <strong>{{ report_sections|length }}</strong>
                     <span>Report Groups</span>
                 </div>
-                <div class="hero-stat">
+                <div class="rpt-stat-box">
                     <strong>{{ connected_report_count }}</strong>
                     <span>Active Reports</span>
                 </div>
-                <div class="hero-stat">
+                <div class="rpt-stat-box">
                     <strong>Excel</strong>
                     <span>Export Ready</span>
                 </div>
             </div>
         </section>
 
-        <div class="reports-grid">
-            <div>
+        <!-- Category Filter & Quick Search Toolbar -->
+        <div class="rpt-toolbar">
+            <div class="rpt-filter-pills" id="rptGroupPills">
+                <button type="button" class="rpt-pill-btn is-active" data-group-filter="all">
+                    All Groups <span class="rpt-pill-count">{{ report_count }}</span>
+                </button>
                 {% for section in report_sections %}
-                <section class="report-section accent-{{ section.accent }}">
-                    <div class="section-heading">
-                        <h2 class="section-title">{{ section.group }} Reports</h2>
-                        <span class="section-count">{{ section.reports|length }} report{{ section.reports|length|pluralize }}</span>
-                    </div>
-
-                    <div class="report-card-grid">
-                        {% for report in section.reports %}
-                        <article class="report-card">
-                            <div class="report-card-top">
-                                <div class="report-icon"><i class="bi {{ report.icon }}"></i></div>
-
-                                <div>
-                                    <h3 class="report-title">{{ report.title }}</h3>
-                                    <div class="report-tag-row">
-                                    {% if report.lifecycle_label %}
-                                        <span class="lifecycle-badge">
-                                            <i class="bi bi-diagram-3"></i> {{ report.lifecycle_label }}
-                                        </span>
-                                    {% endif %}
-                                    {% if report.export_label %}
-                                        <span class="export-badge">
-                                            <i class="bi bi-file-earmark-spreadsheet"></i> {{ report.export_label }}
-                                        </span>
-                                    {% endif %}
-                                    </div>
-                                    <p class="report-description">{{ report.description }}</p>
-                                </div>
-
-                                <span class="priority-badge">{{ report.priority }}</span>
-                            </div>
-
-                            <div class="report-block">
-                                <div class="block-label"><i class="bi bi-funnel"></i> Filters</div>
-                                <div class="chip-list">
-                                    {% for filter in report.filters %}
-                                    <span class="filter-chip">{{ filter }}</span>
-                                    {% endfor %}
-                                </div>
-                            </div>
-
-                            <div class="report-block">
-                                <div class="block-label"><i class="bi bi-table"></i> Output</div>
-                                <div class="chip-list">
-                                    {% for output in report.outputs %}
-                                    <span class="output-chip">{{ output }}</span>
-                                    {% endfor %}
-                                </div>
-                            </div>
-
-                            <div class="report-actions">
-                                {% if report.url %}
-                                <a href="{{ report.url }}" class="report-action primary">
-                                    <i class="bi bi-play-fill"></i> Generate
-                                </a>
-                                {% else %}
-                                <button type="button" class="report-action primary" disabled>
-                                    <i class="bi bi-hourglass"></i> Planned
-                                </button>
-                                {% endif %}
-                            </div>
-                        </article>
-                        {% endfor %}
-                    </div>
-                </section>
+                    <button type="button" class="rpt-pill-btn" data-group-filter="{{ section.group|slugify }}">
+                        {{ section.group }} <span class="rpt-pill-count">{{ section.reports|length }}</span>
+                    </button>
                 {% endfor %}
             </div>
 
-            <aside class="side-stack">
-                <section class="saved-panel">
-                    <h2 class="panel-title">Generated Reports</h2>
-                    <p class="panel-copy">
-                        Latest 10 generated report criteria are saved here. Open a report to review live data, or export Excel using the same filters.
-                    </p>
+            <div class="rpt-toolbar-right">
+                <div class="rpt-search-box">
+                    <i class="bi bi-search"></i>
+                    <input type="search" id="rptSearchInput" placeholder="Search report, filter or column..." autocomplete="off">
+                </div>
+                <button type="button" class="rpt-ghost-btn" id="rptExpandAllBtn">
+                    <i class="bi bi-arrows-expand"></i> Expand All
+                </button>
+                <button type="button" class="rpt-ghost-btn" id="rptCollapseAllBtn">
+                    <i class="bi bi-arrows-collapse"></i> Collapse All
+                </button>
+            </div>
+        </div>
 
-                    <div class="saved-list">
-                        {% for item in generated_reports %}
-                        <div class="saved-item">
-                            <i class="bi bi-clock-history"></i>
-                            <div class="saved-body">
-                                <h3 class="saved-title">{{ item.title }}</h3>
-                                <div class="saved-meta">
-                                    {{ item.last_generated_at|date:"d M Y, h:i A" }} by {{ item.generated_by }}
-                                    {% if item.generation_count > 1 %} - {{ item.generation_count }} runs{% endif %}
-                                </div>
-                                <div class="saved-criteria">
-                                    {% for criteria in item.criteria_summary %}
-                                    <span title="{{ criteria }}">{{ criteria }}</span>
-                                    {% endfor %}
-                                    {% if item.extra_criteria_count %}
-                                    <span>+{{ item.extra_criteria_count }} more</span>
+        <!-- Collapsible Generated Reports Panel (Saves Full Sidebar Width!) -->
+        <section class="rpt-history-card" id="generatedReportsSection">
+            <div class="rpt-history-bar">
+                <div class="rpt-history-left">
+                    <div class="rpt-history-ico"><i class="bi bi-clock-history"></i></div>
+                    <div>
+                        <h2 class="rpt-history-title">
+                            Generated Reports
+                            <span class="rpt-badge">{{ generated_reports|length }} saved</span>
+                        </h2>
+                    </div>
+                    {% if generated_reports %}
+                        {% with latest=generated_reports.0 %}
+                        <div class="rpt-latest-preview d-none d-md-inline-flex">
+                            <span>Latest:</span>
+                            <strong>{{ latest.title }}</strong>
+                            <span>· {{ latest.last_generated_at|date:"d M, h:i A" }}</span>
+                        </div>
+                        {% endwith %}
+                    {% endif %}
+                </div>
+
+                <div class="rpt-history-right">
+                    {% if generated_reports %}
+                        {% with latest=generated_reports.0 %}
+                        <a href="{{ latest.open_url }}" class="rpt-mini-btn is-primary">
+                            <i class="bi bi-box-arrow-up-right"></i> Open Latest
+                        </a>
+                        <a href="{{ latest.export_url }}" class="rpt-mini-btn">
+                            <i class="bi bi-file-earmark-excel text-success"></i> Excel
+                        </a>
+                        {% endwith %}
+                    {% endif %}
+                    <button type="button"
+                            class="rpt-mini-btn is-toggle"
+                            id="toggleGeneratedReportsBtn"
+                            aria-expanded="false"
+                            aria-controls="generatedReportsBody">
+                        <i class="bi bi-chevron-down" id="toggleGeneratedReportsIcon"></i>
+                        <span id="toggleGeneratedReportsLabel">
+                            {% if generated_reports %}Show History ({{ generated_reports|length }}){% else %}View History{% endif %}
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="rpt-history-body" id="generatedReportsBody">
+                <div class="rpt-history-inner">
+                    <div class="rpt-history-content">
+                        <p class="rpt-history-note">
+                            Latest 10 generated report criteria are saved here. Re-open any report for live data or download Excel with the exact saved filters.
+                        </p>
+
+                        {% if generated_reports %}
+                            <div class="rpt-saved-table-wrap">
+                                <table class="rpt-saved-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Report Name</th>
+                                            <th>Saved Criteria</th>
+                                            <th>Generated</th>
+                                            <th class="text-end">Quick Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for item in generated_reports %}
+                                            <tr>
+                                                <td data-label="Report">
+                                                    <div class="fw-bold text-dark">{{ item.title }}</div>
+                                                    {% if item.generation_count > 1 %}
+                                                        <span class="badge bg-light text-secondary border mt-1">{{ item.generation_count }} runs</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td data-label="Criteria">
+                                                    <div class="rpt-saved-chips">
+                                                        {% for criteria in item.criteria_summary %}
+                                                            <span title="{{ criteria }}">{{ criteria }}</span>
+                                                        {% endfor %}
+                                                        {% if item.extra_criteria_count %}
+                                                            <span>+{{ item.extra_criteria_count }} more</span>
+                                                        {% endif %}
+                                                    </div>
+                                                </td>
+                                                <td data-label="Generated">
+                                                    <div class="small fw-semibold text-dark">{{ item.last_generated_at|date:"d M Y, h:i A" }}</div>
+                                                    <div class="small text-muted">by {{ item.generated_by }}</div>
+                                                </td>
+                                                <td class="text-end" data-label="Actions">
+                                                    <div class="d-inline-flex gap-2">
+                                                        <a href="{{ item.open_url }}" class="rpt-mini-btn is-primary">
+                                                            <i class="bi bi-box-arrow-up-right"></i> Open
+                                                        </a>
+                                                        <a href="{{ item.export_url }}" class="rpt-mini-btn">
+                                                            <i class="bi bi-file-earmark-excel text-success"></i> Excel
+                                                        </a>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="rpt-saved-empty">
+                                No generated reports yet. Open any report from the cards below, apply filters, and it will appear here for quick regeneration.
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Full-Width Collapsible Report Catalog Sections -->
+        <div id="rptCatalogContainer">
+            {% for section in report_sections %}
+            <section class="rpt-section accent-{{ section.accent }}"
+                     data-group-slug="{{ section.group|slugify }}"
+                     data-rpt-section="true">
+                <button type="button"
+                        class="rpt-section-head"
+                        aria-expanded="true"
+                        onclick="toggleReportSection(this)">
+                    <span class="rpt-section-title-group">
+                        <span class="rpt-section-accent"></span>
+                        <h2 class="rpt-section-title">{{ section.group }} Reports</h2>
+                    </span>
+                    <span class="rpt-section-right">
+                        <span class="rpt-count-pill">{{ section.reports|length }} report{{ section.reports|length|pluralize }}</span>
+                        <span class="rpt-chevron"><i class="bi bi-chevron-down"></i></span>
+                    </span>
+                </button>
+
+                <div class="rpt-section-collapse">
+                    <div class="rpt-section-inner">
+                        <div class="rpt-card-grid {% if section.reports|length == 1 %}is-single{% endif %}">
+                            {% for report in section.reports %}
+                            <article class="rpt-card"
+                                     data-rpt-card="true"
+                                     data-search-text="{{ report.title|lower }} {{ report.description|lower }} {{ report.filters|join:' '|lower }} {{ report.outputs|join:' '|lower }} {{ section.group|lower }}">
+                                <div class="rpt-card-lead">
+                                    <div class="rpt-card-top">
+                                        <div class="rpt-card-ident">
+                                            <div class="rpt-card-icon"><i class="bi {{ report.icon }}"></i></div>
+                                            <div>
+                                                <h3 class="rpt-card-title">{{ report.title }}</h3>
+                                                <div class="rpt-card-tags">
+                                                    {% if report.lifecycle_label %}
+                                                        <span class="rpt-tag-life">
+                                                            <i class="bi bi-diagram-3"></i> {{ report.lifecycle_label }}
+                                                        </span>
+                                                    {% endif %}
+                                                    {% if report.export_label %}
+                                                        <span class="rpt-tag-export">
+                                                            <i class="bi bi-file-earmark-spreadsheet"></i> {{ report.export_label }}
+                                                        </span>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <span class="rpt-priority-badge">{{ report.priority }}</span>
+                                    </div>
+
+                                    <p class="rpt-card-desc">{{ report.description }}</p>
+
+                                    {% if section.reports|length == 1 %}
+                                    <div class="rpt-card-actions">
+                                        {% if report.url %}
+                                            <a href="{{ report.url }}" class="rpt-btn-generate">
+                                                <i class="bi bi-play-fill"></i> Generate
+                                            </a>
+                                        {% else %}
+                                            <button type="button" class="rpt-btn-generate" disabled>
+                                                <i class="bi bi-hourglass"></i> Planned
+                                            </button>
+                                        {% endif %}
+                                    </div>
                                     {% endif %}
                                 </div>
-                                <div class="saved-actions">
-                                    <a href="{{ item.open_url }}" class="saved-action primary">
-                                        <i class="bi bi-box-arrow-up-right"></i> Open
-                                    </a>
-                                    <a href="{{ item.export_url }}" class="saved-action">
-                                        <i class="bi bi-file-earmark-excel"></i> Excel
-                                    </a>
+
+                                <div class="rpt-card-specs">
+                                    <div class="rpt-spec-box">
+                                        <div class="rpt-spec-label"><i class="bi bi-funnel"></i> Filters</div>
+                                        <div class="rpt-chip-wrap">
+                                            {% for filter in report.filters %}
+                                                <span class="rpt-chip">{{ filter }}</span>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+
+                                    <div class="rpt-spec-box">
+                                        <div class="rpt-spec-label"><i class="bi bi-table"></i> Output</div>
+                                        <div class="rpt-chip-wrap">
+                                            {% for output in report.outputs %}
+                                                <span class="rpt-chip is-output">{{ output }}</span>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+
+                                    {% if section.reports|length > 1 %}
+                                    <div class="rpt-card-actions">
+                                        {% if report.url %}
+                                            <a href="{{ report.url }}" class="rpt-btn-generate">
+                                                <i class="bi bi-play-fill"></i> Generate
+                                            </a>
+                                        {% else %}
+                                            <button type="button" class="rpt-btn-generate" disabled>
+                                                <i class="bi bi-hourglass"></i> Planned
+                                            </button>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
                                 </div>
-                            </div>
+                            </article>
+                            {% endfor %}
                         </div>
-                        {% empty %}
-                        <div class="saved-empty">
-                            No generated reports yet. Open any report from the cards, apply filters, and it will appear here for quick regeneration.
-                        </div>
-                        {% endfor %}
                     </div>
-                </section>
-            </aside>
+                </div>
+            </section>
+            {% endfor %}
+
+            <div class="rpt-catalog-empty" id="rptCatalogEmptyState">
+                <i class="bi bi-search fs-3 d-block mb-2 text-primary"></i>
+                <div class="fw-bold text-dark">No reports match your search or selected group</div>
+                <div class="small mt-1 mb-3">Try clearing your search term or switching back to All Groups.</div>
+                <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="resetReportFilters()">
+                    Reset Filters
+                </button>
+            </div>
         </div>
     </div>
 </main>
@@ -971,11 +1416,11 @@
                     <div class="tab-pane fade show active feature-info-panel" id="premium-report-info-english" role="tabpanel" aria-labelledby="premium-report-info-english-tab">
                         <p>The Premium Report Management Dashboard brings finance, fee, student, and academic reports into one place so institute staff can quickly choose the right report and understand what each output will contain.</p>
                         <ul>
-                            <li><strong>Report groups</strong> separate reports by purpose, such as finance, student records, and academic performance.</li>
+                            <li><strong>Report groups</strong> separate reports by purpose and can be expanded, collapsed, or filtered using the group tabs.</li>
                             <li><strong>Filters</strong> show which inputs will be needed before generating a report, including dates, class, division, student, and status.</li>
                             <li><strong>Output chips</strong> show the important columns or summaries expected in each generated report.</li>
                             <li><strong>Generate</strong> opens reports that are already connected, while Planned marks reports that are not active yet.</li>
-                            <li><strong>Saved reports</strong> will be used to track generated files and make repeated report access easier.</li>
+                            <li><strong>Generated Reports</strong> lets you expand recent saved runs anytime without taking extra side space.</li>
                         </ul>
                         <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: always check the selected date range, class, division, and student filters before exporting a report for official use.</div>
                     </div>
@@ -986,8 +1431,8 @@
                             <li><strong>Report groups</strong> reports त्यांच्या उपयोगानुसार वेगळे करतात, जसे finance, student records आणि academic performance.</li>
                             <li><strong>Filters</strong> report generate करण्यापूर्वी लागणारी माहिती दाखवतात, जसे date range, class, division, student आणि status.</li>
                             <li><strong>Output chips</strong> generated report मध्ये कोणते महत्त्वाचे columns किंवा summary दिसणार आहे ते दाखवतात.</li>
-                            <li><strong>Generate</strong> आधीच जोडलेले reports open करते, तर Coming Soon हे अजून active नसलेल्या planned reports साठी दाखवले जाते.</li>
-                            <li><strong>Saved reports</strong> generated files track करण्यासाठी आणि ते reports पुन्हा सहज access करण्यासाठी वापरले जातील.</li>
+                            <li><strong>Generate</strong> आधीच जोडलेले reports open करते, तर Planned हे अजून active नसलेल्या reports साठी दाखवले जाते.</li>
+                            <li><strong>Generated Reports</strong> मधून अलीकडील saved reports गरजेनुसार expand करून पुन्हा open किंवा Excel export करता येतात.</li>
                         </ul>
                         <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: official use साठी report export करण्यापूर्वी selected date range, class, division आणि student filters नक्की तपासा.</div>
                     </div>
@@ -998,8 +1443,8 @@
                             <li><strong>Report groups</strong> reports को उनके उपयोग के अनुसार अलग रखते हैं, जैसे finance, student records और academic performance.</li>
                             <li><strong>Filters</strong> report generate करने से पहले जरूरी जानकारी दिखाते हैं, जैसे date range, class, division, student और status.</li>
                             <li><strong>Output chips</strong> generated report में आने वाले important columns या summary दिखाते हैं.</li>
-                            <li><strong>Generate</strong> पहले से connected reports open करता है, जबकि Coming Soon उन planned reports के लिए दिखता है जो अभी active नहीं हैं.</li>
-                            <li><strong>Saved reports</strong> generated files को track करने और उन्हीं reports को दोबारा आसानी से access करने के लिए उपयोग होंगे.</li>
+                            <li><strong>Generate</strong> पहले से connected reports open करता है, जबकि Planned उन reports के लिए दिखता है जो अभी active नहीं हैं.</li>
+                            <li><strong>Generated Reports</strong> जरूरत पड़ने पर expand करके हाल ही में बने saved reports को दोबारा open या Excel export करने देता है.</li>
                         </ul>
                         <div class="feature-info-note"><i class="bi bi-shield-check me-1"></i> Important: official use के लिए report export करने से पहले selected date range, class, division और student filters जरूर check करें.</div>
                     </div>
@@ -1013,4 +1458,150 @@
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+    "use strict";
+
+    var HISTORY_STORAGE_KEY = "ucm.reports.historyExpanded";
+    var historyCard = document.getElementById("generatedReportsSection");
+    var toggleHistoryBtn = document.getElementById("toggleGeneratedReportsBtn");
+    var toggleHistoryIcon = document.getElementById("toggleGeneratedReportsIcon");
+    var toggleHistoryLabel = document.getElementById("toggleGeneratedReportsLabel");
+    var initialHistoryLabel = toggleHistoryLabel ? toggleHistoryLabel.textContent.trim() : "Show History";
+
+    function setHistoryExpanded(expanded, persist) {
+        if (!historyCard || !toggleHistoryBtn) return;
+        historyCard.classList.toggle("is-expanded", expanded);
+        toggleHistoryBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
+        if (toggleHistoryIcon) {
+            toggleHistoryIcon.className = expanded ? "bi bi-chevron-up" : "bi bi-chevron-down";
+        }
+        if (toggleHistoryLabel) {
+            toggleHistoryLabel.textContent = expanded ? "Collapse" : initialHistoryLabel;
+        }
+        if (persist) {
+            try {
+                window.sessionStorage.setItem(HISTORY_STORAGE_KEY, expanded ? "1" : "0");
+            } catch (e) {}
+        }
+    }
+
+    if (toggleHistoryBtn) {
+        toggleHistoryBtn.addEventListener("click", function () {
+            var nextState = !historyCard.classList.contains("is-expanded");
+            setHistoryExpanded(nextState, true);
+        });
+    }
+
+    try {
+        if (window.sessionStorage.getItem(HISTORY_STORAGE_KEY) === "1") {
+            setHistoryExpanded(true, false);
+        }
+    } catch (e) {}
+
+    window.toggleReportSection = function (headBtn) {
+        var section = headBtn ? headBtn.closest("[data-rpt-section='true']") : null;
+        if (!section) return;
+        var collapsed = section.classList.toggle("is-collapsed");
+        headBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    };
+
+    var expandAllBtn = document.getElementById("rptExpandAllBtn");
+    var collapseAllBtn = document.getElementById("rptCollapseAllBtn");
+    var allSections = Array.prototype.slice.call(document.querySelectorAll("[data-rpt-section='true']"));
+
+    if (expandAllBtn) {
+        expandAllBtn.addEventListener("click", function () {
+            allSections.forEach(function (sec) {
+                sec.classList.remove("is-collapsed");
+                var btn = sec.querySelector(".rpt-section-head");
+                if (btn) btn.setAttribute("aria-expanded", "true");
+            });
+        });
+    }
+
+    if (collapseAllBtn) {
+        collapseAllBtn.addEventListener("click", function () {
+            allSections.forEach(function (sec) {
+                sec.classList.add("is-collapsed");
+                var btn = sec.querySelector(".rpt-section-head");
+                if (btn) btn.setAttribute("aria-expanded", "false");
+            });
+        });
+    }
+
+    var state = {
+        group: "all",
+        query: ""
+    };
+
+    var groupPills = Array.prototype.slice.call(document.querySelectorAll("#rptGroupPills [data-group-filter]"));
+    var searchInput = document.getElementById("rptSearchInput");
+    var emptyState = document.getElementById("rptCatalogEmptyState");
+
+    function applyReportFilters() {
+        var visibleSectionCount = 0;
+
+        allSections.forEach(function (section) {
+            var groupSlug = section.getAttribute("data-group-slug") || "";
+            var groupMatches = state.group === "all" || groupSlug === state.group;
+            var cards = Array.prototype.slice.call(section.querySelectorAll("[data-rpt-card='true']"));
+            var visibleCards = 0;
+
+            cards.forEach(function (card) {
+                var text = card.getAttribute("data-search-text") || "";
+                var cardMatches = groupMatches && (!state.query || text.indexOf(state.query) !== -1);
+                card.classList.toggle("is-filter-hidden", !cardMatches);
+                if (cardMatches) {
+                    visibleCards += 1;
+                }
+            });
+
+            var showSection = groupMatches && visibleCards > 0;
+            section.classList.toggle("is-filter-hidden", !showSection);
+            if (showSection) {
+                visibleSectionCount += 1;
+                if (state.query) {
+                    section.classList.remove("is-collapsed");
+                    var headBtn = section.querySelector(".rpt-section-head");
+                    if (headBtn) headBtn.setAttribute("aria-expanded", "true");
+                }
+            }
+        });
+
+        if (emptyState) {
+            emptyState.classList.toggle("show", visibleSectionCount === 0);
+        }
+    }
+
+    groupPills.forEach(function (pill) {
+        pill.addEventListener("click", function () {
+            groupPills.forEach(function (b) {
+                b.classList.remove("is-active");
+            });
+            pill.classList.add("is-active");
+            state.group = pill.getAttribute("data-group-filter") || "all";
+            applyReportFilters();
+        });
+    });
+
+    if (searchInput) {
+        searchInput.addEventListener("input", function () {
+            state.query = (searchInput.value || "").trim().toLowerCase();
+            applyReportFilters();
+        });
+    }
+
+    window.resetReportFilters = function () {
+        state.group = "all";
+        state.query = "";
+        if (searchInput) searchInput.value = "";
+        groupPills.forEach(function (b) {
+            b.classList.toggle("is-active", b.getAttribute("data-group-filter") === "all");
+        });
+        applyReportFilters();
+    };
+})();
+</script>
 {% endblock content %}

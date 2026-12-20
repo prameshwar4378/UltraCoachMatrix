@@ -281,10 +281,36 @@
                 config.placeholderValue = placeholderText;
             }
 
-            new Choices(select, config);
+            select._ucmChoices = new Choices(select, config);
             select.dataset.searchReady = "true";
             applyChoiceVisualTokens(select, visualTokens);
+            if (select.disabled) {
+                select._ucmChoices.disable();
+            }
         });
+    };
+
+    window.syncSearchableDropdown = function (select) {
+        if (!select || !select._ucmChoices) return;
+        var choicesInstance = select._ucmChoices;
+        var items = Array.from(select.options)
+            .filter(function (opt) { return !opt.hidden; })
+            .map(function (opt) {
+                return {
+                    value: opt.value,
+                    label: opt.textContent || opt.label || "",
+                    selected: Boolean(opt.selected),
+                    disabled: Boolean(opt.disabled),
+                    placeholder: opt.value === ""
+                };
+            });
+        choicesInstance.clearStore();
+        choicesInstance.setChoices(items, "value", "label", true);
+        if (select.disabled) {
+            choicesInstance.disable();
+        } else {
+            choicesInstance.enable();
+        }
     };
 
     document.addEventListener("DOMContentLoaded", function () {

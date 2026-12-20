@@ -1,0 +1,1105 @@
+{% comment %}Shared Subject, Component, Weightage & Teacher Matrix Builder.
+Context expected: teachers_list, initial_rows, matrix_mode ("blueprint" | "assessment"), json_input_id, form_id, matrix_readonly (optional bool), quick_add_url (optional), academic_year (optional).
+{% endcomment %}
+{{ teachers_list|json_script:"rcMatrixTeachers" }}
+{{ initial_rows|json_script:"rcMatrixInitialRows" }}
+
+<style>
+    .rc-matrix-toolbar {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        margin-bottom: 14px;
+    }
+    .rc-matrix-toolbar-top {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .rc-matrix-toolbar-bottom {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 10px;
+        border-top: 1px dashed #cbd5e1;
+    }
+    .rc-matrix-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    .rc-matrix-search-wrap {
+        position: relative;
+        flex: 1 1 200px;
+        max-width: 260px;
+    }
+    .rc-matrix-search-wrap > i {
+        position: absolute;
+        left: 11px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #64748b;
+        pointer-events: none;
+        font-size: 0.85rem;
+    }
+    .rc-matrix-search-wrap > input {
+        padding-left: 32px !important;
+        min-height: 36px;
+    }
+    .rc-preset-group-inline {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: stretch !important;
+        flex: 0 1 auto;
+        width: auto !important;
+        max-width: 100%;
+    }
+    .rc-preset-group-inline > select.form-select {
+        width: auto !important;
+        min-width: 190px;
+        max-width: 260px;
+        flex: 1 1 auto;
+        min-height: 36px;
+        border-top-right-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+    }
+    .rc-preset-group-inline > button {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        min-height: 36px;
+        border-top-left-radius: 0 !important;
+        border-bottom-left-radius: 0 !important;
+        margin-left: -1px;
+    }
+    .rc-matrix-filter-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+    }
+    .rc-matrix-filter-btn {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #475569;
+        border-radius: 999px;
+        padding: 4px 11px;
+        font-size: 0.76rem;
+        font-weight: 750;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+    .rc-matrix-filter-btn.is-active {
+        background: #5b21b6;
+        border-color: #5b21b6;
+        color: #ffffff;
+    }
+    .rc-quick-add-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-radius: 14px;
+        margin-bottom: 14px;
+    }
+    .rc-quick-add-form-row {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 8px;
+        align-items: center;
+        flex: 1 1 300px;
+        max-width: 480px;
+    }
+    .rc-matrix-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+    }
+    .rc-stat-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 750;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        color: #334155;
+        white-space: nowrap;
+    }
+    .rc-stat-pill.is-violet { background: #ede9fe; border-color: #c4b5fd; color: #5b21b6; }
+    .rc-stat-pill.is-emerald { background: #d1fae5; border-color: #a7f3d0; color: #065f46; }
+    .rc-matrix-table-wrap {
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        overflow-x: auto;
+        background: #ffffff;
+    }
+    .rc-matrix-table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 980px;
+    }
+    .rc-matrix-table th {
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 0.72rem;
+        font-weight: 850;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 11px 12px;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+        text-align: left;
+    }
+    .rc-matrix-table td {
+        padding: 11px 12px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+        font-size: 0.84rem;
+    }
+    .rc-matrix-row.is-unchecked {
+        opacity: 0.62;
+        background: #fafafa;
+    }
+    .rc-matrix-row.is-checked {
+        background: #ffffff;
+    }
+    .rc-comp-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 8px;
+        border-radius: 8px;
+        background: #f5f3ff;
+        border: 1px solid #ddd6fe;
+        color: #5b21b6;
+        font-size: 0.74rem;
+        font-weight: 650;
+        margin: 2px 4px 2px 0;
+    }
+    .rc-weight-badge {
+        display: inline-block;
+        font-size: 0.66rem;
+        font-weight: 750;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: #fef3c7;
+        color: #92400e;
+        margin-top: 3px;
+    }
+    .rc-weight-share {
+        display: block;
+        font-size: 0.7rem;
+        color: #64748b;
+        margin-top: 2px;
+        font-weight: 650;
+    }
+    .rc-order-btns {
+        display: inline-flex;
+        gap: 3px;
+    }
+    .rc-order-btns button {
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .rc-teacher-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-bottom: 4px;
+    }
+    .rc-teacher-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1d4ed8;
+        font-size: 0.74rem;
+        font-weight: 650;
+    }
+    .rc-teacher-chip button {
+        border: 0;
+        background: transparent;
+        color: #1e40af;
+        padding: 0;
+        line-height: 1;
+        cursor: pointer;
+        font-weight: 800;
+    }
+    .rc-col-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.56);
+        backdrop-filter: blur(4px);
+        z-index: 1080;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 14px;
+    }
+    .rc-col-modal-backdrop.is-open { display: flex; }
+    .rc-col-modal {
+        width: 100%;
+        max-width: 640px;
+        max-height: 92dvh;
+        display: flex;
+        flex-direction: column;
+        background: #ffffff;
+        border-radius: 18px;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+        overflow: hidden;
+    }
+    .rc-col-modal-header {
+        background: linear-gradient(135deg, #5b21b6 0%, #6d28d9 100%);
+        color: #ffffff;
+        padding: 16px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex: 0 0 auto;
+    }
+    .rc-col-modal-body { padding: 18px 20px; overflow-y: auto; flex: 1 1 auto; }
+    .rc-col-modal-footer {
+        padding: 14px 20px;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex: 0 0 auto;
+    }
+    @media (max-width: 991.98px) {
+        .rc-matrix-search-wrap { max-width: none; width: 100%; flex: 1 1 100%; }
+        .rc-preset-group-inline { width: 100% !important; flex: 1 1 100%; }
+        .rc-preset-group-inline > select.form-select { max-width: none; }
+        .rc-quick-add-form-row { flex-wrap: wrap; max-width: none; width: 100%; }
+
+        .rc-matrix-table-wrap { border: 0; background: transparent; overflow: visible; }
+        .rc-matrix-table { min-width: 0; display: block; }
+        .rc-matrix-table thead { display: none; }
+        .rc-matrix-table tbody { display: grid; gap: 12px; }
+        .rc-matrix-table tr.rc-matrix-row {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            background: #ffffff !important;
+            border: 1px solid #cbd5e1;
+            border-radius: 16px;
+            padding: 14px;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+        }
+        .rc-matrix-table tr.rc-matrix-row.is-unchecked {
+            opacity: 0.78;
+            background: #f8fafc !important;
+        }
+        .rc-matrix-table td {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 0 !important;
+            border: 0 !important;
+        }
+        .rc-matrix-table td::before {
+            content: attr(data-label);
+            font-size: 0.68rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+        }
+        .rc-matrix-table td.rc-td-check { grid-column: 1 / 2; flex-direction: row; align-items: center; gap: 8px; }
+        .rc-matrix-table td.rc-td-order { grid-column: 2 / 3; align-items: flex-end; }
+        .rc-matrix-table td.rc-td-subject { grid-column: 1 / -1; padding-bottom: 6px !important; border-bottom: 1px dashed #e2e8f0 !important; }
+        .rc-matrix-table td.rc-td-cols { grid-column: 1 / -1; }
+        .rc-matrix-table td.rc-td-teacher { grid-column: 1 / -1; }
+        .rc-matrix-table td.rc-td-flags { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 16px; align-items: center; padding-top: 6px !important; border-top: 1px dashed #e2e8f0 !important; }
+        .rc-matrix-table td.rc-td-flags::before { display: none; }
+        .rc-matrix-table td[colspan] { grid-column: 1 / -1; display: block; text-align: center; }
+        .rc-matrix-table td[colspan]::before { display: none; }
+    }
+    @media (max-width: 575.98px) {
+        .rc-matrix-table tr.rc-matrix-row { grid-template-columns: 1fr; }
+        .rc-matrix-table td.rc-td-check,
+        .rc-matrix-table td.rc-td-order { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; }
+        .rc-col-modal-footer { flex-direction: column; align-items: stretch; }
+        .rc-col-modal-footer > .d-flex { width: 100%; }
+        .rc-col-modal-footer > .d-flex > button { flex: 1 1 50%; }
+    }
+</style>
+
+<div id="rcMatrixApp"
+     data-mode="{{ matrix_mode }}"
+     data-json-input="{{ json_input_id }}"
+     data-form-id="{{ form_id }}"
+     data-readonly="{% if matrix_readonly %}true{% else %}false{% endif %}"
+     data-quick-add-url="{{ quick_add_url|default:'' }}"
+     data-academic-year-id="{{ academic_year.pk|default:'' }}">
+
+    <div class="rc-matrix-toolbar{% if not initial_rows %} d-none{% endif %}" id="rcMatrixToolbarWrap">
+        <div class="rc-matrix-toolbar-top">
+            <div class="rc-matrix-actions" id="rcMatrixToolbarActions">
+                <div class="rc-matrix-search-wrap">
+                    <i class="bi bi-search"></i>
+                    <input type="search" id="rcMatrixSearch" name="rc_subject_filter" autocomplete="off" class="form-control form-control-sm" placeholder="Search subjects...">
+                </div>
+                {% if not matrix_readonly %}
+                <button type="button" class="btn btn-sm btn-outline-primary rc-btn" id="rcSelectAllBtn">
+                    <i class="bi bi-check2-all"></i> Check All
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary rc-btn" id="rcClearAllBtn">
+                    Uncheck All
+                </button>
+                <div class="rc-preset-group-inline">
+                    <select id="rcBulkPresetSelect" data-searchable="false" class="form-select form-select-sm" aria-label="Apply marks preset to checked subjects">
+                        <option value="">Apply preset to checked...</option>
+                        <option value="single_100">Single Exam (100)</option>
+                        <option value="single_50">Single Exam (50)</option>
+                        <option value="th_oral">Theory 80 + Oral 20 (100)</option>
+                        <option value="th_prac">Theory 70 + Practical 30 (100)</option>
+                        <option value="th_nb_proj">Theory 80 + Notebook 10 + Project 10</option>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-primary" id="rcApplyBulkPresetBtn">Apply</button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="rc-matrix-toolbar-bottom">
+            <div class="rc-matrix-filter-pills" id="rcMatrixFilterPills">
+                <button type="button" class="rc-matrix-filter-btn is-active" data-rc-filter="all">All Subjects</button>
+                <button type="button" class="rc-matrix-filter-btn" data-rc-filter="selected">Checked Only</button>
+                {% if matrix_mode != "blueprint" %}
+                <button type="button" class="rc-matrix-filter-btn" data-rc-filter="unassigned">Missing Teacher</button>
+                {% endif %}
+            </div>
+            <div class="rc-matrix-stats">
+                <span class="rc-stat-pill is-violet"><i class="bi bi-book"></i> <span id="rcSelectedCount">0</span> Selected</span>
+                <span class="rc-stat-pill"><i class="bi bi-award"></i> Total Marks: <span id="rcTotalMarks">0</span></span>
+                <span class="rc-stat-pill is-emerald" title="Weightage controls each subject's share of total class percentage."><i class="bi bi-percent"></i> Total Weightage: <span id="rcTotalWeightage">0</span></span>
+            </div>
+        </div>
+    </div>
+
+    {% if not matrix_readonly and quick_add_url and academic_year %}
+    <div class="rc-quick-add-bar" id="rcQuickAddBar">
+        <div class="small">
+            <strong class="text-dark"><i class="bi bi-plus-circle-dotted text-warning me-1"></i>Need another subject in {{ academic_year.name }}?</strong>
+            <span class="text-muted ms-1">Add it directly without leaving this page.</span>
+        </div>
+        <div class="rc-quick-add-form-row">
+            <input type="text" id="rcQuickSubjectInput" autocomplete="off" class="form-control form-control-sm" placeholder="e.g., Hindi, Mathematics, Drawing">
+            <button type="button" class="btn btn-sm btn-warning fw-bold text-nowrap" id="rcQuickAddSubjectBtn">
+                <i class="bi bi-plus-lg"></i> Add Subject
+            </button>
+        </div>
+    </div>
+    {% endif %}
+
+    <div id="rcMatrixAlert" class="alert alert-danger py-2 px-3 d-none mb-3"></div>
+
+    <div class="rc-matrix-table-wrap{% if not initial_rows %} d-none{% endif %}" id="rcMatrixTableWrap">
+        <table class="rc-matrix-table">
+            <thead>
+                <tr>
+                    <th style="width: 44px;">Use</th>
+                    <th style="width: 72px;">Order</th>
+                    <th style="min-width: 160px;">Subject</th>
+                    <th style="min-width: 240px;">Marks Columns &amp; Preset</th>
+                    <th style="width: 85px;">Max Marks</th>
+                    <th style="width: 92px;">Pass Marks</th>
+                    <th style="width: 120px;">
+                        Weightage
+                        <i class="bi bi-info-circle text-muted ms-1" title="Default matches Max Marks. Set e.g. 50 or 25 to give a subject custom % share"></i>
+                    </th>
+                    <th style="min-width: 215px;">
+                        {% if matrix_mode == 'blueprint' %}Default Teacher{% else %}Assigned Teacher(s){% endif %}
+                    </th>
+                    <th style="width: 125px;">Flags</th>
+                </tr>
+            </thead>
+            <tbody id="rcMatrixTbody"></tbody>
+        </table>
+    </div>
+
+    <div class="alert alert-warning rounded-4 flex-wrap justify-content-between align-items-center gap-2 {% if initial_rows %}d-none{% else %}d-flex{% endif %}" id="rcMatrixEmptyBanner">
+        <div>
+            <i class="bi bi-book me-1"></i>
+            <strong>No active subjects found for session {{ academic_year.name|default:"this session" }}.</strong>
+            Use <em>Add Subject</em> above or open Subject Master to create subjects first.
+        </div>
+        <a href="{% url 'institute_admin:subject_list' %}" class="btn btn-sm btn-outline-dark fw-bold">Open Subject Master</a>
+    </div>
+</div>
+
+<!-- Columns Editor Modal -->
+<div class="rc-col-modal-backdrop" id="rcColModal" aria-hidden="true">
+    <div class="rc-col-modal">
+        <div class="rc-col-modal-header">
+            <div>
+                <h6 class="mb-0 fw-bold" id="rcColModalTitle">Edit Marks Columns</h6>
+                <small style="opacity:.85;">Configure Theory, Practical, Oral, Notebook or custom components</small>
+            </div>
+            <button type="button" class="btn-close btn-close-white" id="rcColModalClose" aria-label="Close"></button>
+        </div>
+        <div class="rc-col-modal-body">
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="btn btn-sm btn-outline-primary rc-preset-chip" data-preset="single_100">Single 100</button>
+                <button type="button" class="btn btn-sm btn-outline-primary rc-preset-chip" data-preset="single_50">Single 50</button>
+                <button type="button" class="btn btn-sm btn-outline-primary rc-preset-chip" data-preset="th_oral">Theory 80 + Oral 20</button>
+                <button type="button" class="btn btn-sm btn-outline-primary rc-preset-chip" data-preset="th_prac">Theory 70 + Prac 30</button>
+                <button type="button" class="btn btn-sm btn-outline-primary rc-preset-chip" data-preset="th_nb_proj">Theory 80 + NB 10 + Proj 10</button>
+            </div>
+            <div id="rcColModalAlert" class="alert alert-danger py-2 px-3 d-none"></div>
+            <table class="table table-sm align-middle mb-2">
+                <thead>
+                    <tr>
+                        <th>Column Name</th>
+                        <th style="width: 110px;">Max Marks</th>
+                        <th style="width: 115px;">In Total</th>
+                        <th style="width: 55px;"></th>
+                    </tr>
+                </thead>
+                <tbody id="rcColModalTbody"></tbody>
+            </table>
+            <button type="button" class="btn btn-sm btn-outline-success" id="rcAddCompRowBtn">
+                <i class="bi bi-plus-circle"></i> Add Marks Column
+            </button>
+        </div>
+        <div class="rc-col-modal-footer">
+            <div class="fw-bold text-muted small">Computed Subject Max Marks: <span id="rcModalTotalPreview" class="text-primary">0</span></div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-light btn-sm" id="rcColModalCancel">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="rcColModalSave"><i class="bi bi-check2"></i> Apply Columns</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const app = document.getElementById("rcMatrixApp");
+    if (!app) return;
+
+    const mode = app.dataset.mode;
+    const isReadonly = app.dataset.readonly === "true";
+    const jsonInput = document.getElementById(app.dataset.jsonInput);
+    const form = document.getElementById(app.dataset.formId);
+    const tbody = document.getElementById("rcMatrixTbody");
+    const searchInput = document.getElementById("rcMatrixSearch");
+    const alertBox = document.getElementById("rcMatrixAlert");
+    const toolbarWrap = document.getElementById("rcMatrixToolbarWrap");
+    const tableWrap = document.getElementById("rcMatrixTableWrap");
+    const emptyBanner = document.getElementById("rcMatrixEmptyBanner");
+    let activeFilter = "all";
+
+    const teachers = JSON.parse(document.getElementById("rcMatrixTeachers").textContent || "[]");
+    const rows = JSON.parse(document.getElementById("rcMatrixInitialRows").textContent || "[]").map(function (r) {
+        const total = calcCompTotal(r.components || []);
+        const wNum = parseFloat(r.weightage || total);
+        return Object.assign({}, r, {
+            customWeightage: Math.abs(wNum - total) > 0.005,
+        });
+    });
+
+    if (searchInput && !rows.length) {
+        searchInput.value = "";
+    }
+
+    const PRESETS = {
+        single_100: [{ id: null, name: "Theory Exam", max_marks: "100", display_order: 1, include_in_total: true }],
+        single_50: [{ id: null, name: "Theory Exam", max_marks: "50", display_order: 1, include_in_total: true }],
+        th_oral: [
+            { id: null, name: "Theory", max_marks: "80", display_order: 1, include_in_total: true },
+            { id: null, name: "Oral", max_marks: "20", display_order: 2, include_in_total: true },
+        ],
+        th_prac: [
+            { id: null, name: "Theory", max_marks: "70", display_order: 1, include_in_total: true },
+            { id: null, name: "Practical", max_marks: "30", display_order: 2, include_in_total: true },
+        ],
+        th_nb_proj: [
+            { id: null, name: "Theory", max_marks: "80", display_order: 1, include_in_total: true },
+            { id: null, name: "Notebook", max_marks: "10", display_order: 2, include_in_total: true },
+            { id: null, name: "Project", max_marks: "10", display_order: 3, include_in_total: true },
+        ],
+    };
+
+    function calcCompTotal(comps) {
+        let sum = 0;
+        (comps || []).forEach(function (c) {
+            if (c.include_in_total !== false) {
+                const val = parseFloat(c.max_marks);
+                if (!isNaN(val) && val > 0) sum += val;
+            }
+        });
+        return Math.round(sum * 100) / 100;
+    }
+
+    function applyPresetToRow(row, presetKey) {
+        const template = PRESETS[presetKey];
+        if (!template) return;
+        row.components = template.map(function (c) { return Object.assign({}, c); });
+        const newTotal = calcCompTotal(row.components);
+        if (!row.customWeightage) {
+            row.weightage = String(newTotal);
+        }
+        const passNum = parseFloat(row.passing_marks || 0);
+        if (passNum > newTotal) {
+            row.passing_marks = String(Math.round(newTotal * 0.33));
+        }
+    }
+
+    function computeTotals() {
+        let selectedCount = 0;
+        let totalMarks = 0;
+        let totalWeightage = 0;
+        rows.forEach(function (r) {
+            if (!r.selected) return;
+            selectedCount += 1;
+            if (r.include_in_total !== false) {
+                totalMarks += calcCompTotal(r.components);
+                totalWeightage += parseFloat(r.weightage || 0) || 0;
+            }
+        });
+        return { selectedCount, totalMarks, totalWeightage };
+    }
+
+    function updateSummary() {
+        const totals = computeTotals();
+        const countEl = document.getElementById("rcSelectedCount");
+        const marksEl = document.getElementById("rcTotalMarks");
+        const weightEl = document.getElementById("rcTotalWeightage");
+        if (countEl) countEl.textContent = totals.selectedCount;
+        if (marksEl) marksEl.textContent = Math.round(totals.totalMarks * 100) / 100;
+        if (weightEl) weightEl.textContent = Math.round(totals.totalWeightage * 100) / 100;
+
+        if (!tbody) return;
+        rows.forEach(function (row, idx) {
+            const shareEl = tbody.querySelector('.rc-weight-share[data-idx="' + idx + '"]');
+            if (!shareEl) return;
+            if (!row.selected || row.include_in_total === false || totals.totalWeightage <= 0) {
+                shareEl.textContent = row.selected && row.include_in_total === false ? "Excluded from %" : "";
+            } else {
+                const wVal = parseFloat(row.weightage || 0) || 0;
+                const pct = ((wVal / totals.totalWeightage) * 100).toFixed(1);
+                shareEl.textContent = pct + "% of Result";
+            }
+        });
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement("div");
+        div.textContent = str == null ? "" : String(str);
+        return div.innerHTML;
+    }
+
+    function syncVisibilityState() {
+        const hasRows = rows.length > 0;
+        if (toolbarWrap) toolbarWrap.classList.toggle("d-none", !hasRows);
+        if (tableWrap) tableWrap.classList.toggle("d-none", !hasRows);
+        if (emptyBanner) {
+            emptyBanner.classList.toggle("d-none", hasRows);
+            emptyBanner.classList.toggle("d-flex", !hasRows);
+        }
+    }
+
+    function renderRows() {
+        syncVisibilityState();
+        if (!tbody) {
+            updateSummary();
+            return;
+        }
+        const query = ((searchInput && searchInput.value) || "").trim().toLowerCase();
+        const disAttr = isReadonly ? " disabled" : "";
+        tbody.innerHTML = "";
+        let visibleCount = 0;
+
+        rows.forEach(function (row, idx) {
+            if (query && !row.subject_name.toLowerCase().includes(query)) return;
+            if (activeFilter === "selected" && !row.selected) return;
+            if (activeFilter === "unassigned" && mode !== "blueprint" && (!row.selected || (row.teacher_ids && row.teacher_ids.length > 0))) return;
+            visibleCount += 1;
+            const totalMarks = calcCompTotal(row.components);
+            const tr = document.createElement("tr");
+            tr.className = "rc-matrix-row " + (row.selected ? "is-checked" : "is-unchecked");
+
+            const compsHtml = (row.components || []).map(function (c) {
+                return '<span class="rc-comp-chip">' + escapeHtml(c.name) + ": " + escapeHtml(c.max_marks) + (c.include_in_total === false ? " (Excl)" : "") + "</span>";
+            }).join("");
+
+            let teacherCellHtml = "";
+            if (mode === "blueprint") {
+                const opts = ['<option value="">-- Optional default teacher --</option>'].concat(
+                    teachers.map(function (t) {
+                        const sel = String(row.default_teacher_id || "") === String(t.id) ? " selected" : "";
+                        return '<option value="' + t.id + '"' + sel + ">" + escapeHtml(t.name) + "</option>";
+                    })
+                ).join("");
+                teacherCellHtml = '<select data-searchable="false" class="form-select form-select-sm rc-bp-teacher" data-idx="' + idx + '"' + disAttr + ">" + opts + "</select>";
+            } else {
+                const selectedIds = new Set((row.teacher_ids || []).map(String));
+                const chipsHtml = (row.teacher_ids || []).map(function (tid) {
+                    const tObj = teachers.find(function (t) { return String(t.id) === String(tid); });
+                    if (!tObj) return "";
+                    return '<span class="rc-teacher-chip">' + escapeHtml(tObj.name) +
+                        (isReadonly ? "" : ' <button type="button" class="rc-remove-teacher" data-idx="' + idx + '" data-tid="' + tObj.id + '" title="Remove teacher">&times;</button>') +
+                        "</span>";
+                }).join("");
+                const addOpts = ['<option value="">+ Assign teacher...</option>'].concat(
+                    teachers.filter(function (t) { return !selectedIds.has(String(t.id)); }).map(function (t) {
+                        return '<option value="' + t.id + '">' + escapeHtml(t.name) + "</option>";
+                    })
+                ).join("");
+                teacherCellHtml =
+                    '<div class="rc-teacher-chips">' + (chipsHtml || '<span class="text-danger small fw-semibold"><i class="bi bi-exclamation-triangle"></i> Unassigned</span>') + "</div>" +
+                    (isReadonly ? "" : '<select data-searchable="false" class="form-select form-select-sm rc-add-teacher" data-idx="' + idx + '">' + addOpts + "</select>");
+            }
+
+            const customBadge = row.customWeightage ? '<span class="rc-weight-badge">Custom Weight</span>' : "";
+            const orderControls = isReadonly
+                ? '<span class="fw-bold text-muted">' + (idx + 1) + "</span>"
+                : '<div class="rc-order-btns">' +
+                    '<button type="button" class="btn btn-light border btn-sm rc-move-up" data-idx="' + idx + '" title="Move up"' + (idx === 0 ? " disabled" : "") + '><i class="bi bi-arrow-up"></i></button>' +
+                    '<button type="button" class="btn btn-light border btn-sm rc-move-down" data-idx="' + idx + '" title="Move down"' + (idx === rows.length - 1 ? " disabled" : "") + '><i class="bi bi-arrow-down"></i></button>' +
+                  "</div>";
+
+            const teacherLabel = mode === "blueprint" ? "Default Teacher" : "Assigned Teacher(s)";
+            tr.innerHTML =
+                '<td class="rc-td-check" data-label="Include"><input type="checkbox" class="form-check-input rc-row-check" data-idx="' + idx + '"' + (row.selected ? " checked" : "") + disAttr + '> <span class="d-lg-none fw-bold small text-muted">Use Subject</span></td>' +
+                '<td class="rc-td-order" data-label="Order">' + orderControls + "</td>" +
+                '<td class="rc-td-subject" data-label="Subject"><div class="fw-bold text-dark">' + escapeHtml(row.subject_name) + "</div></td>" +
+                '<td class="rc-td-cols" data-label="Marks Columns &amp; Preset">' +
+                    '<div class="mb-1">' + compsHtml + "</div>" +
+                    (isReadonly ? "" :
+                    '<div class="d-flex flex-wrap gap-1 align-items-center">' +
+                        '<select data-searchable="false" class="form-select form-select-sm rc-row-preset" data-idx="' + idx + '" style="width:auto; min-width:140px; max-width:170px;">' +
+                            '<option value="">Preset...</option>' +
+                            '<option value="single_100">Single 100</option>' +
+                            '<option value="single_50">Single 50</option>' +
+                            '<option value="th_oral">80 Th + 20 Oral</option>' +
+                            '<option value="th_prac">70 Th + 30 Prac</option>' +
+                            '<option value="th_nb_proj">80+10+10</option>' +
+                        "</select>" +
+                        '<button type="button" class="btn btn-sm btn-outline-primary rc-edit-cols text-nowrap" data-idx="' + idx + '"><i class="bi bi-sliders"></i> Columns</button>' +
+                    "</div>") +
+                "</td>" +
+                '<td data-label="Max Marks"><span class="fw-bold text-dark">' + totalMarks + "</span></td>" +
+                '<td data-label="Pass Marks"><input type="number" step="0.01" min="0" class="form-control form-control-sm rc-pass-input" data-idx="' + idx + '" value="' + escapeHtml(row.passing_marks) + '"' + disAttr + "></td>" +
+                '<td data-label="Weightage">' +
+                    '<input type="number" step="0.01" min="0.01" class="form-control form-control-sm rc-weight-input" data-idx="' + idx + '" value="' + escapeHtml(row.weightage) + '"' + disAttr + ">" +
+                    '<span class="rc-weight-share" data-idx="' + idx + '"></span>' +
+                    customBadge +
+                "</td>" +
+                '<td class="rc-td-teacher" data-label="' + teacherLabel + '">' + teacherCellHtml + "</td>" +
+                '<td class="rc-td-flags" data-label="Flags">' +
+                    '<div class="form-check form-switch mb-1"><input class="form-check-input rc-opt-toggle" type="checkbox" data-idx="' + idx + '" id="opt_' + idx + '"' + (row.is_optional ? " checked" : "") + disAttr + '><label class="form-check-label small" for="opt_' + idx + '">Optional</label></div>' +
+                    '<div class="form-check form-switch"><input class="form-check-input rc-inc-toggle" type="checkbox" data-idx="' + idx + '" id="inc_' + idx + '"' + (row.include_in_total !== false ? " checked" : "") + disAttr + '><label class="form-check-label small" for="inc_' + idx + '">In Total</label></div>' +
+                "</td>";
+            tbody.appendChild(tr);
+        });
+
+        if (rows.length > 0 && visibleCount === 0) {
+            const emptyRow = document.createElement("tr");
+            emptyRow.innerHTML = '<td colspan="9" class="text-center text-muted py-4">No subjects match "' + escapeHtml(searchInput.value) + '".</td>';
+            tbody.appendChild(emptyRow);
+        }
+        updateSummary();
+    }
+
+    if (tbody) {
+        tbody.addEventListener("change", function (e) {
+            if (isReadonly) return;
+            const idx = parseInt(e.target.dataset.idx, 10);
+            if (isNaN(idx)) return;
+            const row = rows[idx];
+            if (e.target.classList.contains("rc-row-check")) {
+                row.selected = e.target.checked;
+                renderRows();
+            } else if (e.target.classList.contains("rc-row-preset") && e.target.value) {
+                row.selected = true;
+                applyPresetToRow(row, e.target.value);
+                renderRows();
+            } else if (e.target.classList.contains("rc-bp-teacher")) {
+                row.default_teacher_id = e.target.value || "";
+            } else if (e.target.classList.contains("rc-add-teacher") && e.target.value) {
+                row.teacher_ids = row.teacher_ids || [];
+                if (!row.teacher_ids.map(String).includes(String(e.target.value))) {
+                    row.teacher_ids.push(parseInt(e.target.value, 10));
+                }
+                row.selected = true;
+                renderRows();
+            } else if (e.target.classList.contains("rc-opt-toggle")) {
+                row.is_optional = e.target.checked;
+            } else if (e.target.classList.contains("rc-inc-toggle")) {
+                row.include_in_total = e.target.checked;
+                updateSummary();
+            }
+        });
+
+        tbody.addEventListener("input", function (e) {
+            if (isReadonly) return;
+            const idx = parseInt(e.target.dataset.idx, 10);
+            if (isNaN(idx)) return;
+            const row = rows[idx];
+            if (e.target.classList.contains("rc-pass-input")) {
+                row.passing_marks = e.target.value;
+            } else if (e.target.classList.contains("rc-weight-input")) {
+                row.weightage = e.target.value;
+                const total = calcCompTotal(row.components);
+                const wNum = parseFloat(e.target.value || 0);
+                row.customWeightage = Math.abs(wNum - total) > 0.005;
+                updateSummary();
+            }
+        });
+
+        tbody.addEventListener("click", function (e) {
+            if (isReadonly) return;
+            const removeBtn = e.target.closest(".rc-remove-teacher");
+            if (removeBtn) {
+                const idx = parseInt(removeBtn.dataset.idx, 10);
+                const tid = String(removeBtn.dataset.tid);
+                rows[idx].teacher_ids = (rows[idx].teacher_ids || []).filter(function (id) { return String(id) !== tid; });
+                renderRows();
+                return;
+            }
+            const upBtn = e.target.closest(".rc-move-up");
+            if (upBtn) {
+                const idx = parseInt(upBtn.dataset.idx, 10);
+                if (idx > 0) {
+                    const tmp = rows[idx - 1];
+                    rows[idx - 1] = rows[idx];
+                    rows[idx] = tmp;
+                    renderRows();
+                }
+                return;
+            }
+            const downBtn = e.target.closest(".rc-move-down");
+            if (downBtn) {
+                const idx = parseInt(downBtn.dataset.idx, 10);
+                if (idx < rows.length - 1) {
+                    const tmp = rows[idx + 1];
+                    rows[idx + 1] = rows[idx];
+                    rows[idx] = tmp;
+                    renderRows();
+                }
+                return;
+            }
+            const editBtn = e.target.closest(".rc-edit-cols");
+            if (editBtn) {
+                openColModal(parseInt(editBtn.dataset.idx, 10));
+            }
+        });
+    }
+
+    if (searchInput) searchInput.addEventListener("input", renderRows);
+    document.querySelectorAll("[data-rc-filter]").forEach(function (pillBtn) {
+        pillBtn.addEventListener("click", function () {
+            activeFilter = pillBtn.dataset.rcFilter || "all";
+            document.querySelectorAll("[data-rc-filter]").forEach(function (btn) {
+                btn.classList.toggle("is-active", btn === pillBtn);
+            });
+            renderRows();
+        });
+    });
+    const selAllBtn = document.getElementById("rcSelectAllBtn");
+    if (selAllBtn) selAllBtn.addEventListener("click", function () {
+        rows.forEach(function (r) { r.selected = true; });
+        renderRows();
+    });
+    const clrAllBtn = document.getElementById("rcClearAllBtn");
+    if (clrAllBtn) clrAllBtn.addEventListener("click", function () {
+        rows.forEach(function (r) { r.selected = false; });
+        renderRows();
+    });
+    const applyBulkBtn = document.getElementById("rcApplyBulkPresetBtn");
+    if (applyBulkBtn) applyBulkBtn.addEventListener("click", function () {
+        const key = document.getElementById("rcBulkPresetSelect").value;
+        if (!key) return;
+        rows.forEach(function (r) {
+            if (r.selected) applyPresetToRow(r, key);
+        });
+        renderRows();
+    });
+
+    // Inline Quick Add Subject
+    const quickInput = document.getElementById("rcQuickSubjectInput");
+    const quickBtn = document.getElementById("rcQuickAddSubjectBtn");
+    async function handleQuickAddSubject() {
+        const quickUrl = app.dataset.quickAddUrl;
+        if (!quickUrl || !quickInput || !quickBtn) return;
+        const name = (quickInput.value || "").trim();
+        alertBox.classList.add("d-none");
+        if (!name) {
+            alertBox.textContent = "Enter a subject name to create and check it.";
+            alertBox.classList.remove("d-none");
+            quickInput.focus();
+            return;
+        }
+        const csrfEl = form ? form.querySelector('input[name="csrfmiddlewaretoken"]') : document.querySelector('input[name="csrfmiddlewaretoken"]');
+        const fd = new FormData();
+        fd.append("name", name);
+        if (app.dataset.academicYearId) fd.append("academic_year_id", app.dataset.academicYearId);
+        if (csrfEl) fd.append("csrfmiddlewaretoken", csrfEl.value);
+
+        quickBtn.disabled = true;
+        try {
+            const resp = await fetch(quickUrl, { method: "POST", body: fd, credentials: "same-origin" });
+            const payload = await resp.json();
+            if (!resp.ok || !payload.ok) {
+                alertBox.textContent = (payload && payload.error) || "Could not create subject.";
+                alertBox.classList.remove("d-none");
+                return;
+            }
+            const subj = payload.subject;
+            const existingRow = rows.find(function (r) { return String(r.subject_id) === String(subj.id); });
+            if (existingRow) {
+                existingRow.selected = true;
+            } else {
+                rows.unshift({
+                    selected: true,
+                    subject_id: subj.id,
+                    subject_name: subj.name,
+                    default_teacher_id: "",
+                    teacher_ids: [],
+                    passing_marks: "33",
+                    weightage: "100",
+                    customWeightage: false,
+                    is_optional: false,
+                    include_in_total: true,
+                    components: [{ id: null, name: "Theory Exam", max_marks: "100", display_order: 1, include_in_total: true }],
+                });
+            }
+            quickInput.value = "";
+            if (searchInput) searchInput.value = "";
+            renderRows();
+        } catch (err) {
+            alertBox.textContent = "Network error while creating subject.";
+            alertBox.classList.remove("d-none");
+        } finally {
+            quickBtn.disabled = false;
+        }
+    }
+    if (quickBtn) quickBtn.addEventListener("click", handleQuickAddSubject);
+    if (quickInput) quickInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            handleQuickAddSubject();
+        }
+    });
+
+    // Columns Modal logic
+    const colModal = document.getElementById("rcColModal");
+    const colModalTbody = document.getElementById("rcColModalTbody");
+    const colModalAlert = document.getElementById("rcColModalAlert");
+    let modalIdx = null;
+    let draftComps = [];
+
+    function renderModalComps() {
+        colModalTbody.innerHTML = "";
+        draftComps.forEach(function (c, cIdx) {
+            const tr = document.createElement("tr");
+            tr.innerHTML =
+                '<td><input type="text" class="form-control form-control-sm rc-m-name" data-cidx="' + cIdx + '" value="' + escapeHtml(c.name) + '"></td>' +
+                '<td><input type="number" step="0.01" min="0.01" class="form-control form-control-sm rc-m-max" data-cidx="' + cIdx + '" value="' + escapeHtml(c.max_marks) + '"></td>' +
+                '<td class="text-center"><input type="checkbox" class="form-check-input rc-m-inc" data-cidx="' + cIdx + '"' + (c.include_in_total !== false ? " checked" : "") + "></td>" +
+                '<td><button type="button" class="btn btn-sm btn-outline-danger rc-m-del" data-cidx="' + cIdx + '"' + (draftComps.length <= 1 ? " disabled" : "") + '><i class="bi bi-trash"></i></button></td>';
+            colModalTbody.appendChild(tr);
+        });
+        document.getElementById("rcModalTotalPreview").textContent = calcCompTotal(draftComps);
+    }
+
+    function openColModal(idx) {
+        modalIdx = idx;
+        const row = rows[idx];
+        draftComps = (row.components || []).map(function (c) { return Object.assign({}, c); });
+        document.getElementById("rcColModalTitle").textContent = "Marks Columns — " + row.subject_name;
+        colModalAlert.classList.add("d-none");
+        renderModalComps();
+        colModal.classList.add("is-open");
+        colModal.setAttribute("aria-hidden", "false");
+    }
+
+    function closeColModal() {
+        colModal.classList.remove("is-open");
+        colModal.setAttribute("aria-hidden", "true");
+    }
+
+    colModalTbody.addEventListener("input", function (e) {
+        const cIdx = parseInt(e.target.dataset.cidx, 10);
+        if (isNaN(cIdx)) return;
+        if (e.target.classList.contains("rc-m-name")) draftComps[cIdx].name = e.target.value;
+        if (e.target.classList.contains("rc-m-max")) {
+            draftComps[cIdx].max_marks = e.target.value;
+            document.getElementById("rcModalTotalPreview").textContent = calcCompTotal(draftComps);
+        }
+    });
+    colModalTbody.addEventListener("change", function (e) {
+        const cIdx = parseInt(e.target.dataset.cidx, 10);
+        if (!isNaN(cIdx) && e.target.classList.contains("rc-m-inc")) {
+            draftComps[cIdx].include_in_total = e.target.checked;
+            document.getElementById("rcModalTotalPreview").textContent = calcCompTotal(draftComps);
+        }
+    });
+    colModalTbody.addEventListener("click", function (e) {
+        const delBtn = e.target.closest(".rc-m-del");
+        if (delBtn && draftComps.length > 1) {
+            draftComps.splice(parseInt(delBtn.dataset.cidx, 10), 1);
+            renderModalComps();
+        }
+    });
+    document.getElementById("rcAddCompRowBtn").addEventListener("click", function () {
+        draftComps.push({ id: null, name: "", max_marks: "20", display_order: draftComps.length + 1, include_in_total: true });
+        renderModalComps();
+    });
+    document.querySelectorAll(".rc-preset-chip").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            const p = PRESETS[btn.dataset.preset];
+            if (p) {
+                draftComps = p.map(function (c) { return Object.assign({}, c); });
+                renderModalComps();
+            }
+        });
+    });
+    document.getElementById("rcColModalClose").addEventListener("click", closeColModal);
+    document.getElementById("rcColModalCancel").addEventListener("click", closeColModal);
+    document.getElementById("rcColModalSave").addEventListener("click", function () {
+        const names = new Set();
+        for (let i = 0; i < draftComps.length; i++) {
+            const n = (draftComps[i].name || "").trim();
+            const m = parseFloat(draftComps[i].max_marks);
+            if (!n) {
+                colModalAlert.textContent = "Every marks column needs a name.";
+                colModalAlert.classList.remove("d-none");
+                return;
+            }
+            if (names.has(n.toLowerCase())) {
+                colModalAlert.textContent = "Duplicate column name: " + n;
+                colModalAlert.classList.remove("d-none");
+                return;
+            }
+            names.add(n.toLowerCase());
+            if (isNaN(m) || m <= 0) {
+                colModalAlert.textContent = "Column '" + n + "' marks must be greater than 0.";
+                colModalAlert.classList.remove("d-none");
+                return;
+            }
+            draftComps[i].name = n;
+            draftComps[i].display_order = i + 1;
+        }
+        const total = calcCompTotal(draftComps);
+        if (total <= 0) {
+            colModalAlert.textContent = "At least one column must be marked In Total.";
+            colModalAlert.classList.remove("d-none");
+            return;
+        }
+        const row = rows[modalIdx];
+        row.selected = true;
+        row.components = draftComps.map(function (c) { return Object.assign({}, c); });
+        if (!row.customWeightage) row.weightage = String(total);
+        if (parseFloat(row.passing_marks || 0) > total) row.passing_marks = String(Math.round(total * 0.33));
+        closeColModal();
+        renderRows();
+    });
+
+    if (form && jsonInput && !isReadonly) {
+        form.addEventListener("submit", function (event) {
+            alertBox.classList.add("d-none");
+            if (!rows.length) {
+                event.preventDefault();
+                alertBox.textContent = "Add at least one subject first using the Quick Add Subject box above.";
+                alertBox.classList.remove("d-none");
+                if (quickInput) quickInput.focus();
+                return;
+            }
+            const selectedRows = rows.filter(function (r) { return r.selected; });
+            if (!selectedRows.length) {
+                event.preventDefault();
+                alertBox.textContent = "Please check at least one subject to include.";
+                alertBox.classList.remove("d-none");
+                return;
+            }
+            if (!selectedRows.some(function (r) { return r.include_in_total !== false; })) {
+                event.preventDefault();
+                alertBox.textContent = "At least one selected subject must be marked 'In Total'.";
+                alertBox.classList.remove("d-none");
+                return;
+            }
+            for (let i = 0; i < selectedRows.length; i++) {
+                const r = selectedRows[i];
+                const maxMarks = calcCompTotal(r.components);
+                const passVal = parseFloat(r.passing_marks || "0");
+                const weightVal = parseFloat(r.weightage || maxMarks);
+                if (isNaN(passVal) || passVal < 0 || passVal > maxMarks) {
+                    event.preventDefault();
+                    alertBox.textContent = r.subject_name + ": passing marks must be between 0 and " + maxMarks + ".";
+                    alertBox.classList.remove("d-none");
+                    return;
+                }
+                if (isNaN(weightVal) || weightVal <= 0) {
+                    event.preventDefault();
+                    alertBox.textContent = r.subject_name + ": weightage must be greater than 0.";
+                    alertBox.classList.remove("d-none");
+                    return;
+                }
+            }
+            const payload = selectedRows.map(function (r, i) {
+                const maxMarks = calcCompTotal(r.components);
+                const passVal = r.passing_marks === "" ? "0" : r.passing_marks;
+                const weightVal = r.weightage === "" ? String(maxMarks) : r.weightage;
+                const out = {
+                    subject_id: r.subject_id,
+                    max_marks: String(maxMarks),
+                    passing_marks: String(passVal),
+                    weightage: String(weightVal),
+                    display_order: i + 1,
+                    is_optional: Boolean(r.is_optional),
+                    include_in_total: r.include_in_total !== false,
+                    components: (r.components || []).map(function (c, cIdx) {
+                        return {
+                            id: c.id || null,
+                            name: c.name,
+                            max_marks: String(c.max_marks),
+                            display_order: cIdx + 1,
+                            include_in_total: c.include_in_total !== false,
+                        };
+                    }),
+                };
+                if (mode === "blueprint") {
+                    out.default_teacher_id = r.default_teacher_id || null;
+                } else {
+                    out.teacher_ids = r.teacher_ids || [];
+                }
+                return out;
+            });
+            jsonInput.value = JSON.stringify(payload);
+        });
+    }
+
+    renderRows();
+})();
+</script>

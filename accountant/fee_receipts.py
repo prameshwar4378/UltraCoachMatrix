@@ -6,6 +6,11 @@ from django.db.models import Sum
 from django.template import Context, Template, TemplateSyntaxError
 from django.template.loader import render_to_string
 
+from institute_admin.fee_labels import (
+    format_division_with_class,
+    format_enrollment_division_with_class,
+    format_invoice_title_with_class,
+)
 from student_parent.models import StudentEnrollment
 
 from .models import FeeInvoice, Payment
@@ -39,13 +44,24 @@ def build_payment_receipt_context(payment):
     enrollments = list(
         student_session.enrollments.exclude(status=StudentEnrollment.Status.CANCELLED)
         .select_related("batch")
-        .prefetch_related("courses")
+        .prefetch_related("courses", "batch__courses")
     )
     enrollment_batch_names = []
     for enrollment in enrollments:
-        if enrollment.batch_id and enrollment.batch.name not in enrollment_batch_names:
-            enrollment_batch_names.append(enrollment.batch.name)
-    receipt_batch_label = receipt_batch.name if receipt_batch else ", ".join(enrollment_batch_names) or "-"
+        label = format_enrollment_division_with_class(enrollment)
+        if label and label not in enrollment_batch_names:
+            enrollment_batch_names.append(label)
+    receipt_courses = invoice.enrollment.courses.all() if invoice.enrollment_id else None
+    receipt_batch_label = (
+        format_division_with_class(
+            receipt_batch,
+            courses=receipt_courses,
+            fallback_course=invoice.course,
+        )
+        if receipt_batch
+        else ", ".join(enrollment_batch_names) or "-"
+    )
+    receipt_invoice_title = format_invoice_title_with_class(invoice)
     fees_row = due_rows.setdefault(
         "fees",
         {
@@ -125,6 +141,7 @@ def build_payment_receipt_context(payment):
         "invoice_paid_amount": invoice_paid_amount,
         "invoice_due_amount": invoice_due_amount,
         "receipt_batch_label": receipt_batch_label,
+        "receipt_invoice_title": receipt_invoice_title,
         "receipt_category_label": receipt_category,
         "due_category_rows": list(due_rows.values()),
         "overall_due_amount": overall_due_amount,

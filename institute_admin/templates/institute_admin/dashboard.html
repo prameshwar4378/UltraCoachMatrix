@@ -1,5 +1,5 @@
 {% extends "institute_admin/base.html" %}
-{% load static %}
+{% load static rbac_tags fee_tags %}
 
 {% block title %}UltraCoachMatrix - Dashboard{% endblock title %}
 
@@ -1340,6 +1340,12 @@
 
     <div class="page-shell">
         <div class="dash-inner">
+            {% has_any_feature request.user "students.view" "students.manage" "students.documents" "students.promotion" as dash_students %}
+            {% has_any_feature request.user "fees.view" "fees.collect" "fees.cancel_refund" as dash_fees %}
+            {% has_any_feature request.user "fees.view" "fees.collect" as dash_fee_categories %}
+            {% has_any_feature request.user "academics.classes" as dash_academics %}
+            {% has_any_feature request.user "academics.attendance_view" "academics.attendance_mark" as dash_attendance %}
+            {% has_any_feature request.user "operations.notices_view" "operations.notices_manage" as dash_notices %}
             <section class="topbar">
                 <div class="hero-card">
                     <div class="hero-content">
@@ -1360,10 +1366,11 @@
                                 </div>
                             </div>
                             <p class="hero-copy">
-                                Live snapshot of fee collections, pending dues, attendance, and follow-ups.
+                                Live snapshot of your authorized school workspace metrics and follow-ups.
                             </p>
                         </div>
                         <div class="hero-strip">
+                            {% if dash_fees %}
                             <div class="hero-mini">
                                 <div class="hero-mini-head">
                                     <span class="hero-mini-dot" style="--dot: #34d399;" aria-hidden="true"></span>
@@ -1378,6 +1385,8 @@
                                 </div>
                                 <strong>{{ due_amount }}</strong>
                             </div>
+                            {% endif %}
+                            {% if dash_attendance %}
                             <div class="hero-mini">
                                 <div class="hero-mini-head">
                                     <span class="hero-mini-dot" style="--dot: #38bdf8;" aria-hidden="true"></span>
@@ -1385,10 +1394,12 @@
                                 </div>
                                 <strong>{{ attendance_rate }}%</strong>
                             </div>
+                            {% endif %}
                         </div>
                     </div>
                 </div>
 
+                {% if dash_fees %}
                 <aside class="date-card">
                     <div class="date-card-head">
                         <div class="date-chip">
@@ -1413,9 +1424,32 @@
                         </div>
                     </div>
                 </aside>
+                {% else %}
+                <aside class="date-card">
+                    <div class="date-card-head">
+                        <div class="date-chip">
+                            <i class="bi bi-calendar3"></i>
+                            {{ today }}
+                        </div>
+                        <span class="date-tag">Workspace Overview</span>
+                    </div>
+                    <div class="focus-list">
+                        <div class="focus-item">
+                            <div class="focus-label">Signed in role</div>
+                            <div class="focus-number" style="font-size:1.15rem;">{{ ucm_role_display|default:"Staff" }}</div>
+                        </div>
+                        <div class="focus-item">
+                            <div class="focus-label">Enabled capabilities</div>
+                            <div class="focus-number" style="font-size:1.15rem;">{{ ucm_active_features|length }} features</div>
+                        </div>
+                    </div>
+                </aside>
+                {% endif %}
             </section>
 
+            {% if dash_students or dash_fee_categories or dash_academics %}
             <section class="quick-grid">
+                {% if dash_students %}
                 <a href="{% url 'institute_admin:student_list' %}" class="quick-action">
                     <div class="quick-icon" style="--quick-color: var(--blue); --quick-soft: var(--blue-soft);">
                         <i class="bi bi-people"></i>
@@ -1425,6 +1459,8 @@
                         <span>Admissions and records</span>
                     </div>
                 </a>
+                {% endif %}
+                {% if request.user|has_feature:"students.view" or request.user|has_feature:"students.manage" %}
                 <a href="{% url 'institute_admin:enrollment_list' %}" class="quick-action">
                     <div class="quick-icon" style="--quick-color: var(--violet); --quick-soft: var(--violet-soft);">
                         <i class="bi bi-diagram-3"></i>
@@ -1434,6 +1470,8 @@
                         <span>Division assignments</span>
                     </div>
                 </a>
+                {% endif %}
+                {% if dash_fee_categories %}
                 <a href="{% url 'institute_admin:fee_category_list' %}" class="quick-action">
                     <div class="quick-icon" style="--quick-color: var(--amber); --quick-soft: var(--amber-soft);">
                         <i class="bi bi-receipt"></i>
@@ -1443,6 +1481,8 @@
                         <span>Fee heads and charges</span>
                     </div>
                 </a>
+                {% endif %}
+                {% if dash_academics %}
                 <a href="{% url 'institute_admin:batch_list' %}" class="quick-action">
                     <div class="quick-icon" style="--quick-color: var(--teal); --quick-soft: var(--teal-soft);">
                         <i class="bi bi-collection"></i>
@@ -1452,9 +1492,13 @@
                         <span>Classes and timing</span>
                     </div>
                 </a>
+                {% endif %}
             </section>
+            {% endif %}
 
+            {% if dash_fees or dash_students %}
             <section class="metric-grid">
+                {% if dash_fees %}
                 <div class="metric-card" style="--metric-color: var(--green); --metric-soft: var(--green-soft);">
                     <div class="metric-top">
                         <div>
@@ -1517,7 +1561,9 @@
                         <span style="height: 80%;"></span>
                     </div>
                 </div>
+                {% endif %}
 
+                {% if dash_students %}
                 <div class="metric-card" style="--metric-color: var(--teal); --metric-soft: var(--teal-soft);">
                     <div class="metric-top">
                         <div>
@@ -1538,14 +1584,19 @@
                         <span style="height: 74%;"></span>
                     </div>
                 </div>
+                {% endif %}
             </section>
+            {% endif %}
 
             <section class="main-grid">
+                {% if dash_fees %}
                 <div>
                     <div class="panel" style="--panel-color: var(--blue);">
                         <div class="panel-head">
                             <h3 class="panel-title"><i class="bi bi-bar-chart-line"></i>Collection Overview</h3>
+                            {% if dash_students %}
                             <a href="{% url 'institute_admin:student_list' %}" class="panel-link">Open Fee Records</a>
+                            {% endif %}
                         </div>
                         <div class="chart-card">
                             <div class="chart-summary">
@@ -1582,7 +1633,9 @@
                     <div class="panel" style="--panel-color: var(--blue);">
                         <div class="panel-head">
                             <h3 class="panel-title"><i class="bi bi-lightning-charge"></i>Recent Payments</h3>
+                            {% if dash_students %}
                             <a href="{% url 'institute_admin:student_list' %}" class="panel-link">Students</a>
+                            {% endif %}
                         </div>
                         <div class="table-responsive">
                             <table class="table-list">
@@ -1607,7 +1660,7 @@
                                             </div>
                                         </td>
                                         <td>
-                                            <span class="cell-title">{{ payment.invoice.title }}</span>
+                                            <span class="cell-title">{{ payment.invoice|invoice_display_title }}</span>
                                             <span class="cell-subtitle">{{ payment.receipt_number|default:"Auto receipt" }}</span>
                                         </td>
                                         <td>{{ payment.get_method_display }}</td>
@@ -1623,8 +1676,10 @@
                         </div>
                     </div>
                 </div>
+                {% endif %}
 
                 <aside>
+                    {% if dash_attendance %}
                     <div class="panel" style="--panel-color: var(--green);">
                         <div class="panel-head">
                             <h3 class="panel-title"><i class="bi bi-check2-square"></i>Today Attendance</h3>
@@ -1657,7 +1712,9 @@
                             </div>
                         </div>
                     </div>
+                    {% endif %}
 
+                    {% if dash_fees %}
                     <div class="panel" style="--panel-color: var(--rose);">
                         <div class="panel-head">
                             <h3 class="panel-title"><i class="bi bi-exclamation-diamond"></i>Pending Fee Follow-Up</h3>
@@ -1676,7 +1733,9 @@
                             {% endfor %}
                         </div>
                     </div>
+                    {% endif %}
 
+                    {% if dash_notices %}
                     <div class="panel" style="--panel-color: var(--amber);">
                         <div class="panel-head">
                             <h3 class="panel-title"><i class="bi bi-megaphone"></i>Notices</h3>
@@ -1695,6 +1754,7 @@
                             {% endfor %}
                         </div>
                     </div>
+                    {% endif %}
                 </aside>
             </section>
         </div>

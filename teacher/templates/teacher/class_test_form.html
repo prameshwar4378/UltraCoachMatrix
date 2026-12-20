@@ -1,0 +1,911 @@
+{% extends base_template %}
+
+{% block title %}{{ title }}{% endblock title %}
+
+{% block content %}
+<style>
+  .ct-form-page { color: #0f172a; }
+  .ct-form-hero {
+    background: linear-gradient(135deg, #0f766e 0%, #0d9488 55%, #115e59 100%);
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 20px 24px;
+    box-shadow: 0 12px 28px rgba(15, 118, 110, 0.16);
+    margin-bottom: 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .ct-form-hero::after {
+    content: "";
+    position: absolute;
+    width: 200px;
+    height: 200px;
+    right: -60px;
+    top: -90px;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .ct-hero-inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+  }
+  .ct-hero-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .ct-form-hero h2 {
+    margin: 0 0 4px;
+    font-size: clamp(1.25rem, 2vw, 1.55rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .ct-form-hero p {
+    margin: 0;
+    font-size: 0.9rem;
+    opacity: 0.92;
+  }
+  .ct-hero-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    backdrop-filter: blur(8px);
+    transition: transform 0.16s ease, background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .ct-hero-back:hover,
+  .ct-hero-back:focus-visible {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #0f766e;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.16);
+    outline: none;
+  }
+
+  .ct-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  .ct-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 20px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .ct-card-title-group {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .ct-card-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #ccfbf1;
+    color: #0f766e;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    flex: 0 0 36px;
+  }
+  .ct-card-head h6 {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .ct-card-head small {
+    display: block;
+    color: #64748b;
+    font-size: 0.8rem;
+  }
+  .ct-card-body {
+    padding: 20px;
+  }
+
+  .ct-field-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 6px;
+  }
+  .ct-form-page .form-control,
+  .ct-form-page .form-select {
+    min-height: 40px;
+    border-radius: 10px;
+    border-color: #cbd5e1;
+    font-size: 0.9rem;
+    color: #0f172a;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .ct-form-page textarea.form-control {
+    min-height: 68px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+    resize: vertical;
+  }
+  .ct-form-page .form-control::placeholder {
+    color: #94a3b8;
+    opacity: 0.58;
+  }
+  .ct-form-page .form-control:focus,
+  .ct-form-page .form-select:focus {
+    border-color: #0d9488;
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+  }
+  .ct-form-page .choices__inner {
+    min-height: 40px;
+    border-radius: 10px !important;
+    border-color: #cbd5e1 !important;
+    display: flex;
+    align-items: center;
+  }
+  .ct-teacher-lock-group .input-group-text {
+    min-height: 40px;
+    border-radius: 10px 0 0 10px;
+    border-color: #cbd5e1;
+    background: #f1f5f9;
+    color: #475569;
+  }
+  .ct-teacher-lock-group .form-control {
+    border-radius: 0 10px 10px 0;
+  }
+
+  .ct-live-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex: 1 1 auto;
+  }
+  .ct-live-pills {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .ct-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.77rem;
+    font-weight: 700;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #334155;
+    white-space: nowrap;
+  }
+  .ct-live-pill-present { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+  .ct-live-pill-absent { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
+  .ct-live-pill-pending { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+
+  .ct-student-search-wrap {
+    position: relative;
+    min-width: 240px;
+    max-width: 300px;
+    flex: 1 1 240px;
+  }
+  .ct-student-search-wrap > i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 0.88rem;
+    pointer-events: none;
+  }
+  .ct-student-search-wrap .form-control {
+    min-height: 36px;
+    padding-left: 34px;
+    font-size: 0.84rem;
+    border-radius: 9px;
+  }
+
+  .ct-empty-students {
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+    padding: 28px 18px;
+    text-align: center;
+    color: #64748b;
+  }
+  .ct-empty-students i {
+    font-size: 1.85rem;
+    color: #0d9488;
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  .ct-table-wrap {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: auto;
+    max-height: 480px;
+  }
+  .ct-students-table {
+    margin: 0;
+    width: 100%;
+  }
+  .ct-students-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 11px 12px;
+    white-space: nowrap;
+  }
+  .ct-students-table tbody td {
+    padding: 10px 12px;
+    vertical-align: middle;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .ct-students-table .form-control-sm {
+    min-height: 34px;
+    border-radius: 8px;
+    font-size: 0.86rem;
+  }
+  .ct-roll-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 7px;
+    background: #f1f5f9;
+    color: #0f172a;
+    font-weight: 700;
+    font-size: 0.8rem;
+  }
+  .ct-absent-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #334155;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .ct-absent-chip.is-active {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #991b1b;
+  }
+
+  .ct-form-footer {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 15px 20px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .ct-footer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .ct-form-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, filter 0.16s ease;
+  }
+  .ct-form-btn:hover,
+  .ct-form-btn:focus-visible {
+    transform: translateY(-1px);
+    outline: none;
+  }
+  .ct-form-btn-secondary {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+  }
+  .ct-form-btn-secondary:hover,
+  .ct-form-btn-secondary:focus-visible {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+  }
+  .ct-form-btn-outline {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+  }
+  .ct-form-btn-outline:hover,
+  .ct-form-btn-outline:focus-visible {
+    background: #dbeafe;
+    border-color: #93c5fd;
+    color: #1e40af;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.14);
+  }
+  .ct-form-btn-primary {
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    border: 0;
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
+  }
+  .ct-form-btn-primary:hover,
+  .ct-form-btn-primary:focus-visible {
+    color: #ffffff;
+    box-shadow: 0 10px 22px rgba(37, 99, 235, 0.3);
+    filter: brightness(1.04);
+  }
+
+  @media (max-width: 767.98px) {
+    .ct-form-hero { padding: 16px 18px; }
+    .ct-card-head,
+    .ct-card-body,
+    .ct-form-footer { padding: 14px 16px; }
+    .ct-live-controls {
+      width: 100%;
+      justify-content: flex-start;
+    }
+    .ct-student-search-wrap {
+      max-width: none;
+      width: 100%;
+      flex-basis: 100%;
+    }
+    .ct-table-wrap {
+      max-height: none;
+      border: 0;
+      border-radius: 0;
+      overflow: visible;
+    }
+    .ct-students-table thead { display: none; }
+    .ct-students-table tbody {
+      display: grid;
+      gap: 10px;
+    }
+    .ct-students-table tbody tr {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px 10px;
+      padding: 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .ct-students-table tbody td {
+      padding: 0;
+      border: 0;
+    }
+    .ct-students-table tbody td.ct-col-name {
+      grid-column: 1 / 2;
+      grid-row: 1;
+      font-size: 0.94rem;
+    }
+    .ct-students-table tbody td.ct-col-roll {
+      grid-column: 2 / 3;
+      grid-row: 1;
+      justify-self: end;
+    }
+    .ct-students-table tbody td.ct-col-adm {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      font-size: 0.78rem;
+      margin-top: -4px;
+    }
+    .ct-students-table tbody td.ct-col-adm::before {
+      content: "Adm: ";
+      font-weight: 600;
+    }
+    .ct-students-table tbody td.ct-col-mark {
+      grid-column: 1 / 2;
+      grid-row: 3;
+    }
+    .ct-students-table tbody td.ct-col-absent {
+      grid-column: 2 / 3;
+      grid-row: 3;
+      justify-self: end;
+    }
+    .ct-students-table tbody td.ct-col-remark {
+      grid-column: 1 / -1;
+      grid-row: 4;
+    }
+  }
+
+  @media (max-width: 575.98px) {
+    .ct-hero-back { width: 100%; }
+    .ct-footer-actions {
+      width: 100%;
+      flex-direction: column-reverse;
+    }
+    .ct-footer-actions .ct-form-btn { width: 100%; }
+  }
+</style>
+
+<main id="main" class="main ct-form-page">
+  <div class="pagetitle">
+    <h1>{{ title }}</h1>
+    <nav>
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url dashboard_url_name %}">Home</a></li>
+        <li class="breadcrumb-item"><a href="{% url list_url_name %}">Class Tests</a></li>
+        <li class="breadcrumb-item active">{{ title }}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ct-form-hero">
+    <div class="ct-hero-inner">
+      <div>
+        <div class="ct-hero-meta">
+          <i class="bi bi-clipboard2-pulse"></i>
+          <span>
+            {% if is_edit and class_test.academic_year %}
+              Session {{ class_test.academic_year.name }}
+            {% elif selected_academic_year %}
+              Session {{ selected_academic_year.name }}
+            {% else %}
+              Class Test Setup
+            {% endif %}
+          </span>
+        </div>
+        <h2>{{ title }}</h2>
+        <p>{{ subtitle }}</p>
+      </div>
+      <a href="{% url list_url_name %}" class="ct-hero-back">
+        <i class="bi bi-arrow-left"></i><span>Back to Class Tests</span>
+      </a>
+    </div>
+  </div>
+
+  <form method="post" id="classTestForm" novalidate>
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger rounded-3 border-0 shadow-sm">{{ form.non_field_errors|join:", " }}</div>
+    {% endif %}
+
+    <div class="ct-card">
+      <div class="ct-card-head">
+        <div class="ct-card-title-group">
+          <span class="ct-card-icon"><i class="bi bi-sliders2"></i></span>
+          <div>
+            <h6>Test Configuration</h6>
+            <small>Select class, division, subject, teacher, schedule, and maximum marks.</small>
+          </div>
+        </div>
+      </div>
+      <div class="ct-card-body">
+        <div class="row g-3">
+          <div class="col-12 col-sm-6 col-xl-3">
+            <label class="ct-field-label" for="{{ form.course.id_for_label }}">Class <span class="text-danger">*</span></label>
+            {{ form.course }}
+            {% if form.course.errors %}<div class="text-danger small mt-1">{{ form.course.errors|join:", " }}</div>{% endif %}
+          </div>
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <label class="ct-field-label" for="{{ form.batch.id_for_label }}">Division <span class="text-danger">*</span></label>
+            {{ form.batch }}
+            {% if form.batch.errors %}<div class="text-danger small mt-1">{{ form.batch.errors|join:", " }}</div>{% endif %}
+          </div>
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <label class="ct-field-label" for="{{ form.subject.id_for_label }}">Subject</label>
+            {{ form.subject }}
+            {% if form.subject.errors %}<div class="text-danger small mt-1">{{ form.subject.errors|join:", " }}</div>{% endif %}
+          </div>
+
+          <div class="col-12 col-sm-6 col-xl-3">
+            <label class="ct-field-label" for="{% if not is_teacher_locked %}{{ form.teacher.id_for_label }}{% else %}id_teacher_locked_display{% endif %}">
+              <span>Teacher</span>
+              {% if is_teacher_locked %}<span class="badge rounded-pill text-bg-light border text-secondary fw-semibold">Auto</span>{% endif %}
+            </label>
+            {% if is_teacher_locked %}
+              <div class="input-group ct-teacher-lock-group">
+                <span class="input-group-text"><i class="bi bi-person-lock"></i></span>
+                <input type="text" id="id_teacher_locked_display" class="form-control bg-light" value="{{ locked_teacher_name }}" readonly>
+              </div>
+              <input type="hidden" name="teacher" value="{{ locked_teacher_id }}">
+            {% else %}
+              {{ form.teacher }}
+            {% endif %}
+            {% if form.teacher.errors %}<div class="text-danger small mt-1">{{ form.teacher.errors|join:", " }}</div>{% endif %}
+          </div>
+
+          <div class="col-12 col-lg-6">
+            <label class="ct-field-label" for="{{ form.title.id_for_label }}">Test Name <span class="text-danger">*</span></label>
+            {{ form.title }}
+            {% if form.title.errors %}<div class="text-danger small mt-1">{{ form.title.errors|join:", " }}</div>{% endif %}
+          </div>
+
+          <div class="col-12 col-sm-6 col-lg-3">
+            <label class="ct-field-label" for="{{ form.test_date.id_for_label }}">Test Date <span class="text-danger">*</span></label>
+            {{ form.test_date }}
+            {% if form.test_date.errors %}<div class="text-danger small mt-1">{{ form.test_date.errors|join:", " }}</div>{% endif %}
+          </div>
+
+          <div class="col-12 col-sm-6 col-lg-3">
+            <label class="ct-field-label" for="{{ form.max_marks.id_for_label }}">Out of Marks <span class="text-danger">*</span></label>
+            {{ form.max_marks }}
+            {% if form.max_marks.errors %}<div class="text-danger small mt-1">{{ form.max_marks.errors|join:", " }}</div>{% endif %}
+          </div>
+
+          <div class="col-12">
+            <label class="ct-field-label" for="{{ form.description.id_for_label }}">Topic / Note</label>
+            {{ form.description }}
+            {% if form.description.errors %}<div class="text-danger small mt-1">{{ form.description.errors|join:", " }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {% if not is_edit %}
+    <div class="ct-card" id="liveStudentsSection">
+      <div class="ct-card-head">
+        <div class="ct-card-title-group">
+          <span class="ct-card-icon"><i class="bi bi-people-fill"></i></span>
+          <div>
+            <h6>Student List &amp; Marks Entry</h6>
+            <small>Enter numeric marks (0 to Out of Marks) or type <strong>NA</strong> / toggle <strong>Absent</strong> (NA or 0 acceptable).</small>
+          </div>
+        </div>
+        <div class="ct-live-controls d-none" id="studentLiveControls">
+          <div class="ct-live-pills">
+            <span class="ct-live-pill">Students: <strong id="liveTotalCount">0</strong></span>
+            <span class="ct-live-pill ct-live-pill-present">Present: <strong id="livePresentCount">0</strong></span>
+            <span class="ct-live-pill ct-live-pill-absent">Absent: <strong id="liveAbsentCount">0</strong></span>
+            <span class="ct-live-pill ct-live-pill-pending">Pending: <strong id="livePendingCount">0</strong></span>
+          </div>
+          <div class="ct-student-search-wrap">
+            <i class="bi bi-search"></i>
+            <input type="search" id="studentPreviewSearch" class="form-control form-control-sm" placeholder="Filter student name, roll or adm no...">
+          </div>
+        </div>
+      </div>
+
+      <div class="ct-card-body">
+        <div id="studentListPlaceholder" class="ct-empty-students">
+          <i class="bi bi-people"></i>
+          <div class="fw-semibold text-dark mb-1">No Students Loaded Yet</div>
+          <div class="small">Select a <strong>Class</strong> and <strong>Division</strong> above to load students automatically in Roll No. order.</div>
+        </div>
+
+        <div id="studentTableWrap" class="ct-table-wrap d-none">
+          <table class="table table-sm table-hover align-middle ct-students-table">
+            <thead>
+              <tr>
+                <th style="width:90px;">Roll No.</th>
+                <th style="width:140px;">Admission No.</th>
+                <th>Student Name</th>
+                <th style="width:160px;">Marks (<span id="maxMarksHint">-</span>)</th>
+                <th style="width:136px;">Absent</th>
+                <th style="width:220px;">Remark</th>
+              </tr>
+            </thead>
+            <tbody id="studentTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="ct-form-footer">
+      <div class="text-muted small">
+        <i class="bi bi-info-circle me-1 text-primary"></i>
+        {% if is_edit %}Changes update test details while preserving already entered marks.{% else %}You can score students right away or save first and enter marks later.{% endif %}
+      </div>
+      <div class="ct-footer-actions">
+        <a href="{% url list_url_name %}" class="ct-form-btn ct-form-btn-secondary">Cancel</a>
+        {% if not is_edit %}
+          <button type="submit" name="submit_action" value="save_and_marks" class="ct-form-btn ct-form-btn-outline">
+            <i class="bi bi-table"></i><span>Save &amp; Open Marks Sheet</span>
+          </button>
+          <button type="submit" name="submit_action" value="save_all" class="ct-form-btn ct-form-btn-primary">
+            <i class="bi bi-check2-circle"></i><span>{{ button_text }}</span>
+          </button>
+        {% else %}
+          <button type="submit" class="ct-form-btn ct-form-btn-primary">
+            <i class="bi bi-check2-circle"></i><span>{{ button_text }}</span>
+          </button>
+        {% endif %}
+      </div>
+    </div>
+  </form>
+</main>
+
+<script>
+(function () {
+  var courseSelect = document.getElementById("{{ form.course.id_for_label }}");
+  var batchSelect = document.getElementById("{{ form.batch.id_for_label }}");
+  var maxMarksInput = document.getElementById("{{ form.max_marks.id_for_label }}");
+  var cascadeData = {{ cascade_json|safe }};
+  var lookupUrl = "{{ students_lookup_url|escapejs }}";
+  var postedRows = {{ posted_rows_json|safe }};
+  var isEdit = {{ is_edit|yesno:"true,false" }};
+
+  function filterDivisionsByClass() {
+    if (!courseSelect || !batchSelect) return;
+    var selectedCourseId = courseSelect.value;
+    var previousBatch = batchSelect.value;
+    var allowedDivisions = selectedCourseId ? (cascadeData.course_divisions[selectedCourseId] || []) : [];
+
+    batchSelect.innerHTML = "";
+    var placeholder = document.createElement("option");
+    placeholder.value = "";
+    if (!selectedCourseId) {
+      placeholder.textContent = "--- Select Class First ---";
+      batchSelect.appendChild(placeholder);
+      batchSelect.value = "";
+      batchSelect.disabled = true;
+      if (typeof window.syncSearchableDropdown === "function") {
+        window.syncSearchableDropdown(batchSelect);
+      }
+      return;
+    }
+
+    placeholder.textContent = allowedDivisions.length ? "--- Select Division ---" : "No divisions in this class";
+    batchSelect.appendChild(placeholder);
+
+    var restored = false;
+    allowedDivisions.forEach(function (div) {
+      var opt = document.createElement("option");
+      opt.value = String(div.id);
+      opt.textContent = div.name || div.label;
+      if (String(div.id) === String(previousBatch)) {
+        opt.selected = true;
+        restored = true;
+      }
+      batchSelect.appendChild(opt);
+    });
+
+    if (!restored) {
+      batchSelect.value = "";
+    }
+    batchSelect.disabled = allowedDivisions.length === 0;
+    if (typeof window.syncSearchableDropdown === "function") {
+      window.syncSearchableDropdown(batchSelect);
+    }
+  }
+
+  function updateMaxMarksHint() {
+    var hint = document.getElementById("maxMarksHint");
+    if (!hint || !maxMarksInput) return;
+    var v = (maxMarksInput.value || "").trim();
+    hint.textContent = v ? ("Out of " + v) : "Out of Marks";
+  }
+
+  function updateLiveStudentStats() {
+    var tbody = document.getElementById("studentTableBody");
+    var totalEl = document.getElementById("liveTotalCount");
+    var presentEl = document.getElementById("livePresentCount");
+    var absentEl = document.getElementById("liveAbsentCount");
+    var pendingEl = document.getElementById("livePendingCount");
+    if (!tbody || !totalEl) return;
+
+    var rows = tbody.querySelectorAll("tr");
+    var total = rows.length;
+    var present = 0;
+    var absent = 0;
+    var pending = 0;
+    rows.forEach(function (tr) {
+      var markInput = tr.querySelector(".ct-mark-input");
+      var absentCheck = tr.querySelector(".ct-absent-check");
+      var raw = (markInput ? markInput.value : "").trim();
+      var upper = raw.toUpperCase();
+      var isAb = Boolean(absentCheck && absentCheck.checked) || upper === "NA" || upper === "N/A" || upper === "AB";
+      if (isAb) {
+        absent += 1;
+      } else if (raw !== "") {
+        present += 1;
+      } else {
+        pending += 1;
+      }
+    });
+    totalEl.textContent = total;
+    presentEl.textContent = present;
+    absentEl.textContent = absent;
+    pendingEl.textContent = pending;
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderStudents(rows) {
+    var placeholder = document.getElementById("studentListPlaceholder");
+    var wrap = document.getElementById("studentTableWrap");
+    var controls = document.getElementById("studentLiveControls");
+    var tbody = document.getElementById("studentTableBody");
+    if (!placeholder || !wrap || !tbody) return;
+
+    if (!rows || rows.length === 0) {
+      wrap.classList.add("d-none");
+      if (controls) controls.classList.add("d-none");
+      placeholder.classList.remove("d-none");
+      placeholder.innerHTML = courseSelect.value && batchSelect.value
+        ? '<i class="bi bi-person-x"></i><div class="fw-semibold text-dark mb-1">No Active Students Found</div><div class="small">No active students are enrolled in this Class &amp; Division.</div>'
+        : '<i class="bi bi-people"></i><div class="fw-semibold text-dark mb-1">No Students Loaded Yet</div><div class="small">Select a <strong>Class</strong> and <strong>Division</strong> above to load students automatically in Roll No. order.</div>';
+      tbody.innerHTML = "";
+      updateLiveStudentStats();
+      return;
+    }
+
+    placeholder.classList.add("d-none");
+    wrap.classList.remove("d-none");
+    if (controls) controls.classList.remove("d-none");
+
+    tbody.innerHTML = rows.map(function (row) {
+      var sid = row.session_id;
+      var absentChecked = row.is_absent ? "checked" : "";
+      var chipClass = row.is_absent ? "ct-absent-chip is-active" : "ct-absent-chip";
+      var markVal = row.raw_mark !== undefined ? row.raw_mark : "";
+      var remarkVal = row.remark || "";
+      return (
+        '<tr data-student-search="' + escapeHtml((row.name + " " + (row.roll_number || "") + " " + (row.admission_number || "")).toLowerCase()) + '">' +
+          '<td class="ct-col-roll"><input type="hidden" name="student_ids" value="' + sid + '"><span class="ct-roll-badge">' + escapeHtml(row.roll_number || "-") + '</span></td>' +
+          '<td class="ct-col-adm text-muted small">' + escapeHtml(row.admission_number) + '</td>' +
+          '<td class="ct-col-name fw-semibold">' + escapeHtml(row.name) + '</td>' +
+          '<td class="ct-col-mark"><input type="text" class="form-control form-control-sm ct-mark-input" name="mark_' + sid + '" value="' + escapeHtml(markVal) + '" placeholder="Marks or NA"></td>' +
+          '<td class="ct-col-absent">' +
+            '<label class="' + chipClass + '">' +
+              '<input type="checkbox" class="form-check-input m-0 ct-absent-check" name="absent_' + sid + '" value="1" ' + absentChecked + '>' +
+              '<span>Absent (NA)</span>' +
+            '</label>' +
+          '</td>' +
+          '<td class="ct-col-remark"><input type="text" class="form-control form-control-sm" name="remark_' + sid + '" value="' + escapeHtml(remarkVal) + '" placeholder="Optional remark"></td>' +
+        '</tr>'
+      );
+    }).join("");
+
+    tbody.querySelectorAll("tr").forEach(function (tr) {
+      var markInput = tr.querySelector(".ct-mark-input");
+      var absentCheck = tr.querySelector(".ct-absent-check");
+      var chip = tr.querySelector(".ct-absent-chip");
+      absentCheck.addEventListener("change", function () {
+        chip.classList.toggle("is-active", absentCheck.checked);
+        if (absentCheck.checked) {
+          var current = (markInput.value || "").trim();
+          if (current !== "0") {
+            markInput.value = "NA";
+          }
+        } else if (markInput.value.trim().toUpperCase() === "NA") {
+          markInput.value = "";
+        }
+        updateLiveStudentStats();
+      });
+      markInput.addEventListener("input", function () {
+        var upper = markInput.value.trim().toUpperCase();
+        if (upper === "NA" || upper === "N/A" || upper === "AB") {
+          absentCheck.checked = true;
+          chip.classList.add("is-active");
+        } else if (upper !== "" && upper !== "0" && absentCheck.checked) {
+          absentCheck.checked = false;
+          chip.classList.remove("is-active");
+        }
+        updateLiveStudentStats();
+      });
+    });
+
+    updateLiveStudentStats();
+  }
+
+  async function fetchStudentsForSelection() {
+    if (isEdit || !courseSelect || !batchSelect) return;
+    if (!batchSelect.value) {
+      renderStudents([]);
+      return;
+    }
+    var params = new URLSearchParams();
+    if (courseSelect.value) params.set("course_id", courseSelect.value);
+    params.set("batch_id", batchSelect.value);
+    try {
+      var resp = await fetch(lookupUrl + "?" + params.toString(), { headers: { "X-Requested-With": "XMLHttpRequest" } });
+      var data = await resp.json();
+      renderStudents(data.students || []);
+    } catch (e) {
+      renderStudents([]);
+    }
+  }
+
+  var previewSearch = document.getElementById("studentPreviewSearch");
+  if (previewSearch) {
+    previewSearch.addEventListener("input", function () {
+      var q = previewSearch.value.trim().toLowerCase();
+      document.querySelectorAll("#studentTableBody tr").forEach(function (tr) {
+        var hay = tr.getAttribute("data-student-search") || "";
+        tr.classList.toggle("d-none", Boolean(q) && hay.indexOf(q) === -1);
+      });
+    });
+  }
+
+  if (courseSelect) {
+    courseSelect.addEventListener("change", function () {
+      filterDivisionsByClass();
+      fetchStudentsForSelection();
+    });
+  }
+  if (batchSelect) {
+    batchSelect.addEventListener("change", fetchStudentsForSelection);
+  }
+  if (maxMarksInput) {
+    maxMarksInput.addEventListener("input", updateMaxMarksHint);
+  }
+
+  filterDivisionsByClass();
+  updateMaxMarksHint();
+  if (!isEdit) {
+    if (postedRows && postedRows.length > 0) {
+      renderStudents(postedRows);
+    } else if (batchSelect && batchSelect.value) {
+      fetchStudentsForSelection();
+    }
+  }
+})();
+</script>
+{% endblock content %}

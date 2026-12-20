@@ -1,0 +1,61 @@
+"""UltraCoachMatrix Dynamic Roles & Granular Feature Permissions package."""
+
+from .decorators import access_denied_response, feature_required, master_admin_required
+from .mixins import FeatureRequiredMixin
+from .registry import (
+    ALL_FEATURE_KEYS,
+    ALL_FEATURE_KEY_SET,
+    FEATURE_GROUP_BY_KEY,
+    FEATURE_GROUPS,
+    FEATURE_HINTS,
+    FEATURE_LABELS,
+    INSTITUTE_PANEL_FEATURE_KEYS,
+    LEGACY_ACCOUNTANT_FEATURES,
+    LEGACY_TEACHER_FEATURES,
+    STARTER_ROLE_DEFINITIONS,
+    normalize_feature_list,
+)
+from .resolvers import (
+    describe_required_features,
+    get_teaching_faculty_profiles,
+    get_teaching_faculty_user_ids,
+    get_teaching_faculty_users,
+    get_user_access_profile,
+    get_user_profile,
+    user_active_feature_set,
+    user_has_features,
+    user_has_institute_panel_access,
+    user_is_full_admin,
+    user_is_teaching_faculty,
+    user_role_display,
+)
+
+__all__ = [
+    "ALL_FEATURE_KEYS",
+    "ALL_FEATURE_KEY_SET",
+    "FEATURE_GROUP_BY_KEY",
+    "FEATURE_GROUPS",
+    "FEATURE_HINTS",
+    "FEATURE_LABELS",
+    "FeatureRequiredMixin",
+    "INSTITUTE_PANEL_FEATURE_KEYS",
+    "LEGACY_ACCOUNTANT_FEATURES",
+    "LEGACY_TEACHER_FEATURES",
+    "STARTER_ROLE_DEFINITIONS",
+    "access_denied_response",
+    "describe_required_features",
+    "feature_required",
+    "get_teaching_faculty_profiles",
+    "get_teaching_faculty_user_ids",
+    "get_teaching_faculty_users",
+    "get_user_access_profile",
+    "get_user_profile",
+    "master_admin_required",
+    "normalize_feature_list",
+    "user_active_feature_set",
+    "user_has_features",
+    "user_has_institute_panel_access",
+    "user_is_full_admin",
+    "user_is_teaching_faculty",
+    "user_role_display",
+]

@@ -558,6 +558,9 @@
 .attendance-toolbar:has(.choices.is-open),
 .ucm-section-card:has(.choices.is-open),
 .ucm-field-group:has(.choices.is-open),
+.hwf-card:has(.choices.is-open),
+.hw-card:has(.choices.is-open),
+.ct-card:has(.choices.is-open),
 .card:has(.choices.is-open) {
     position: relative;
     z-index: 45;

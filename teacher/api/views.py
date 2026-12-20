@@ -1,7 +1,9 @@
 import json
 from datetime import timedelta
+from decimal import Decimal
 from io import BytesIO
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import HttpResponse, JsonResponse
 from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Q, Value, When
@@ -14,12 +16,18 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework import status
 from rest_framework.views import APIView
 
+from accountant.models import FeeInvoice, Payment
+from institute_admin.fee_labels import (
+    format_enrollment_fee_title,
+    format_invoice_title_with_class,
+)
 from institute_admin.models import Course, NoticeRead, Subject
 from report_card.models import ReportCardAssessment
 from report_card.selectors import get_active_academic_year_for_request, get_teacher_accessible_assessments
 from student_parent.notifications import notify_exam_results_declared
 from student_parent.models import StudentAcademicSession, StudentEnrollment
-from ..models import Attendance, Exam, ExamAttempt, ExamQuestion, ExamQuestionAttempt, ExamQuestionOption, ExamResult, Homework, HomeworkAttachment
+from ..class_test_service import bulk_save_class_test_marks
+from ..models import Attendance, ClassTest, ClassTestMark, Exam, ExamAttempt, ExamQuestion, ExamQuestionAttempt, ExamQuestionOption, ExamResult, Homework, HomeworkAttachment
 from ..views import build_pdf_document, pdf_rect, pdf_text, recalculate_exam_attempt, sync_exam_total_marks, teacher_attempt_percentage, teacher_students_for_batches
 from .authentication import MobileBearerAuthentication
 from .pagination import TeacherMobilePagination
@@ -31,6 +39,11 @@ from .serializers import (
     AttendanceRowSerializer,
     AttendanceSaveSerializer,
     BatchSerializer,
+    ClassTestMarkRowWriteSerializer,
+    ClassTestMarksSaveSerializer,
+    ClassTestSerializer,
+    ClassTestUpdateSerializer,
+    ClassTestWriteSerializer,
     ExamUpdateSerializer,
     ExamSerializer,
     ExamWriteSerializer,
@@ -44,6 +57,11 @@ from .serializers import (
     QuestionWriteSerializer,
     StudentDetailSerializer,
     StudentSerializer,
+    serialize_birthday_reminders,
+    serialize_class_test_preview_rows,
+    serialize_class_test_rows,
+    serialize_today_birthdays,
+    serialize_today_notices,
 )
 from .services import (
     assigned_batches_with_counts,
@@ -54,6 +72,7 @@ from .services import (
     parse_api_date,
     question_queryset,
     submitted_attempts_queryset,
+    teacher_allocated_birthday_enrollments,
     teacher_attempt_or_none,
     teacher_assigned_batches,
     teacher_exam_or_none,
@@ -61,6 +80,7 @@ from .services import (
     teacher_notice_queryset,
     teacher_question_or_none,
     teacher_students_for_batch,
+    teacher_today_notice_queryset,
     student_display_name,
     today_date,
 )
@@ -109,12 +129,14 @@ class TeacherXlsxRenderer(TeacherExcelRenderer):
 
 class TeacherDashboardAPI(TeacherMobileAPIView):
     def get(self, request):
+        active_year = get_active_academic_year_for_request(request)
         batches = teacher_assigned_batches(request)
         today = today_date()
         week_end = today + timedelta(days=7)
         students_qs = teacher_students_for_batches(batches)
         homework_qs = Homework.objects.filter(batch__in=batches)
         exam_qs = exam_queryset(request)
+        class_test_count = ClassTest.objects.filter(batch__in=batches).count()
         today_attendance = Attendance.objects.filter(batch__in=batches, date=today)
         present_today = today_attendance.filter(status=Attendance.Status.PRESENT).count()
         marked_count = today_attendance.count()
@@ -122,7 +144,40 @@ class TeacherDashboardAPI(TeacherMobileAPIView):
         submitted_attempts = attempts_qs.filter(submitted_at__isnull=False)
         report_card_qs = get_teacher_accessible_assessments(
             request.user,
-            academic_year=get_active_academic_year_for_request(request),
+            academic_year=active_year,
+        )
+        local_today = timezone.localdate()
+        allocated_birthday_enrollments = list(
+            teacher_allocated_birthday_enrollments(request, batches=batches)
+        )
+        today_birthday_enrollments = [
+            enrollment
+            for enrollment in allocated_birthday_enrollments
+            if enrollment.student.date_of_birth.month == local_today.month
+            and enrollment.student.date_of_birth.day == local_today.day
+        ]
+        today_birthdays = serialize_today_birthdays(
+            today_birthday_enrollments,
+            request=request,
+        )
+        birthday_reminders = serialize_birthday_reminders(
+            allocated_birthday_enrollments,
+        )
+        today_notice_list = list(teacher_today_notice_queryset(request, active_year=active_year))
+        today_notice_read_ids = (
+            set(
+                NoticeRead.objects.filter(
+                    user=request.user,
+                    notice_id__in=[notice.pk for notice in today_notice_list],
+                ).values_list("notice_id", flat=True)
+            )
+            if today_notice_list
+            else set()
+        )
+        today_notices = serialize_today_notices(
+            today_notice_list,
+            assigned_batches=batches,
+            read_ids=today_notice_read_ids,
         )
         report_card_status_counts = {
             status_value: report_card_qs.filter(status=status_value).count()
@@ -134,6 +189,7 @@ class TeacherDashboardAPI(TeacherMobileAPIView):
             "student_count": students_qs.count(),
             "homework_count": homework_qs.count(),
             "exam_count": exam_qs.count(),
+            "class_test_count": class_test_count,
             "today_attendance_count": marked_count,
             "present_today": present_today,
             "absent_today": today_attendance.filter(status=Attendance.Status.ABSENT).count(),
@@ -170,6 +226,10 @@ class TeacherDashboardAPI(TeacherMobileAPIView):
                 }
                 for assessment in report_card_qs.order_by("-updated_at", "-id")[:6]
             ],
+            "academic_year_id": active_year.pk if active_year else None,
+            "today_birthdays": today_birthdays,
+            "birthday_reminders": birthday_reminders,
+            "today_notices": today_notices,
             "quick_actions": [
                 {
                     "key": "attendance",
@@ -194,6 +254,12 @@ class TeacherDashboardAPI(TeacherMobileAPIView):
                     "label": "Report Cards",
                     "endpoint": "/api/mobile/report-cards/teacher/assessments/",
                     "badge_count": report_card_status_counts.get(ReportCardAssessment.Status.MARKS_ENTRY_OPEN, 0),
+                },
+                {
+                    "key": "class_tests",
+                    "label": "Class Tests",
+                    "endpoint": "/api/mobile/teacher/class-tests/",
+                    "badge_count": class_test_count,
                 },
             ],
         }
@@ -269,7 +335,181 @@ class TeacherClassStudentsAPI(TeacherMobileAPIView):
                 student_display_name(session.student),
             ),
         )
-        return self.paginated_response(sorted_sessions, StudentSerializer, context={"batch": batch})
+        return self.paginated_response(
+            sorted_sessions,
+            StudentSerializer,
+            context={"batch": batch, "request": request},
+        )
+
+
+def _student_fee_summary_payload(session):
+    invoices = (
+        session.fee_invoices.exclude(status=FeeInvoice.Status.CANCELLED)
+        .select_related("category", "course", "batch", "enrollment", "enrollment__batch")
+        .prefetch_related("payments", "batch__courses", "enrollment__courses", "enrollment__batch__courses")
+        .order_by("-due_date", "-pk")
+    )
+    enrollments = (
+        session.enrollments.exclude(status=StudentEnrollment.Status.CANCELLED)
+        .select_related("batch")
+        .prefetch_related("courses", "batch__courses")
+    )
+
+    raw_paid_amount = Decimal("0.00")
+    excess_credit = Decimal("0.00")
+    enrollment_invoice_totals = {}
+    enrollment_paid_totals = {}
+    enrollment_due_dates = {}
+    rows = []
+
+    for invoice in invoices:
+        paid_amount = sum(
+            (p.amount for p in invoice.payments.all() if p.status == Payment.Status.ACTIVE),
+            Decimal("0.00"),
+        )
+        raw_paid_amount += paid_amount
+        if invoice.enrollment_id:
+            eid = invoice.enrollment_id
+            enrollment_invoice_totals[eid] = enrollment_invoice_totals.get(eid, Decimal("0.00")) + invoice.amount
+            enrollment_paid_totals[eid] = enrollment_paid_totals.get(eid, Decimal("0.00")) + paid_amount
+            if invoice.due_date and (
+                eid not in enrollment_due_dates or invoice.due_date > enrollment_due_dates[eid]
+            ):
+                enrollment_due_dates[eid] = invoice.due_date
+            continue
+
+        display_paid = min(paid_amount, invoice.amount)
+        if paid_amount > invoice.amount:
+            excess_credit += paid_amount - invoice.amount
+        category_name = invoice.category.name if invoice.category_id else "General"
+        rows.append(
+            {
+                "id": invoice.pk,
+                "title": format_invoice_title_with_class(invoice) or category_name,
+                "category": category_name,
+                "amount": invoice.amount,
+                "paid_amount": display_paid,
+                "due_amount": max(invoice.amount - display_paid, Decimal("0.00")),
+                "due_date": invoice.due_date,
+                "status": "PAID" if display_paid >= invoice.amount else ("PARTIAL" if display_paid > 0 else "UNPAID"),
+            }
+        )
+
+    for enrollment in enrollments:
+        invoiced_total = enrollment_invoice_totals.get(enrollment.pk, Decimal("0.00"))
+        fee_amount = max(Decimal(enrollment.total_course_fee), invoiced_total)
+        paid_amount = enrollment_paid_totals.get(enrollment.pk, Decimal("0.00"))
+        if fee_amount <= 0 and paid_amount <= 0:
+            continue
+        display_paid = min(paid_amount, fee_amount)
+        if paid_amount > fee_amount:
+            excess_credit += paid_amount - fee_amount
+        rows.append(
+            {
+                "id": -enrollment.pk,
+                "title": format_enrollment_fee_title(enrollment, suffix="Tuition Fee") if enrollment.batch_id else "Enrollment Fee",
+                "category": "Tuition",
+                "amount": fee_amount,
+                "paid_amount": display_paid,
+                "due_amount": max(fee_amount - display_paid, Decimal("0.00")),
+                "due_date": enrollment_due_dates.get(enrollment.pk) or enrollment.enrolled_on,
+                "status": "PAID" if display_paid >= fee_amount else ("PARTIAL" if display_paid > 0 else "UNPAID"),
+            }
+        )
+
+    for row in rows:
+        if excess_credit <= 0:
+            break
+        if row["due_amount"] <= 0:
+            continue
+        credit = min(row["due_amount"], excess_credit)
+        row["paid_amount"] += credit
+        row["due_amount"] -= credit
+        excess_credit -= credit
+
+    for row in rows:
+        if row["due_amount"] <= 0:
+            row["due_amount"] = Decimal("0.00")
+            row["status"] = "PAID"
+        elif row["paid_amount"] > 0:
+            row["status"] = "PARTIAL"
+        else:
+            row["status"] = "UNPAID"
+
+    rows.sort(key=lambda item: (item["due_date"] is None, item["due_date"], item["title"]), reverse=True)
+
+    total_fee = sum((row["amount"] for row in rows), Decimal("0.00"))
+    total_paid = min(raw_paid_amount, total_fee)
+    overpaid = max(raw_paid_amount - total_fee, Decimal("0.00"))
+    total_due = max(total_fee - total_paid, Decimal("0.00"))
+
+    if total_fee <= 0 and raw_paid_amount <= 0:
+        fee_status = "NO_DUES"
+    elif total_due <= 0:
+        fee_status = "PAID"
+    elif total_paid > 0:
+        fee_status = "PARTIAL"
+    else:
+        fee_status = "UNPAID"
+
+    active_payments_qs = (
+        Payment.objects.filter(
+            invoice__academic_session=session,
+            status=Payment.Status.ACTIVE,
+        )
+        .select_related(
+            "invoice",
+            "invoice__category",
+            "invoice__course",
+            "invoice__batch",
+            "invoice__enrollment",
+            "invoice__enrollment__batch",
+        )
+        .prefetch_related(
+            "invoice__batch__courses",
+            "invoice__enrollment__courses",
+            "invoice__enrollment__batch__courses",
+        )
+        .order_by("-paid_on", "-pk")
+    )
+    active_payment_count = active_payments_qs.count()
+    recent_payments = [
+        {
+            "id": payment.pk,
+            "amount": float(payment.amount),
+            "paid_on": payment.paid_on.isoformat() if payment.paid_on else "",
+            "method": payment.get_method_display() if payment.method else "",
+            "receipt_number": payment.receipt_number,
+            "invoice_title": format_invoice_title_with_class(payment.invoice)
+            or (payment.invoice.category.name if payment.invoice.category_id else "Fee Payment"),
+            "note": payment.note,
+        }
+        for payment in active_payments_qs[:6]
+    ]
+
+    return {
+        "total_fee_amount": float(total_fee),
+        "total_paid_amount": float(total_paid),
+        "total_due_amount": float(total_due),
+        "overpaid_amount": float(overpaid),
+        "status": fee_status,
+        "invoice_count": len(rows),
+        "active_payment_count": active_payment_count,
+        "items": [
+            {
+                "id": row["id"],
+                "title": row["title"],
+                "category": row["category"],
+                "amount": float(row["amount"]),
+                "paid_amount": float(row["paid_amount"]),
+                "due_amount": float(row["due_amount"]),
+                "due_date": row["due_date"].isoformat() if row["due_date"] else "",
+                "status": row["status"],
+            }
+            for row in rows
+        ],
+        "recent_payments": recent_payments,
+    }
 
 
 class TeacherClassStudentDetailAPI(TeacherMobileAPIView):
@@ -277,7 +517,18 @@ class TeacherClassStudentDetailAPI(TeacherMobileAPIView):
         batch = teacher_assigned_batches(request).filter(pk=batch_id).first()
         if not batch:
             return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
-        session = teacher_students_for_batch(request, batch).filter(pk=session_id).first()
+        session = (
+            teacher_students_for_batch(request, batch)
+            .filter(pk=session_id)
+            .select_related("student", "student__user", "student__user__profile", "academic_year")
+            .prefetch_related(
+                "student__guardians",
+                "student__documents",
+                "enrollments__batch",
+                "enrollments__courses",
+            )
+            .first()
+        )
         if not session:
             return api_response(message="Student not found.", status_code=status.HTTP_404_NOT_FOUND)
         attendance = Attendance.objects.filter(batch=batch, academic_session=session)
@@ -299,8 +550,17 @@ class TeacherClassStudentDetailAPI(TeacherMobileAPIView):
             "submitted_attempt_count": submitted.count(),
             "average_percentage": _attempts_summary(submitted)["average_percentage"],
         }
+        fee_summary = _student_fee_summary_payload(session)
         return api_response(
-            StudentDetailSerializer(session, context={"batch": batch, "summary": summary}).data
+            StudentDetailSerializer(
+                session,
+                context={
+                    "batch": batch,
+                    "summary": summary,
+                    "fee_summary": fee_summary,
+                    "request": request,
+                },
+            ).data
         )
 
 
@@ -1973,3 +2233,254 @@ def _question_payload_data(request):
     if isinstance(remove_image, str):
         data["remove_image"] = remove_image.lower() in {"1", "true", "yes", "on"}
     return data
+
+
+def _class_test_queryset(request):
+    batches = teacher_assigned_batches(request)
+    return (
+        ClassTest.objects.filter(batch__in=batches)
+        .select_related("academic_year", "course", "batch", "subject", "teacher", "created_by")
+        .prefetch_related("marks", "batch__courses")
+        .order_by("-test_date", "-created_at", "-id")
+    )
+
+
+def _resolve_class_test_relations(batch, course_id, subject_id):
+    course = Course.objects.filter(
+        pk=course_id,
+        institute=batch.institute,
+        academic_year=batch.academic_year,
+    ).first()
+    if not course:
+        return None, None, api_response(
+            message="Selected class was not found in this academic session.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    if batch.courses.exists() and not batch.courses.filter(pk=course.pk).exists():
+        return None, None, api_response(
+            message="Selected division does not belong to the selected class.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    subject = None
+    if subject_id:
+        subject = Subject.objects.filter(
+            pk=subject_id,
+            institute=batch.institute,
+            academic_year=batch.academic_year,
+        ).first()
+        if not subject:
+            return None, None, api_response(
+                message="Selected subject was not found in this academic session.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+    return course, subject, None
+
+
+class TeacherClassTestStudentsAPI(TeacherMobileAPIView):
+    def get(self, request):
+        batch_id = request.query_params.get("batch_id") or request.query_params.get("class_id")
+        course_id = request.query_params.get("course_id")
+        if not batch_id or not course_id:
+            return api_response(
+                message="Both Class (course_id) and Division (batch_id) are required.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        batch = teacher_assigned_batches(request).prefetch_related("courses").filter(pk=batch_id).first()
+        if not batch:
+            return api_response(message="Assigned division not found.", status_code=status.HTTP_404_NOT_FOUND)
+        course, _subject, error = _resolve_class_test_relations(batch, course_id, None)
+        if error:
+            return error
+        rows = serialize_class_test_preview_rows(course, batch, request=request)
+        return api_response({"count": len(rows), "results": rows, "students": rows})
+
+
+class TeacherClassTestsAPI(TeacherMobileAPIView):
+    def get(self, request):
+        tests = _class_test_queryset(request)
+        course_id = request.query_params.get("course_id")
+        if course_id:
+            tests = tests.filter(course_id=course_id)
+        batch_id = request.query_params.get("class_id") or request.query_params.get("batch_id")
+        if batch_id:
+            tests = tests.filter(batch_id=batch_id)
+        subject_id = request.query_params.get("subject_id")
+        if subject_id:
+            tests = tests.filter(subject_id=subject_id)
+        date_from = parse_api_date(request.query_params.get("date_from"))
+        if date_from:
+            tests = tests.filter(test_date__gte=date_from)
+        date_to = parse_api_date(request.query_params.get("date_to"))
+        if date_to:
+            tests = tests.filter(test_date__lte=date_to)
+        search = (request.query_params.get("search") or "").strip()
+        if search:
+            tests = tests.filter(
+                Q(title__icontains=search)
+                | Q(description__icontains=search)
+                | Q(course__name__icontains=search)
+                | Q(batch__name__icontains=search)
+                | Q(subject__name__icontains=search)
+            )
+        context = {}
+        return self.paginated_response(tests, ClassTestSerializer, context=context)
+
+    def post(self, request):
+        payload_data = dict(request.data)
+        if not payload_data.get("batch_id") and payload_data.get("class_id"):
+            payload_data["batch_id"] = payload_data["class_id"]
+        serializer = ClassTestWriteSerializer(data=payload_data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        batch = teacher_assigned_batches(request).prefetch_related("courses").filter(pk=data["batch_id"]).first()
+        if not batch:
+            return api_response(message="Assigned division not found.", status_code=status.HTTP_404_NOT_FOUND)
+        course, subject, error = _resolve_class_test_relations(
+            batch,
+            data["course_id"],
+            data.get("subject_id"),
+        )
+        if error:
+            return error
+        requested_teacher_id = data.get("teacher_id")
+        if requested_teacher_id and requested_teacher_id != request.user.pk:
+            return api_response(
+                message="Logged-in teacher can only create class tests assigned to themselves.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        try:
+            class_test = ClassTest.objects.create(
+                institute=batch.institute,
+                academic_year=batch.academic_year,
+                course=course,
+                batch=batch,
+                subject=subject,
+                teacher=request.user,
+                title=data["title"],
+                test_date=data.get("test_date") or timezone.localdate(),
+                max_marks=data["max_marks"],
+                description=data.get("description", ""),
+                created_by=request.user,
+            )
+        except DjangoValidationError as exc:
+            message = "; ".join(exc.messages) if getattr(exc, "messages", None) else str(exc)
+            return api_response(message=message, status_code=status.HTTP_400_BAD_REQUEST)
+        return api_response(
+            {
+                "class_test": ClassTestSerializer(class_test).data,
+                "rows": serialize_class_test_rows(class_test, request=request),
+            },
+            message="Class test created.",
+            status_code=status.HTTP_201_CREATED,
+        )
+
+
+class TeacherClassTestDetailAPI(TeacherMobileAPIView):
+    def get(self, request, test_id):
+        class_test = _class_test_queryset(request).filter(pk=test_id).first()
+        if not class_test:
+            return api_response(message="Class test not found.", status_code=status.HTTP_404_NOT_FOUND)
+        return api_response(
+            {
+                "class_test": ClassTestSerializer(class_test).data,
+                "rows": serialize_class_test_rows(class_test, request=request),
+            }
+        )
+
+    def put(self, request, test_id):
+        return self._update(request, test_id)
+
+    def patch(self, request, test_id):
+        return self._update(request, test_id)
+
+    def delete(self, request, test_id):
+        class_test = _class_test_queryset(request).filter(pk=test_id).first()
+        if not class_test:
+            return api_response(message="Class test not found.", status_code=status.HTTP_404_NOT_FOUND)
+        class_test.delete()
+        return api_response(message="Class test deleted.")
+
+    def _update(self, request, test_id):
+        class_test = _class_test_queryset(request).filter(pk=test_id).first()
+        if not class_test:
+            return api_response(message="Class test not found.", status_code=status.HTTP_404_NOT_FOUND)
+        payload_data = dict(request.data)
+        if not payload_data.get("batch_id") and payload_data.get("class_id"):
+            payload_data["batch_id"] = payload_data["class_id"]
+        serializer = ClassTestUpdateSerializer(data=payload_data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        batch = class_test.batch
+        if "batch_id" in data:
+            batch = teacher_assigned_batches(request).prefetch_related("courses").filter(pk=data["batch_id"]).first()
+            if not batch:
+                return api_response(message="Assigned division not found.", status_code=status.HTTP_404_NOT_FOUND)
+        course_id = data.get("course_id", class_test.course_id)
+        subject_id = data.get("subject_id", class_test.subject_id) if "subject_id" in data else class_test.subject_id
+        course, subject, error = _resolve_class_test_relations(batch, course_id, subject_id)
+        if error:
+            return error
+
+        class_test.batch = batch
+        class_test.institute = batch.institute
+        class_test.academic_year = batch.academic_year
+        class_test.course = course
+        class_test.subject = subject
+        requested_teacher_id = data.get("teacher_id")
+        if requested_teacher_id and requested_teacher_id != (class_test.teacher_id or request.user.pk):
+            return api_response(
+                message="Logged-in teacher cannot reassign class test to another teacher.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        if not class_test.teacher_id:
+            class_test.teacher = request.user
+        for field in ("title", "test_date", "max_marks", "description"):
+            if field in data:
+                setattr(class_test, field, data[field])
+        try:
+            class_test.save()
+        except DjangoValidationError as exc:
+            message = "; ".join(exc.messages) if getattr(exc, "messages", None) else str(exc)
+            return api_response(message=message, status_code=status.HTTP_400_BAD_REQUEST)
+        return api_response(
+            {
+                "class_test": ClassTestSerializer(class_test).data,
+                "rows": serialize_class_test_rows(class_test, request=request),
+            },
+            message="Class test updated.",
+        )
+
+
+class TeacherClassTestMarksAPI(TeacherMobileAPIView):
+    def post(self, request, test_id):
+        return self._save(request, test_id)
+
+    def put(self, request, test_id):
+        return self._save(request, test_id)
+
+    def _save(self, request, test_id):
+        class_test = _class_test_queryset(request).filter(pk=test_id).first()
+        if not class_test:
+            return api_response(message="Class test not found.", status_code=status.HTTP_404_NOT_FOUND)
+        serializer = ClassTestMarksSaveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            saved_count = bulk_save_class_test_marks(
+                class_test=class_test,
+                entries=serializer.validated_data["marks"],
+                actor=request.user,
+            )
+        except DjangoValidationError as exc:
+            message = "; ".join(exc.messages) if getattr(exc, "messages", None) else str(exc)
+            return api_response(message=message, status_code=status.HTTP_400_BAD_REQUEST)
+        class_test.refresh_from_db()
+        class_test = _class_test_queryset(request).get(pk=class_test.pk)
+        return api_response(
+            {
+                "saved_count": saved_count,
+                "class_test": ClassTestSerializer(class_test).data,
+                "rows": serialize_class_test_rows(class_test, request=request),
+            },
+            message=f"Saved marks for {saved_count} student(s).",
+        )

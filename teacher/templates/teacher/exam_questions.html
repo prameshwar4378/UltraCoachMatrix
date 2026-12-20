@@ -237,6 +237,8 @@
         <div class="d-flex gap-2 flex-wrap">
             <button type="button"
                     class="btn btn-outline-primary action-btn"
+                    data-bs-toggle="modal"
+                    data-bs-target="#bulkQuestionImportModal"
                     data-toggle="modal"
                     data-target="#bulkQuestionImportModal">
                 <i class="bi bi-file-earmark-arrow-up"></i> Import Bulk Questions
@@ -393,7 +395,7 @@
                 </div>
 
                 <div class="modal-footer border-0">
-                    <button type="button" class="btn btn-light border action-btn" data-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-light border action-btn" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-gradient">
                         <i class="bi bi-cloud-arrow-up me-1"></i> Import Questions
                     </button>

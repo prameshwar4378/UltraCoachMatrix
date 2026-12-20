@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Institute, InstituteSubscription, UserProfile
+from .models import Institute, InstituteSubscription, UserAccessProfile, UserProfile
 
 
 FREE_TRIAL_DAYS = 14
@@ -87,6 +87,14 @@ class InstituteSignupForm(UserCreationForm):
                 phone=self.cleaned_data["phone"],
                 onboarding_completed_at=None,
             )
+            UserAccessProfile.objects.create(
+                user=user,
+                is_master_admin=True,
+                job_title="Institute Admin",
+            )
+            from permissions.service import ensure_starter_roles_for_institute
+
+            ensure_starter_roles_for_institute(institute, only_if_empty=True)
             trial_starts_on = timezone.localdate()
             InstituteSubscription.objects.create(
                 institute=institute,

@@ -10,6 +10,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from .forms import InstituteSignupForm
@@ -24,6 +25,7 @@ from .mobile_auth import (
 from .role_redirects import role_redirect_url
 from .subscription_access import institute_access_status
 from .subscription_warning import SESSION_KEY, subscription_expiry_warning
+from permissions import user_has_features, user_role_display
 from student_parent.models import StudentAcademicSession, StudentBonafideCertificate, StudentTransferCertificate
 from UltraCoachMatrix.email_notifications import on_commit_email, send_institute_welcome
 
@@ -38,11 +40,142 @@ class RoleLoginView(LoginView):
         allowed, _message = institute_access_status(self.request.user)
         if not allowed:
             return str(reverse("subscription_expired"))
-        return role_redirect_url(self.request.user)
+        user = self.request.user
+        profile = getattr(user, "profile", None)
+        role = profile.role if profile else None
+        if (
+            user.is_superuser
+            or role in {"SUPER_ADMIN", "STUDENT_PARENT", "UCM_PARTNER"}
+            or not profile
+            or not profile.institute_id
+        ):
+            return str(role_redirect_url(user))
+        return str(reverse("app_home"))
+
 
 @method_decorator(csrf_exempt, name="dispatch")
 class RoleLogoutView(LogoutView):
     pass
+
+
+def _resolve_school_home_context(request):
+    user = request.user
+    profile = getattr(user, "profile", None)
+    role = profile.role if profile else None
+    if (
+        user.is_superuser
+        or role in {"SUPER_ADMIN", "STUDENT_PARENT", "UCM_PARTNER"}
+        or not profile
+        or not profile.institute_id
+    ):
+        return None, None, role
+    institute = profile.institute
+    year_id = request.session.get("academic_year_id")
+    academic_year = (
+        institute.academic_years.only("id", "name").filter(pk=year_id).first()
+        if year_id
+        else None
+    )
+    if not academic_year:
+        from institute_admin.forms import resolve_default_academic_year
+
+        academic_year = resolve_default_academic_year(institute)
+    return institute, academic_year, role
+
+
+def app_home(request):
+    """Lightweight standalone shell: heavy sections load asynchronously via /home/api/data/."""
+    if not request.user.is_authenticated:
+        return redirect("login")
+
+    user = request.user
+    institute, academic_year, _role = _resolve_school_home_context(request)
+    if not institute:
+        return redirect(role_redirect_url(user))
+
+    allowed, access_message = institute_access_status(user)
+    if not allowed:
+        from urllib.parse import urlencode
+
+        query = urlencode({"reason": access_message}) if access_message else ""
+        target = reverse("subscription_expired")
+        return redirect(f"{target}?{query}" if query else target)
+
+    from .home_service import get_greeting
+
+    now = timezone.now()
+    today = timezone.localdate(now)
+
+    context = {
+        "institute": institute,
+        "academic_year": academic_year,
+        "greeting": get_greeting(now),
+        "user_display_name": user.get_full_name() or user.username,
+        "user_role_label": user_role_display(user),
+        "today": today,
+        "dashboard_url": role_redirect_url(user),
+        "home_data_url": reverse("app_home_data"),
+        "app_download_url": reverse("student_parent:download_app"),
+        "support_url": reverse("web_support"),
+    }
+    return render(request, "super_admin/app_home.html", context)
+
+
+def app_home_data(request):
+    """Fast cached/indexed background JSON payload for /home/."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"detail": "Authentication required."}, status=401)
+
+    user = request.user
+    institute, academic_year, _role = _resolve_school_home_context(request)
+    if not institute:
+        return JsonResponse({"detail": "School account required."}, status=403)
+
+    allowed, access_message = institute_access_status(user)
+    if not allowed:
+        return JsonResponse({"detail": access_message or "Subscription expired."}, status=403)
+
+    from .home_service import (
+        get_recent_school_notices,
+        get_school_birthdays,
+        get_visible_platform_notifications,
+        serialize_home_payload,
+    )
+
+    use_cache = request.GET.get("refresh", "").strip() != "1"
+    now = timezone.now()
+    today = timezone.localdate(now)
+    notifications = get_visible_platform_notifications(user, institute, now=now)
+    birthdays = get_school_birthdays(
+        institute,
+        academic_year,
+        today=today,
+        upcoming_days=7,
+        use_cache=use_cache,
+    )
+    school_notices = get_recent_school_notices(
+        institute,
+        academic_year,
+        user,
+        now=now,
+        limit=4,
+        use_cache=use_cache,
+    )
+
+    sub_warning = None
+    if user_has_features(user, ("admin.settings",)):
+        sub_warning = subscription_expiry_warning(request)
+
+    payload = serialize_home_payload(
+        notifications=notifications,
+        birthdays=birthdays,
+        school_notices=school_notices,
+        subscription_warning=sub_warning,
+        billing_url=reverse("subscription_billing"),
+    )
+    response = JsonResponse(payload)
+    response["Cache-Control"] = "private, no-cache"
+    return response
 
 
 def role_home(request):
@@ -58,8 +191,8 @@ def subscription_expired(request):
     subscription = getattr(institute, "subscription", None) if institute else None
     can_renew = bool(
         profile
-        and profile.role == profile.Role.INSTITUTE_ADMIN
         and institute
+        and user_has_features(request.user, ("admin.settings",))
     )
     return render(
         request,
@@ -110,6 +243,7 @@ def _user_payload(user):
         "email": user.email,
         "name": user.get_full_name(),
         "role": profile.role if profile else None,
+        "role_display": user_role_display(user),
         "institute_id": profile.institute_id if profile else None,
         "subscription_access_allowed": allowed,
         "subscription_access_message": access_message,
@@ -365,7 +499,7 @@ def _user_name(user):
 
 
 def _mobile_profile_payload(student, request):
-    sessions = (
+    sessions = list(
         StudentAcademicSession.objects.filter(
             Q(student=student) | Q(enrollments__student=student)
         )
@@ -377,9 +511,28 @@ def _mobile_profile_payload(student, request):
     selected_session_id = (request.GET.get("academic_session_id") or "").strip()
     active_session = None
     if selected_session_id:
-        active_session = sessions.filter(pk=selected_session_id).first()
+        active_session = next(
+            (s for s in sessions if str(s.pk) == selected_session_id),
+            None,
+        )
     if not active_session:
-        active_session = sessions.first()
+        today = timezone.localdate()
+        date_matches = [
+            s for s in sessions
+            if s.academic_year.start_date <= today <= s.academic_year.end_date
+        ]
+        if date_matches:
+            date_matches.sort(
+                key=lambda s: (
+                    1 if s.academic_year.is_active else 0,
+                    s.academic_year.start_date,
+                    s.pk,
+                ),
+                reverse=True,
+            )
+            active_session = date_matches[0]
+    if not active_session and sessions:
+        active_session = sessions[0]
     guardians = student.guardians.all()
     documents = student.documents.all()
     transfer_certificates = (
@@ -569,7 +722,8 @@ def _mobile_profile_payload(student, request):
                     "enrolled_on": enrollment.enrolled_on.isoformat() if enrollment.enrolled_on else None,
                 }
                 for session in sessions
-                for enrollment in session.enrollments.exclude(status="CANCELLED").all()
+                for enrollment in session.enrollments.all()
+                if enrollment.status != "CANCELLED"
             ],
             "guardians": [
                 {

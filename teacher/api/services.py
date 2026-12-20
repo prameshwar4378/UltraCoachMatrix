@@ -1,5 +1,4 @@
-import re
-from datetime import date
+from datetime import date, datetime, time, timedelta
 
 from django.db.models import Count, Q
 from django.utils import timezone
@@ -7,6 +6,7 @@ from django.utils.dateparse import parse_date
 
 from institute_admin.models import Notice
 from student_parent.models import StudentAcademicSession, StudentEnrollment
+from ..class_test_service import natural_roll_sort_key, student_display_name  # noqa: F401
 from ..models import Exam, ExamAttempt, Homework
 from ..views import teacher_batches, teacher_students_for_batches
 
@@ -103,6 +103,55 @@ def teacher_notice_queryset(request):
     ).distinct()
 
 
+def format_batch_with_class(batch, courses=None):
+    course_list = list(courses if courses is not None else batch.courses.all())
+    course_names = [course.name.strip() for course in course_list if getattr(course, "name", "").strip()]
+    if not course_names:
+        return batch.name
+    return f"{batch.name} ({', '.join(course_names)})"
+
+
+def teacher_allocated_birthday_enrollments(request, batches=None):
+    assigned_batches = batches if batches is not None else teacher_assigned_batches(request)
+    return (
+        StudentEnrollment.objects.filter(
+            batch__in=assigned_batches,
+            status=StudentEnrollment.Status.ACTIVE,
+            academic_session__status=StudentAcademicSession.Status.ACTIVE,
+            student__is_active=True,
+            student__date_of_birth__isnull=False,
+        )
+        .select_related("student", "student__user", "academic_session", "batch")
+        .prefetch_related("batch__courses", "courses")
+    )
+
+
+def teacher_today_birthday_enrollments(request, batches=None):
+    local_today = timezone.localdate()
+    return teacher_allocated_birthday_enrollments(request, batches=batches).filter(
+        student__date_of_birth__month=local_today.month,
+        student__date_of_birth__day=local_today.day,
+    )
+
+
+def teacher_today_notice_queryset(request, active_year=None):
+    local_today = timezone.localdate()
+    tz = timezone.get_current_timezone()
+    day_start = timezone.make_aware(datetime.combine(local_today, time.min), tz)
+    day_end = day_start + timedelta(days=1)
+    qs = teacher_notice_queryset(request)
+    if active_year is not None:
+        qs = qs.filter(Q(academic_year__isnull=True) | Q(academic_year=active_year))
+    return (
+        qs.filter(
+            Q(publish_at__gte=day_start, publish_at__lt=day_end)
+            | Q(publish_at__isnull=True, created_at__gte=day_start, created_at__lt=day_end)
+        )
+        .prefetch_related("target_batches__courses", "target_courses")
+        .order_by("-pin_on_top", "-publish_at", "-created_at", "-pk")
+    )
+
+
 def parse_api_date(value, default=None):
     if not value:
         return default
@@ -111,21 +160,3 @@ def parse_api_date(value, default=None):
 
 def today_date():
     return date.today()
-
-
-def student_display_name(student):
-    return student.user.get_full_name() or student.user.username
-
-
-def natural_roll_sort_key(roll_number, admission_number="", name=""):
-    roll_text = (roll_number or "").strip()
-    adm_key = (admission_number or "").strip().lower()
-    name_key = (name or "").strip().lower()
-    if not roll_text:
-        return (1, (), adm_key, name_key)
-    parts = tuple(
-        (0, int(chunk)) if chunk.isdigit() else (1, chunk.lower())
-        for chunk in re.split(r"(\d+)", roll_text)
-        if chunk
-    )
-    return (0, parts, adm_key, name_key)

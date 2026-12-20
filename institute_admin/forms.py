@@ -12,7 +12,19 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 
 from accountant.models import Expense, FeeCategory, FeeInvoice, Payment, PaymentActivity
-from super_admin.models import Institute, UserProfile
+from permissions import (
+    ALL_FEATURE_KEYS,
+    FEATURE_GROUPS,
+    FEATURE_LABELS,
+    get_teaching_faculty_profiles,
+    get_user_access_profile,
+    normalize_feature_list,
+    user_active_feature_set,
+    user_is_full_admin,
+    user_is_teaching_faculty,
+)
+from permissions.service import save_dynamic_role, save_user_access_profile
+from super_admin.models import DynamicRole, Institute, UserAccessProfile, UserProfile
 from student_parent.models import (
     GuardianProfile,
     StudentBonafideCertificate,
@@ -24,6 +36,10 @@ from student_parent.models import (
 )
 from teacher.models import Homework, HomeworkAttachment, TeacherProfile
 
+from .fee_labels import (
+    format_enrollment_division_with_class,
+    format_invoice_title_with_class,
+)
 from .models import AcademicYear, Batch, Course, InstitutePrintTemplate, Lead, Notice, PrintDocumentType, Subject, SupportTicket, Visitor
 
 
@@ -340,6 +356,22 @@ def get_or_create_academic_year(institute, name=None):
     return academic_year
 
 
+def resolve_default_academic_year(institute, years_queryset=None):
+    """Return the existing session whose date range contains today, else fall back to default creation."""
+    if not institute:
+        return None
+    today = timezone.localdate()
+    queryset = years_queryset if years_queryset is not None else institute.academic_years.all()
+    current_match = (
+        queryset.filter(start_date__lte=today, end_date__gte=today)
+        .order_by("-is_active", "-start_date", "-pk")
+        .first()
+    )
+    if current_match:
+        return current_match
+    return get_or_create_academic_year(institute)
+
+
 def get_institute_initials(institute):
     words = re.findall(r"[A-Za-z0-9]+", institute.name if institute else "")
     initials = "".join(word[0].upper() for word in words if word)
@@ -639,19 +671,18 @@ class BatchForm(forms.ModelForm):
                 elif len(existing_courses) > 1:
                     self.legacy_courses = existing_courses
             self.fields["courses"].queryset = courses
-            self.fields["teachers"].queryset = UserProfile.objects.filter(
-                institute=institute,
-                role=UserProfile.Role.TEACHER,
-            ).select_related("user")
+            teacher_qs = get_teaching_faculty_profiles(institute)
+            if self.instance and self.instance.pk:
+                existing_teacher_qs = UserProfile.objects.filter(
+                    institute=institute,
+                    user__in=self.instance.teachers.all(),
+                ).select_related("user")
+                teacher_qs = (teacher_qs | existing_teacher_qs).distinct()
+                self.fields["teachers"].initial = existing_teacher_qs
+            self.fields["teachers"].queryset = teacher_qs
             self.fields["teachers"].label_from_instance = lambda profile: (
                 profile.user.get_full_name() or profile.user.username
             )
-            if self.instance and self.instance.pk:
-                self.fields["teachers"].initial = UserProfile.objects.filter(
-                    institute=institute,
-                    role=UserProfile.Role.TEACHER,
-                    user__in=self.instance.teachers.all(),
-                )
         else:
             self.fields["courses"].queryset = Course.objects.none()
             self.fields["teachers"].queryset = UserProfile.objects.none()
@@ -1046,7 +1077,134 @@ class TeacherForm(forms.Form):
                 "is_active": self.cleaned_data["is_active"],
             },
         )
+        if not UserAccessProfile.objects.filter(user=user).exists():
+            teacher_role = DynamicRole.objects.filter(
+                institute=self.institute,
+                name__iexact="Teacher",
+                is_active=True,
+            ).first()
+            if teacher_role:
+                UserAccessProfile.objects.create(
+                    user=user,
+                    is_master_admin=False,
+                    custom_role=teacher_role,
+                    override_role_features=False,
+                    granted_features=[],
+                    job_title="Teacher",
+                )
+            else:
+                UserAccessProfile.objects.create(
+                    user=user,
+                    is_master_admin=False,
+                    custom_role=None,
+                    override_role_features=True,
+                    granted_features=[
+                        "academics.is_teacher",
+                        "academics.attendance_view",
+                        "academics.attendance_mark",
+                        "academics.homework",
+                        "exams.marks_entry",
+                        "operations.notices_view",
+                    ],
+                    job_title="Teacher",
+                )
         return teacher
+
+
+class DynamicRoleForm(forms.Form):
+    name = forms.CharField(
+        max_length=120,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g., Fee Clerk, Exam Coordinator"}),
+    )
+    description = forms.CharField(
+        required=False,
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 2,
+                "placeholder": "Short summary of what users with this role handle.",
+            }
+        ),
+    )
+    is_active = forms.BooleanField(
+        required=False,
+        initial=True,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+    features = forms.MultipleChoiceField(
+        choices=[(k, v) for k, v in FEATURE_LABELS.items()],
+        required=False,
+        widget=forms.CheckboxSelectMultiple(),
+    )
+
+    def __init__(self, *args, institute=None, role=None, cloned_from=None, actor=None, request=None, **kwargs):
+        self.institute = institute
+        self.role = role
+        self.cloned_from = cloned_from
+        self.actor = actor
+        self.request = request
+        self.actor_is_full = user_is_full_admin(actor) if actor else True
+        self.actor_features = set(ALL_FEATURE_KEYS) if self.actor_is_full else user_active_feature_set(actor)
+
+        initial = kwargs.pop("initial", {})
+        if role:
+            initial.setdefault("name", role.name)
+            initial.setdefault("description", role.description)
+            initial.setdefault("is_active", role.is_active)
+            initial.setdefault("features", normalize_feature_list(role.features))
+        elif cloned_from:
+            initial.setdefault("name", f"{cloned_from.name} (Copy)"[:120])
+            initial.setdefault("description", cloned_from.description)
+            initial.setdefault("is_active", True)
+            initial.setdefault(
+                "features",
+                normalize_feature_list(cloned_from.features, allowed_keys=self.actor_features),
+            )
+        kwargs["initial"] = initial
+        super().__init__(*args, **kwargs)
+        self.fields["features"].choices = [
+            (k, FEATURE_LABELS[k]) for k in ALL_FEATURE_KEYS if k in self.actor_features
+        ]
+
+    def clean_name(self):
+        name = (self.cleaned_data.get("name") or "").strip()
+        if not name:
+            raise ValidationError("Role name is required.")
+        qs = DynamicRole.objects.filter(institute=self.institute, name__iexact=name)
+        if self.role:
+            qs = qs.exclude(pk=self.role.pk)
+        if qs.exists():
+            raise ValidationError(f"A role named '{name}' already exists.")
+        return name
+
+    def clean_features(self):
+        raw_values = (
+            self.data.getlist("features")
+            if self.is_bound and hasattr(self.data, "getlist")
+            else self.cleaned_data.get("features") or []
+        )
+        normalized = normalize_feature_list(raw_values)
+        if not self.actor_is_full:
+            unauthorized = set(normalized) - self.actor_features
+            if unauthorized:
+                raise ValidationError(
+                    "You cannot grant permissions outside your own access: "
+                    + ", ".join(sorted(unauthorized))
+                )
+        return normalize_feature_list(normalized, allowed_keys=self.actor_features)
+
+    def save(self):
+        return save_dynamic_role(
+            institute=self.institute,
+            actor=self.actor,
+            name=self.cleaned_data["name"],
+            description=self.cleaned_data.get("description", ""),
+            features=self.cleaned_data.get("features", []),
+            is_active=bool(self.cleaned_data.get("is_active", True)),
+            role=self.role,
+            cloned_from=self.cloned_from,
+            request=self.request,
+        )
 
 
 class InstituteUserForm(forms.Form):
@@ -1072,16 +1230,47 @@ class InstituteUserForm(forms.Form):
     )
     email = forms.EmailField(required=False)
     phone = forms.CharField(max_length=20, required=False)
-    role = forms.ChoiceField(choices=ROLE_CHOICES)
+    job_title = forms.CharField(
+        max_length=120,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "e.g., Principal, Fee Clerk, Class Teacher"}),
+    )
+    is_master_admin = forms.BooleanField(required=False, initial=False)
+    custom_role = forms.ModelChoiceField(
+        queryset=DynamicRole.objects.none(),
+        required=False,
+        empty_label="--- Custom Per-User Permissions (No Template) ---",
+    )
+    override_role_features = forms.BooleanField(required=False, initial=False)
+    granted_features = forms.MultipleChoiceField(
+        choices=[(k, v) for k, v in FEATURE_LABELS.items()],
+        required=False,
+        widget=forms.CheckboxSelectMultiple(),
+    )
     is_active = forms.BooleanField(required=False, initial=True)
 
-    def __init__(self, *args, institute=None, profile=None, **kwargs):
+    def __init__(self, *args, institute=None, profile=None, actor=None, request=None, **kwargs):
         self.institute = institute
         self.profile = profile
-        initial = kwargs.pop("initial", {})
+        self.actor = actor
+        self.request = request
+        self.actor_is_full = user_is_full_admin(actor) if actor else True
+        self.actor_features = set(ALL_FEATURE_KEYS) if self.actor_is_full else user_active_feature_set(actor)
 
+        initial = kwargs.pop("initial", {})
         if profile:
             user = profile.user
+            access_profile = get_user_access_profile(user)
+            is_master = user_is_full_admin(user)
+            if is_master:
+                init_features = [
+                    key
+                    for key in ALL_FEATURE_KEYS
+                    if key != "academics.is_teacher" or user_is_teaching_faculty(user)
+                ]
+            else:
+                init_features = [key for key in ALL_FEATURE_KEYS if key in user_active_feature_set(user)]
+
             initial.update(
                 {
                     "first_name": user.first_name,
@@ -1089,7 +1278,11 @@ class InstituteUserForm(forms.Form):
                     "username": user.username,
                     "email": user.email,
                     "phone": profile.phone,
-                    "role": profile.role,
+                    "job_title": access_profile.job_title if access_profile else "",
+                    "is_master_admin": is_master,
+                    "custom_role": access_profile.custom_role_id if access_profile else None,
+                    "override_role_features": access_profile.override_role_features if access_profile else False,
+                    "granted_features": init_features,
                     "is_active": user.is_active,
                 }
             )
@@ -1100,14 +1293,40 @@ class InstituteUserForm(forms.Form):
             self.fields["password"].required = True
             self.fields["confirm_password"].required = True
 
-        for field in self.fields.values():
+        if institute:
+            roles_qs = DynamicRole.objects.filter(institute=institute, is_active=True).order_by("name")
+            if not self.actor_is_full:
+                allowed_role_ids = [
+                    r.pk
+                    for r in roles_qs
+                    if set(normalize_feature_list(r.features)).issubset(self.actor_features)
+                ]
+                roles_qs = roles_qs.filter(pk__in=allowed_role_ids)
+            elif profile:
+                ap = get_user_access_profile(profile.user)
+                if ap and ap.custom_role_id:
+                    roles_qs = DynamicRole.objects.filter(
+                        Q(institute=institute, is_active=True) | Q(pk=ap.custom_role_id)
+                    ).distinct().order_by("name")
+            self.fields["custom_role"].queryset = roles_qs
+
+        if not self.actor_is_full:
+            self.fields["granted_features"].choices = [
+                (k, FEATURE_LABELS[k]) for k in ALL_FEATURE_KEYS if k in self.actor_features
+            ]
+            # Anti-escalation: non-master admin cannot see or toggle Master Admin flag
+            self.fields.pop("is_master_admin", None)
+
+        for field_name, field in self.fields.items():
+            if field_name == "granted_features":
+                continue
             css_class = "form-check-input" if isinstance(field.widget, forms.CheckboxInput) else "form-control"
             if isinstance(field.widget, forms.Select):
                 css_class = "form-select"
             field.widget.attrs.setdefault("class", css_class)
 
     def clean_username(self):
-        username = self.cleaned_data["username"]
+        username = (self.cleaned_data["username"] or "").strip()
         queryset = User.objects.filter(username=username)
         if self.profile:
             queryset = queryset.exclude(pk=self.profile.user_id)
@@ -1115,11 +1334,29 @@ class InstituteUserForm(forms.Form):
             raise ValidationError("This username is already used.")
         return username
 
-    def clean_role(self):
-        role = self.cleaned_data["role"]
-        if role == UserProfile.Role.SUPER_ADMIN:
-            raise ValidationError("Super admin users cannot be managed from institute panel.")
+    def clean_custom_role(self):
+        role = self.cleaned_data.get("custom_role")
+        if role and self.institute and role.institute_id and role.institute_id != self.institute.pk:
+            raise ValidationError("Selected role belongs to another institute.")
+        if role and not self.actor_is_full:
+            if not set(normalize_feature_list(role.features)).issubset(self.actor_features):
+                raise ValidationError("You cannot assign a role containing permissions you do not hold.")
         return role
+
+    def clean_granted_features(self):
+        raw_values = (
+            self.data.getlist("granted_features")
+            if self.is_bound and hasattr(self.data, "getlist")
+            else self.cleaned_data.get("granted_features") or []
+        )
+        normalized = normalize_feature_list(raw_values)
+        if not self.actor_is_full:
+            unauthorized = set(normalized) - self.actor_features
+            if unauthorized:
+                raise ValidationError(
+                    "You cannot grant permissions you do not hold: " + ", ".join(sorted(unauthorized))
+                )
+        return normalize_feature_list(normalized, allowed_keys=self.actor_features)
 
     def clean(self):
         cleaned_data = super().clean()
@@ -1129,6 +1366,11 @@ class InstituteUserForm(forms.Form):
         if password or confirm_password:
             if password != confirm_password:
                 raise ValidationError("Password and confirm password do not match.")
+
+        if not self.actor_is_full and self.is_bound:
+            raw_master = str(self.data.get("is_master_admin", "")).strip().lower()
+            if raw_master in {"on", "true", "1", "yes"}:
+                raise ValidationError("Only a Master Admin can grant Master Admin access.")
 
         return cleaned_data
 
@@ -1144,37 +1386,26 @@ class InstituteUserForm(forms.Form):
         user.first_name = self.cleaned_data["first_name"]
         user.last_name = self.cleaned_data["last_name"]
         user.email = self.cleaned_data["email"]
-        user.is_active = self.cleaned_data["is_active"]
+        user.is_active = bool(self.cleaned_data.get("is_active", True))
         if self.cleaned_data.get("password"):
             user.set_password(self.cleaned_data["password"])
         user.save()
 
-        profile, _created = UserProfile.objects.update_or_create(
-            user=user,
-            defaults={
-                "institute": self.institute,
-                "role": self.cleaned_data["role"],
-                "phone": self.cleaned_data["phone"],
-            },
+        is_master = bool(self.cleaned_data.get("is_master_admin", False)) if self.actor_is_full else False
+        save_user_access_profile(
+            institute=self.institute,
+            target_user=user,
+            actor=self.actor,
+            is_master_admin=is_master,
+            custom_role=self.cleaned_data.get("custom_role"),
+            granted_features=self.cleaned_data.get("granted_features") or [],
+            override_role_features=bool(self.cleaned_data.get("override_role_features")),
+            job_title=self.cleaned_data.get("job_title", ""),
+            is_active=user.is_active,
+            phone=self.cleaned_data.get("phone", ""),
+            request=self.request,
         )
-
-        if profile.role == UserProfile.Role.TEACHER:
-            TeacherProfile.objects.update_or_create(
-                user=user,
-                defaults={
-                    "institute": self.institute,
-                    "is_active": user.is_active,
-                },
-            )
-        elif hasattr(user, "teacher_profile"):
-            user.teacher_profile.is_active = False
-            user.teacher_profile.save(update_fields=["is_active"])
-
-        if hasattr(user, "student_profile"):
-            user.student_profile.is_active = user.is_active
-            user.student_profile.save(update_fields=["is_active"])
-
-        return profile
+        return user.profile
 
 
 class StudentForm(forms.Form):
@@ -2855,6 +3086,15 @@ class ReceiveFeeForm(forms.Form):
         self.fields["existing_invoice"].queryset = FeeInvoice.objects.filter(
             student=student,
             status__in=[FeeInvoice.Status.UNPAID, FeeInvoice.Status.PARTIAL],
+        ).select_related(
+            "batch",
+            "course",
+            "enrollment",
+            "enrollment__batch",
+        ).prefetch_related(
+            "batch__courses",
+            "enrollment__courses",
+            "enrollment__batch__courses",
         )
         if academic_session:
             self.fields["existing_invoice"].queryset = self.fields["existing_invoice"].queryset.filter(
@@ -2862,7 +3102,7 @@ class ReceiveFeeForm(forms.Form):
             )
         self.fields["enrollment"].queryset = StudentEnrollment.objects.filter(student=student).exclude(
             status=StudentEnrollment.Status.CANCELLED
-        ).select_related("batch")
+        ).select_related("batch").prefetch_related("courses", "batch__courses")
         if academic_session:
             self.fields["enrollment"].queryset = self.fields["enrollment"].queryset.filter(
                 academic_session=academic_session
@@ -2884,10 +3124,10 @@ class ReceiveFeeForm(forms.Form):
             categories = categories.filter(academic_year=academic_session.academic_year)
         self.fields["category"].queryset = categories
         self.fields["enrollment"].label_from_instance = lambda enrollment: (
-            f"{enrollment.batch.name} - {enrollment.total_course_fee}"
+            f"{format_enrollment_division_with_class(enrollment)} - {enrollment.total_course_fee}"
         )
         self.fields["existing_invoice"].label_from_instance = lambda invoice: (
-            f"{invoice.title} - Due {invoice.due_date} - {invoice.amount}"
+            f"{format_invoice_title_with_class(invoice)} - Due {invoice.due_date} - {invoice.amount}"
         )
         self.fields["payment_amount"].widget.attrs.setdefault("step", "0.01")
         self.fields["invoice_amount"].widget.attrs.setdefault("step", "0.01")

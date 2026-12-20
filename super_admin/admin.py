@@ -13,6 +13,7 @@ from institute_admin.models import SupportTicket
 from .models import (
     Institute,
     InstituteSubscription,
+    PlatformNotification,
     SubscriptionPayment,
     UserProfile,
 )
@@ -260,13 +261,37 @@ class InstituteAdmin(admin.ModelAdmin):
         remaining = (subscription.ends_on - timezone.localdate()).days
         return max(remaining, 0)
 
+    def get_queryset(self, request):
+        from django.db.models import Prefetch
+
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("subscription")
+            .prefetch_related(
+                Prefetch(
+                    "user_profiles",
+                    queryset=UserProfile.objects.filter(
+                        role=UserProfile.Role.INSTITUTE_ADMIN
+                    )
+                    .select_related("user")
+                    .order_by("id"),
+                    to_attr="_admin_profiles",
+                )
+            )
+        )
+
     @admin.display(description="Admin login")
     def admin_login(self, obj):
-        profile = (
-            obj.user_profiles.filter(role=UserProfile.Role.INSTITUTE_ADMIN)
-            .select_related("user")
-            .first()
-        )
+        cached = getattr(obj, "_admin_profiles", None)
+        if cached is not None:
+            profile = cached[0] if cached else None
+        else:
+            profile = (
+                obj.user_profiles.filter(role=UserProfile.Role.INSTITUTE_ADMIN)
+                .select_related("user")
+                .first()
+            )
         if not profile:
             return "Not created"
         state = "Active" if profile.user.is_active else "Disabled"
@@ -457,4 +482,68 @@ class SupportTicketAdmin(admin.ModelAdmin):
         response_changed = obj.admin_response and "admin_response" in form.changed_data
         if response_changed:
             obj.responded_at = timezone.now()
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(PlatformNotification)
+class PlatformNotificationAdmin(admin.ModelAdmin):
+    list_display = (
+        "title",
+        "category",
+        "priority",
+        "target_institute_type",
+        "target_roles",
+        "is_pinned",
+        "is_active",
+        "publish_at",
+        "expires_at",
+    )
+    list_filter = (
+        "category",
+        "priority",
+        "target_institute_type",
+        "target_roles",
+        "is_pinned",
+        "is_active",
+    )
+    search_fields = ("title", "summary", "body")
+    filter_horizontal = ("target_institutes",)
+    readonly_fields = ("created_by", "created_at", "updated_at")
+    fieldsets = (
+        (
+            "Notification Content",
+            {
+                "fields": (
+                    "title",
+                    ("category", "priority"),
+                    "summary",
+                    "body",
+                    "attachment",
+                    "external_url",
+                )
+            },
+        ),
+        (
+            "Audience & Visibility",
+            {
+                "fields": (
+                    ("is_active", "is_pinned"),
+                    ("target_institute_type", "target_roles"),
+                    "target_institutes",
+                    ("publish_at", "expires_at"),
+                )
+            },
+        ),
+        (
+            "Audit",
+            {
+                "fields": ("created_by", "created_at", "updated_at"),
+                "classes": ("collapse",),
+            },
+        ),
+    )
+
+    def save_model(self, request, obj, form, change):
+        if not change and not obj.created_by_id:
+            obj.created_by = request.user
         super().save_model(request, obj, form, change)

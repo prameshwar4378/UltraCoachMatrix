@@ -147,7 +147,7 @@
                         <td><span class="subject-pill">{{ homework.subject.name|default:"General" }}</span></td>
                         <td>{{ homework.course.name|default:"-" }}</td>
                         <td>
-                            <strong>{{ homework.attachments.count }}</strong>
+                            <strong>{{ homework.attachments.all|length }}</strong>
                             <br>
                             <small class="text-muted">file(s)</small>
                         </td>

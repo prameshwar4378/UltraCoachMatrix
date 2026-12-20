@@ -7,7 +7,11 @@ from .models import (
     ReportCardAssessmentSubject,
     ReportCardAssessmentSubjectComponent,
     ReportCardAuditLog,
+    ReportCardClassBlueprint,
+    ReportCardClassBlueprintComponent,
+    ReportCardClassBlueprintSubject,
     ReportCardComponentMarkEntry,
+    ReportCardExamGroup,
     ReportCardGradeRule,
     ReportCardMarkEntry,
     ReportCardStudentResult,
@@ -82,7 +86,7 @@ class ReportCardAssessmentAdmin(admin.ModelAdmin):
         "academic_year_name_snapshot",
         "batch_name_snapshot",
     )
-    raw_id_fields = ("institute", "academic_year", "batch", "created_by", "published_by", "locked_by")
+    raw_id_fields = ("institute", "academic_year", "batch", "exam_group", "blueprint", "created_by", "published_by", "locked_by")
     readonly_fields = (
         "institute_name_snapshot",
         "academic_year_name_snapshot",
@@ -374,3 +378,40 @@ class ReportCardTeacherSubjectAllocationAdmin(admin.ModelAdmin):
     raw_id_fields = ("institute", "academic_year", "batch", "subject", "teacher", "created_by")
     readonly_fields = ("created_at", "updated_at")
     date_hierarchy = "created_at"
+
+
+class ReportCardClassBlueprintSubjectInline(admin.TabularInline):
+    model = ReportCardClassBlueprintSubject
+    extra = 0
+    raw_id_fields = ("subject", "default_teacher")
+
+
+@admin.register(ReportCardClassBlueprint)
+class ReportCardClassBlueprintAdmin(admin.ModelAdmin):
+    list_display = ("name", "institute", "academic_year", "course", "is_default_for_class", "is_active", "updated_at")
+    list_filter = ("institute", "academic_year", "is_default_for_class", "is_active")
+    search_fields = ("name", "course__name", "institute__name")
+    raw_id_fields = ("institute", "academic_year", "course", "created_by")
+    readonly_fields = ("created_at", "updated_at")
+    inlines = (ReportCardClassBlueprintSubjectInline,)
+
+
+@admin.register(ReportCardClassBlueprintSubject)
+class ReportCardClassBlueprintSubjectAdmin(admin.ModelAdmin):
+    list_display = ("blueprint", "subject", "default_teacher", "max_marks", "passing_marks", "weightage", "display_order")
+    raw_id_fields = ("blueprint", "subject", "default_teacher")
+
+
+@admin.register(ReportCardClassBlueprintComponent)
+class ReportCardClassBlueprintComponentAdmin(admin.ModelAdmin):
+    list_display = ("blueprint_subject", "name", "max_marks", "weightage", "display_order", "include_in_total")
+    raw_id_fields = ("blueprint_subject",)
+
+
+@admin.register(ReportCardExamGroup)
+class ReportCardExamGroupAdmin(admin.ModelAdmin):
+    list_display = ("title", "institute", "academic_year", "assessment_date", "result_date", "created_by", "created_at")
+    list_filter = ("institute", "academic_year", "assessment_date")
+    search_fields = ("title", "institute__name", "academic_year__name")
+    raw_id_fields = ("institute", "academic_year", "created_by")
+    readonly_fields = ("created_at", "updated_at")

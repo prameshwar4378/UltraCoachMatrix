@@ -375,8 +375,14 @@ class ExpenseBin(models.Model):
         return f"{self.title} - {self.amount}"
 
     def can_be_deleted_by(self, user):
+        from permissions import user_has_features
+
         profile = getattr(user, "profile", None)
-        return bool(profile and profile.role == "INSTITUTE_ADMIN" and profile.institute_id == self.institute_id)
+        return bool(
+            profile
+            and profile.institute_id == self.institute_id
+            and user_has_features(user, ("fees.cancel_refund",))
+        )
 
     def delete_permanently(self, user):
         if not self.can_be_deleted_by(user):

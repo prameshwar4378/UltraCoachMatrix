@@ -6,9 +6,16 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET
 
+from institute_admin.fee_labels import (
+    format_division_with_class,
+    format_enrollment_fee_title,
+    format_invoice_title_with_class,
+)
 from student_parent.models import StudentAcademicSession, StudentEnrollment, StudentProfile
 from super_admin.mobile_auth import bearer_user
 from super_admin.models import UserProfile
+
+from permissions import user_has_features
 
 from .models import FeeCategory, FeeInvoice, Payment
 from .fee_receipts import render_payment_receipt_html
@@ -77,7 +84,7 @@ def _student_for_request(request):
             return None, JsonResponse({"detail": "You can view only your own fee details."}, status=403)
         return student, None
 
-    if role in [UserProfile.Role.INSTITUTE_ADMIN, UserProfile.Role.ACCOUNTANT]:
+    if user_has_features(user, ("fees.view", "fees.collect")):
         if not profile or not profile.institute_id:
             return None, JsonResponse({"detail": "No institute is linked to this user."}, status=403)
         if not requested_student_id:
@@ -123,7 +130,7 @@ def _invoice_payload(invoice, request):
     latest_payment = invoice.payments.filter(status=Payment.Status.ACTIVE).order_by("-paid_on", "-pk").first()
     return {
         "id": invoice.pk,
-        "title": invoice.title,
+        "title": format_invoice_title_with_class(invoice),
         "amount": _money(invoice.amount),
         "paid_amount": _money(paid_amount),
         "due_amount": _money(due_amount),
@@ -157,11 +164,23 @@ def _payment_payload(payment, request, include_activity=False):
         "created_at": _datetime(payment.created_at),
         "invoice": {
             "id": invoice.pk,
-            "title": invoice.title,
+            "title": format_invoice_title_with_class(invoice),
             "amount": _money(invoice.amount),
             "status": invoice.status,
             "category": invoice.category.name if invoice.category_id else "General",
-            "batch": invoice.batch.name if invoice.batch_id else (invoice.enrollment.batch.name if invoice.enrollment_id else None),
+            "batch": (
+                format_division_with_class(
+                    invoice.enrollment.batch,
+                    courses=invoice.enrollment.courses.all(),
+                    fallback_course=invoice.course,
+                )
+                if invoice.enrollment_id and invoice.enrollment.batch_id
+                else (
+                    format_division_with_class(invoice.batch, fallback_course=invoice.course)
+                    if invoice.batch_id
+                    else None
+                )
+            ),
         },
         "receipt_url": _payment_url(request, payment.pk),
         "receipt_download_url": _download_url(request, payment.pk),
@@ -253,7 +272,8 @@ def _payment_queryset(student, request):
     sessions = _student_sessions(student, request)
     return (
         Payment.objects.filter(invoice__academic_session__in=sessions)
-        .select_related("invoice", "invoice__category", "invoice__batch", "invoice__enrollment", "invoice__enrollment__batch")
+        .select_related("invoice", "invoice__category", "invoice__course", "invoice__batch", "invoice__enrollment", "invoice__enrollment__batch")
+        .prefetch_related("invoice__batch__courses", "invoice__enrollment__courses", "invoice__enrollment__batch__courses")
         .order_by("-paid_on", "-pk")
     )
 
@@ -288,7 +308,7 @@ def _fee_service_rows(student, request):
         if group_key not in additional_groups:
             additional_groups[group_key] = {
                 "id": invoice.pk,
-                "title": invoice.category.name if invoice.category_id else invoice.title,
+                "title": invoice.category.name if invoice.category_id else format_invoice_title_with_class(invoice),
                 "category": {"id": invoice.category_id, "name": invoice.category.name if invoice.category_id else "General"},
                 "batch": (
                     invoice.batch.display_payload()
@@ -327,7 +347,7 @@ def _fee_service_rows(student, request):
             rows.append(
                 {
                     "id": -enrollment.pk,
-                    "title": f"{enrollment.batch.name} Fee",
+                    "title": format_enrollment_fee_title(enrollment),
                     "category": {"id": None, "name": "Enrollment"},
                     "batch": _fee_batch_payload(enrollment.batch),
                     "course": {"id": courses[0].pk, "name": courses[0].name} if len(courses) == 1 else {"id": None, "name": None},
@@ -652,9 +672,11 @@ def _payment_for_request(request, payment_id):
     )
     if profile and profile.role == UserProfile.Role.STUDENT_PARENT:
         queryset = queryset.filter(invoice__student__user=user)
-    elif profile and profile.role in [UserProfile.Role.INSTITUTE_ADMIN, UserProfile.Role.ACCOUNTANT]:
+    elif user.is_superuser:
+        pass
+    elif profile and profile.institute_id and user_has_features(user, ("fees.view", "fees.collect")):
         queryset = queryset.filter(invoice__student__institute=profile.institute)
-    elif not user.is_superuser:
+    else:
         return None, JsonResponse({"detail": "You are not allowed to view this receipt."}, status=403)
     return get_object_or_404(queryset, pk=payment_id), None
 

@@ -1,4 +1,4 @@
-{% load static %}
+{% load static fee_tags %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -23,7 +23,7 @@
                     <h3 class="ucm-modal-title is-danger">{{ title }}</h3>
                 </div>
                 <p class="ucm-modal-subtitle">
-                    {% if subtitle %}{{ subtitle }} — {% endif %}{{ payment.invoice.title }} ({{ payment.amount }})
+                    {% if subtitle %}{{ subtitle }} — {% endif %}{{ payment.invoice|invoice_display_title }} ({{ payment.amount }})
                 </p>
             </div>
             <button type="button" class="ucm-modal-close" aria-label="Close" title="Close">✕</button>

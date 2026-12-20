@@ -4,74 +4,99 @@
 
 {% block content %}
 <style>
-    .rc-admin-main { background:#f5f7fb; min-height:calc(100vh - 80px); }
-    .rc-card, .rc-hero { background:#fff; border:1px solid #e2e8f0; border-radius:8px; box-shadow:0 12px 35px rgba(15,23,42,.07); }
-    .rc-hero { padding:22px 24px; margin-bottom:18px; display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
-    .rc-hero h2 { margin:0 0 7px; font-size:1.45rem; font-weight:900; }
-    .rc-hero p { margin:0; color:#64748b; font-weight:750; }
-    .rc-card { overflow:hidden; }
-    .rc-table { margin:0; }
-    .rc-table th { background:#f8fafc; color:#475569; font-size:.76rem; text-transform:uppercase; white-space:nowrap; }
-    .rc-table td, .rc-table th { padding:13px 15px; vertical-align:middle; }
-    .rc-pill { display:inline-flex; align-items:center; justify-content:center; padding:6px 10px; border-radius:999px; font-size:.76rem; font-weight:850; }
+    .rc-pill { display:inline-flex; align-items:center; justify-content:center; padding:5px 10px; border-radius:999px; font-size:11.5px; font-weight:800; }
     .rc-absent { background:#e5e7eb; color:#374151; }
     .rc-present { background:#dcfce7; color:#15803d; }
-    .rc-btn { border-radius:8px; font-weight:800; }
+    #rcMarksGridTable tbody tr.d-none { display:none !important; }
 </style>
 
-<main id="main" class="main rc-admin-main">
-    <section class="rc-hero">
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <section class="rc-hero-banner is-slate">
         <div>
-            <h2>{{ assessment_subject.subject_name_snapshot }} Marks Grid</h2>
-            <p>{{ assessment.title }} | {{ assessment.batch_name_snapshot }} | read-only admin inspection</p>
+            <div class="rc-hero-eyebrow">
+                <i class="bi bi-grid-3x3"></i> Read-Only Admin Inspection
+                <span class="rc-session-pill ms-1">{{ assessment.batch_name_snapshot }}</span>
+            </div>
+            <h1 class="rc-hero-title">{{ assessment_subject.subject_name_snapshot }} Marks Grid</h1>
+            <p class="rc-hero-subtitle">{{ assessment.title }} &middot; {{ assessment.batch_name_snapshot }} &middot; Student marks &amp; component breakdown</p>
         </div>
-        <a class="btn btn-light border rc-btn" href="{% url 'report_card_admin:completion_dashboard' assessment.pk %}"><i class="bi bi-arrow-left me-1"></i> Completion</a>
+        <div class="rc-hero-actions">
+            <a class="btn btn-light btn-sm rc-btn" href="{% url 'report_card_admin:completion_dashboard' assessment.pk %}"><i class="bi bi-arrow-left"></i> Completion</a>
+        </div>
     </section>
-    <section class="rc-card table-responsive">
-        <table class="table rc-table align-middle">
-            <thead>
-                <tr>
-                    <th>Admission No.</th>
-                    <th>Student</th>
-                    {% if components %}
-                        {% for component in components %}
-                            <th>{{ component.name_snapshot }}<br><small>Max {{ component.max_marks }}</small></th>
-                        {% endfor %}
-                    {% else %}
-                        <th>Marks<br><small>Max {{ assessment_subject.max_marks }}</small></th>
-                    {% endif %}
-                    <th>Total</th>
-                    <th>Absent</th>
-                    <th>Remark</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in grid %}
+
+    <div class="rc-filter-box">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="position-relative flex-grow-1" style="max-width:360px;">
+                <i class="bi bi-search position-absolute top-50 translate-middle-y text-muted" style="left:12px; font-size:13px;"></i>
+                <input type="search" id="rcGridSearchInput" class="form-control form-control-sm ps-5" placeholder="Filter by student name or admission no..." aria-label="Filter marks grid">
+            </div>
+            <div class="small text-muted fw-semibold">Showing {{ grid|length }} student{{ grid|length|pluralize }}</div>
+        </div>
+    </div>
+
+    <section class="rc-surface-card is-overflow-hidden">
+        <div class="table-responsive">
+            <table class="table rc-data-table rc-table-mobile-cards align-middle mb-0" id="rcMarksGridTable">
+                <thead>
                     <tr>
-                        <td>{{ item.academic_session.admission_number }}</td>
-                        <td><strong>{{ item.student.user.get_full_name|default:item.student.user.username }}</strong></td>
+                        <th>Admission No.</th>
+                        <th>Student</th>
                         {% if components %}
-                            {% for entry in item.component_values %}
-                                <td>{{ entry.marks_obtained|default:"-" }}</td>
+                            {% for component in components %}
+                                <th>{{ component.name_snapshot }}<br><small class="text-muted text-lowercase fw-normal">Max {{ component.max_marks }}</small></th>
                             {% endfor %}
                         {% else %}
-                            <td>{{ item.mark_entry.marks_obtained|default:"-" }}</td>
+                            <th>Marks<br><small class="text-muted text-lowercase fw-normal">Max {{ assessment_subject.max_marks }}</small></th>
                         {% endif %}
-                        <td>{{ item.mark_entry.marks_obtained|default:"-" }}</td>
-                        <td>
-                            {% if item.mark_entry.is_absent %}
-                                <span class="rc-pill rc-absent">Absent</span>
-                            {% else %}
-                                <span class="rc-pill rc-present">No</span>
-                            {% endif %}
-                        </td>
-                        <td>{{ item.mark_entry.remark|default:"-" }}</td>
+                        <th>Total</th>
+                        <th>Absent</th>
+                        <th>Remark</th>
                     </tr>
-                {% empty %}
-                    <tr><td colspan="7" class="text-center text-muted p-4">No student sessions found.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {% for item in grid %}
+                        <tr data-grid-search="{{ item.academic_session.admission_number|lower }} {{ item.student.user.get_full_name|default:item.student.user.username|lower }}">
+                            <td data-label="Admission No."><span class="text-muted small fw-semibold">{{ item.academic_session.admission_number }}</span></td>
+                            <td data-label="Student"><strong>{{ item.student.user.get_full_name|default:item.student.user.username }}</strong></td>
+                            {% if components %}
+                                {% for entry in item.component_values %}
+                                    <td data-label="{{ component.name_snapshot|default:'Component' }}">{{ entry.marks_obtained|default:"-" }}</td>
+                                {% endfor %}
+                            {% else %}
+                                <td data-label="Marks">{{ item.mark_entry.marks_obtained|default:"-" }}</td>
+                            {% endif %}
+                            <td data-label="Total"><strong>{{ item.mark_entry.marks_obtained|default:"-" }}</strong></td>
+                            <td data-label="Absent">
+                                {% if item.mark_entry.is_absent %}
+                                    <span class="rc-pill rc-absent">Absent</span>
+                                {% else %}
+                                    <span class="rc-pill rc-present">No</span>
+                                {% endif %}
+                            </td>
+                            <td data-label="Remark">{{ item.mark_entry.remark|default:"-" }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted p-4">No student sessions found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </section>
+</div>
 </main>
+<script>
+    (function () {
+        const input = document.getElementById("rcGridSearchInput");
+        const rows = Array.from(document.querySelectorAll("#rcMarksGridTable tbody tr[data-grid-search]"));
+        if (!input || !rows.length) return;
+        input.addEventListener("input", function () {
+            const q = String(input.value || "").trim().toLowerCase();
+            rows.forEach((tr) => {
+                tr.classList.toggle("d-none", Boolean(q) && !(tr.dataset.gridSearch || "").includes(q));
+            });
+        });
+    })();
+</script>
 {% endblock content %}

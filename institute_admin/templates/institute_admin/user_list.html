@@ -1,900 +1,599 @@
 {% extends "institute_admin/base.html" %}
 
-{% block title %}Users & Roles{% endblock title %}
+{% block title %}Users &amp; Roles{% endblock title %}
 
 {% block content %}
 <style>
     .user-page {
         --primary: #2563eb;
         --primary-dark: #1d4ed8;
-        --primary-soft: #dbeafe;
         --secondary: #7c3aed;
-        --success: #16a34a;
-        --danger: #dc2626;
-        --warning: #d97706;
         --surface: #ffffff;
-        --surface-soft: #f8fafc;
         --border: #e2e8f0;
         --text: #0f172a;
         --muted: #64748b;
         --shadow-sm: 0 8px 24px rgba(15, 23, 42, 0.06);
-        --shadow-md: 0 18px 45px rgba(15, 23, 42, 0.10);
         background:
             radial-gradient(circle at top left, rgba(37, 99, 235, 0.08), transparent 32%),
             radial-gradient(circle at top right, rgba(124, 58, 237, 0.08), transparent 30%);
     }
-
-    .user-page .pagetitle h1 {
-        font-weight: 900;
-        letter-spacing: -0.04em;
-        color: var(--text);
-    }
-
-    .user-page .breadcrumb {
-        margin-bottom: 0;
-    }
-
-    .page-toolbar,
-    .filter-panel,
-    .table-card,
-    .stat-card {
-        background: rgba(255, 255, 255, 0.92);
-        border: 1px solid rgba(226, 232, 240, 0.9);
-        border-radius: 24px;
+    .user-page .pagetitle h1 { font-weight: 900; letter-spacing: -0.04em; color: var(--text); }
+    .page-toolbar, .filter-panel, .table-card, .stat-card {
+        background: rgba(255, 255, 255, 0.94);
+        border: 1px solid rgba(226, 232, 240, 0.92);
+        border-radius: 22px;
         box-shadow: var(--shadow-sm);
-        backdrop-filter: blur(12px);
     }
-
     .page-toolbar {
         position: relative;
         overflow: hidden;
-        padding: 30px;
-        margin-bottom: 24px;
+        padding: 26px 28px;
+        margin-bottom: 20px;
         border: 0;
         color: #fff;
-        background:
-            linear-gradient(135deg, rgba(37, 99, 235, 0.96), rgba(124, 58, 237, 0.94)),
-            radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.24), transparent 32%);
-        box-shadow: 0 24px 60px rgba(37, 99, 235, 0.25);
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.97), rgba(124, 58, 237, 0.95));
+        box-shadow: 0 20px 50px rgba(37, 99, 235, 0.24);
     }
-
-    .page-toolbar::before,
-    .page-toolbar::after {
-        content: "";
-        position: absolute;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.12);
-        pointer-events: none;
-    }
-
-    .page-toolbar::before {
-        width: 260px;
-        height: 260px;
-        right: -90px;
-        top: -130px;
-    }
-
-    .page-toolbar::after {
-        width: 140px;
-        height: 140px;
-        right: 210px;
-        bottom: -80px;
-    }
-
-    .page-toolbar > * {
-        position: relative;
-        z-index: 1;
-    }
-
-    .page-title {
-        font-size: clamp(1.45rem, 2vw, 2rem);
-        font-weight: 900;
-        color: #fff;
-        margin: 0;
-        letter-spacing: -0.04em;
-    }
-
-    .user-title-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-    }
-
-    .feature-info-btn {
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        border: 0; padding: 0; line-height: 1; flex: 0 0 auto;
-        background: linear-gradient(135deg, #2563eb, #1d4ed8);
-        color: #fff;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: .74rem;
-        box-shadow: 0 4px 10px rgba(29, 78, 216, .22);
-        transition: transform .18s ease, box-shadow .18s ease;
-    }
-
-    .feature-info-btn:hover,
-    .feature-info-btn:focus {
-        color: #fff;
-        transform: translateY(-1px);
-        box-shadow: 0 6px 14px rgba(29, 78, 216, .28);
-    }
-
-    .page-subtitle {
-        color: rgba(255, 255, 255, 0.82);
-        margin: 8px 0 0;
-        max-width: 640px;
-    }
-
+    .page-title { font-size: clamp(1.38rem, 2vw, 1.9rem); font-weight: 900; color: #fff; margin: 0; letter-spacing: -0.03em; }
+    .page-subtitle { color: rgba(255, 255, 255, 0.85); margin: 6px 0 0; max-width: 680px; font-size: .92rem; }
     .btn-gradient {
         background: linear-gradient(135deg, #ffffff, #eff6ff);
         color: var(--primary-dark);
         border: none;
-        border-radius: 14px;
-        padding: 12px 20px;
+        border-radius: 13px;
+        padding: 11px 18px;
         font-weight: 800;
-        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18);
-        transition: all .25s ease;
+        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.16);
         white-space: nowrap;
     }
-
     .filter-panel .btn-gradient {
         background: linear-gradient(135deg, var(--primary), var(--secondary));
         color: #fff;
-        box-shadow: 0 14px 26px rgba(37, 99, 235, 0.22);
     }
-
-    .btn-gradient:hover {
-        color: var(--primary-dark);
-        transform: translateY(-2px);
-        box-shadow: 0 18px 38px rgba(15, 23, 42, 0.22);
-    }
-
-    .filter-panel .btn-gradient:hover {
-        color: #fff;
-    }
-
-    .stat-grid {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 18px;
-        margin-bottom: 24px;
-    }
-
-    .stat-card {
-        position: relative;
-        overflow: hidden;
-        padding: 22px;
-        transition: all .28s ease;
-    }
-
-    .stat-card::after {
-        content: "";
-        position: absolute;
-        width: 92px;
-        height: 92px;
-        right: -32px;
-        top: -34px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, rgba(37, 99, 235, 0.12), rgba(124, 58, 237, 0.08));
-    }
-
-    .stat-card:hover {
-        transform: translateY(-6px);
-        box-shadow: var(--shadow-md);
-        border-color: rgba(37, 99, 235, 0.22);
-    }
-
-    .stat-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 16px;
-        background: linear-gradient(135deg, var(--primary-soft), #eef2ff);
-        color: var(--primary);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.28rem;
-        margin-bottom: 14px;
-        box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.08);
-    }
-
-    .stat-number {
-        font-size: 2rem;
-        font-weight: 900;
-        color: var(--text);
-        line-height: 1;
-        letter-spacing: -0.04em;
-    }
-
-    .stat-label {
-        color: var(--muted);
-        font-size: .88rem;
-        margin-top: 9px;
-        font-weight: 700;
-    }
-
-    .filter-panel {
-        position: relative;
-        padding: 24px;
-        margin-bottom: 24px;
-        z-index: 5;
-    }
-
-    .filter-panel::before {
-        content: "Filter Users";
-        display: block;
-        font-weight: 900;
-        color: var(--text);
-        margin-bottom: 16px;
-        padding-left: 28px;
-        background: linear-gradient(135deg, var(--primary), var(--secondary));
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-    }
-
-    .filter-panel::after {
-        content: "\F3E1";
-        font-family: bootstrap-icons;
-        position: absolute;
-        top: 25px;
-        left: 24px;
-        color: var(--primary);
-        font-size: 1rem;
-    }
-
-    .form-label {
-        font-size: .78rem;
-        font-weight: 800;
-        color: #475569;
-        text-transform: uppercase;
-        letter-spacing: .06em;
-        margin-bottom: 8px;
-    }
-
-    .form-control,
-    .form-select {
-        min-height: 48px;
-        border-radius: 15px;
-        border: 1px solid var(--border);
-        padding: 12px 15px;
-        color: var(--text);
-        background-color: #fff;
-        transition: all .22s ease;
-        box-shadow: 0 1px 0 rgba(15, 23, 42, 0.02);
-    }
-
-    .form-select {
-        padding-right: 3rem;
-        background-position: right 1rem center;
-        background-size: 16px 12px;
-        overflow: visible;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        cursor: pointer;
-    }
-
-    .form-select option {
-        color: #111827;
-        background: #ffffff;
-        padding: 12px;
-    }
-
-    .form-control:focus,
-    .form-select:focus {
-        border-color: var(--primary);
-        box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
-    }
-
-    .table-card {
-        overflow: hidden;
-        border-radius: 24px;
-    }
-
-    .table-header {
-        padding: 22px 24px;
-        border-bottom: 1px solid var(--border);
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        background: linear-gradient(180deg, #ffffff, #f8fafc);
-    }
-
-    .table-header h5 {
-        margin: 0;
-        font-weight: 900;
-        color: var(--text);
-        letter-spacing: -0.02em;
-    }
-
-    .table-modern {
-        margin: 0;
-    }
-
-    .table-modern thead th {
-        background: #f8fafc;
-        color: #475569;
-        border-bottom: 1px solid var(--border);
-        padding: 16px 20px;
-        font-size: .74rem;
-        text-transform: uppercase;
-        letter-spacing: .08em;
-        font-weight: 900;
-        white-space: nowrap;
-    }
-
-    .table-modern tbody td {
-        padding: 18px 20px;
-        vertical-align: middle;
-        border-bottom: 1px solid #eef2f7;
-        color: #334155;
-    }
-
-    .table-modern tbody tr {
-        transition: background .22s ease, transform .22s ease;
-    }
-
-    .table-modern tbody tr:hover {
-        background: #f8fbff;
-    }
-
-    .user-avatar {
-        width: 48px;
-        height: 48px;
-        border-radius: 17px;
-        background: linear-gradient(135deg, var(--primary), var(--secondary));
-        color: white;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 900;
-        text-transform: uppercase;
-        box-shadow: 0 12px 24px rgba(37, 99, 235, 0.25);
-        flex: 0 0 auto;
-    }
-
-    .badge-soft {
+    .rbac-tabs {
         display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 8px 13px;
-        border-radius: 999px;
-        font-size: .76rem;
-        font-weight: 900;
-        line-height: 1;
-        white-space: nowrap;
-    }
-
-    .badge-role {
-        background: #dbeafe;
-        color: #1e40af;
-        box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.12);
-    }
-
-    .badge-success-soft {
-        background: #dcfce7;
-        color: #166534;
-        box-shadow: inset 0 0 0 1px rgba(22, 163, 74, 0.12);
-    }
-
-    .badge-danger-soft {
-        background: #fee2e2;
-        color: #991b1b;
-        box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.12);
-    }
-
-    .btn-group {
+        flex-wrap: wrap;
         gap: 8px;
-    }
-
-    .action-btn {
-        width: 38px;
-        height: 38px;
-        border-radius: 13px !important;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border: 0;
-        transition: all .22s ease;
-    }
-
-    .action-btn:hover {
-        transform: translateY(-2px);
-    }
-
-    .btn-outline-warning.action-btn {
-        background: #fef3c7;
-        color: var(--warning);
-    }
-
-    .btn-outline-danger.action-btn {
-        background: #fee2e2;
-        color: var(--danger);
-    }
-
-    .btn-light.border {
-        min-height: 48px;
-        border-radius: 15px;
-        border-color: var(--border) !important;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding-left: 15px;
-        padding-right: 15px;
-        color: #64748b;
-        background: #fff;
-    }
-
-    .alert {
-        border: 0;
-        border-radius: 18px;
+        padding: 6px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid #e2e8f0;
+        margin-bottom: 20px;
         box-shadow: var(--shadow-sm);
     }
-
-    .empty-state {
-        padding: 70px 20px;
-        text-align: center;
-        color: var(--muted);
-    }
-
-    .empty-state i {
-        width: 92px;
-        height: 92px;
-        border-radius: 28px;
-        background: #eff6ff;
+    .rbac-tab-btn {
         display: inline-flex;
         align-items: center;
-        justify-content: center;
-        font-size: 3rem;
-        color: #93c5fd;
-        margin-bottom: 16px;
-    }
-
-    .empty-state h5 {
-        color: var(--text);
-        font-weight: 900;
-        margin-bottom: 6px;
-    }
-
-    .modal-content {
-        border-radius: 24px;
-        overflow: hidden;
-    }
-
-    .modal-header.bg-danger {
-        background: linear-gradient(135deg, #ef4444, #b91c1c) !important;
-    }
-
-    .feature-info-modal,
-    .feature-info-modal .modal-content,
-    .feature-info-modal .modal-title,
-    .feature-info-modal .nav-link,
-    .feature-info-modal p,
-    .feature-info-modal li {
-        font-family: "Poppins", sans-serif;
-    }
-
-    .feature-info-modal .modal-content {
-        border: 0;
-        border-radius: 24px;
-        overflow: hidden;
-        box-shadow: 0 26px 70px rgba(29, 78, 216, 0.24);
-    }
-
-    .feature-info-modal .modal-header {
-        background: linear-gradient(135deg, #2563eb, #1d4ed8);
-        color: #fff;
-        border-bottom: 0;
-        padding: 16px 22px;
-    }
-
-    .feature-info-modal .modal-title {
-        font-weight: 800;
-        letter-spacing: 0; color: #ffffff; }
-
-    .feature-info-modal .modal-body {
-        background: #f8fbff;
-        padding: 24px;
-    }
-
-    .feature-info-modal .nav-pills {
         gap: 8px;
-        margin-bottom: 18px;
-    }
-
-    .feature-info-modal .nav-pills .nav-link {
-        border-radius: 999px;
-        color: #1e40af;
-        background: #eff6ff;
-        font-weight: 800;
-        padding: 8px 14px;
-    }
-
-    .feature-info-modal .nav-pills .nav-link.active {
-        background: linear-gradient(135deg, #2563eb, #1d4ed8);
-        color: #fff;
-    }
-
-    .feature-info-panel {
-        background: #fff;
-        border: 1px solid rgba(37, 99, 235, 0.16);
-        border-radius: 18px;
-        padding: 20px;
-    }
-
-    .feature-info-panel p {
-        color: #334155;
-        line-height: 1.65;
-        margin-bottom: 14px;
-    }
-
-    .feature-info-panel ul {
-        margin: 0;
-        padding-left: 20px;
-        color: #1e293b;
-    }
-
-    .feature-info-panel li {
-        margin-bottom: 10px;
-        line-height: 1.55;
-    }
-
-    .feature-info-note {
-        margin-top: 16px;
-        border-radius: 16px;
-        border: 1px solid rgba(37, 99, 235, 0.18);
-        background: #eff6ff;
-        color: #1e40af;
-        padding: 14px 16px;
-        font-weight: 700;
-        line-height: 1.55;
-    }
-
-    .feature-info-modal .modal-footer {
-        border-top: 1px solid rgba(37, 99, 235, 0.12);
-        background: #fff;
-    }
-
-    .feature-info-close {
-        border: 0;
+        padding: 9px 16px;
         border-radius: 12px;
-        background: linear-gradient(135deg, #2563eb, #1d4ed8);
-        color: #fff;
         font-weight: 800;
-        padding: 10px 18px;
+        font-size: .88rem;
+        color: #475569;
+        text-decoration: none;
+        transition: all .18s ease;
     }
-
-    .feature-info-close:hover,
-    .feature-info-close:focus {
-        color: #fff;
-        opacity: .94;
+    .rbac-tab-btn:hover { background: #f1f5f9; color: #0f172a; }
+    .rbac-tab-btn.is-active {
+        background: linear-gradient(135deg, #2563eb, #7c3aed);
+        color: #ffffff;
+        box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
     }
-
-    @media(max-width: 1200px) {
-        .stat-grid {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-        }
+    .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+        gap: 14px;
+        margin-bottom: 20px;
     }
-
-    @media(max-width: 768px) {
-        .stat-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .page-toolbar,
-        .table-header {
-            flex-direction: column;
-            align-items: flex-start !important;
-            gap: 16px;
-        }
-
-        .page-toolbar {
-            padding: 24px;
-        }
-
-        .page-toolbar .btn-gradient,
-        .filter-panel .btn-gradient,
-        .filter-panel .btn-light {
-            width: 100%;
-        }
+    .stat-card { padding: 18px; }
+    .stat-icon {
+        width: 40px; height: 40px; border-radius: 12px;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: #eff6ff; color: #2563eb; font-size: 1.1rem; margin-bottom: 10px;
     }
-
-    @media(max-width: 576px) {
-        .stat-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .filter-panel,
-        .page-toolbar,
-        .table-card,
-        .stat-card {
-            border-radius: 20px;
-        }
+    .stat-number { font-size: 1.55rem; font-weight: 900; color: var(--text); line-height: 1.1; }
+    .stat-label { font-size: .8rem; font-weight: 700; color: var(--muted); margin-top: 4px; }
+    .filter-panel { padding: 18px; margin-bottom: 20px; }
+    .table-card { overflow: hidden; }
+    .table-header {
+        padding: 16px 20px; border-bottom: 1px solid var(--border);
+        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
     }
+    .table-header h5 { margin: 0; font-weight: 900; color: var(--text); }
+    .table-modern { margin: 0; }
+    .table-modern thead th {
+        background: #f8fafc; border-bottom: 1px solid var(--border);
+        color: #475569; padding: 13px 16px; font-size: .74rem;
+        text-transform: uppercase; letter-spacing: .05em; font-weight: 900;
+    }
+    .table-modern tbody td { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .user-avatar {
+        width: 40px; height: 40px; border-radius: 12px;
+        background: linear-gradient(135deg, #2563eb, #7c3aed);
+        color: #fff; font-weight: 900; display: inline-flex; align-items: center; justify-content: center;
+        text-transform: uppercase; flex: 0 0 auto;
+    }
+    .badge-soft {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 5px 10px; border-radius: 999px; font-size: .75rem; font-weight: 800;
+    }
+    .badge-master { background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; }
+    .badge-role { background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; }
+    .badge-custom { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .badge-faculty { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+    .badge-success-soft { background: #dcfce7; color: #166534; }
+    .badge-danger-soft { background: #fee2e2; color: #991b1b; }
+    .empty-state { padding: 48px 20px; text-align: center; color: var(--muted); }
+    .empty-state i { font-size: 2.2rem; display: block; margin-bottom: 8px; color: #94a3b8; }
 </style>
 
 <main id="main" class="main user-page">
     <div class="pagetitle">
-        <h1>Users & Roles</h1>
+        <h1>Users &amp; Dynamic Roles</h1>
         <nav>
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="{% url 'school_dashboard' %}">Home</a></li>
-                <li class="breadcrumb-item active">Users & Roles</li>
+                <li class="breadcrumb-item active">Users &amp; Roles</li>
             </ol>
         </nav>
     </div>
 
-    <div class="page-toolbar d-flex justify-content-between align-items-center">
+    <div class="page-toolbar d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-            <div class="user-title-row">
-                <h2 class="page-title">User Access Management</h2>
-                <button type="button"
-                        class="feature-info-btn"
-                        data-bs-toggle="modal"
-                        data-bs-target="#userFeatureInfoModal"
-                        aria-label="User Access Management information"
-                        title="About User Access Management">
-                    <i class="bi bi-info-lg"></i>
-                </button>
-            </div>
-            <p class="page-subtitle">Manage institute logins for admins, teachers, accountants and student/parent users.</p>
+            <h2 class="page-title">Dynamic Roles &amp; Granular Permissions</h2>
+            <p class="page-subtitle">Create reusable role templates, clone permissions, manage staff accounts, and audit access changes.</p>
         </div>
-
-        <a href="javascript:void(0);"
-           data-url="{% url 'institute_admin:user_create' %}"
-           data-modal-title="Create User"
-           class="btn btn-gradient"
-           onclick="return openUserWindow(this);">
-            <i class="bi bi-person-plus"></i> New User
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            {% if can_manage_roles %}
+                <a href="javascript:void(0);"
+                   data-url="{% url 'institute_admin:role_create' %}"
+                   data-modal-title="Create Dynamic Role Template"
+                   class="btn btn-gradient"
+                   onclick="return openRbacWindow(this);">
+                    <i class="bi bi-shield-plus me-1"></i> New Role Template
+                </a>
+            {% endif %}
+            {% if can_manage_users %}
+                <a href="javascript:void(0);"
+                   data-url="{% url 'institute_admin:user_create' %}"
+                   data-modal-title="Create User &amp; Assign Permissions"
+                   class="btn btn-gradient"
+                   onclick="return openRbacWindow(this);">
+                    <i class="bi bi-person-plus me-1"></i> New User
+                </a>
+            {% endif %}
+        </div>
     </div>
 
     {% if messages %}
         {% for message in messages %}
-            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-4" role="alert">
                 {{ message }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         {% endfor %}
     {% endif %}
 
-    <div class="stat-grid">
-        <div class="stat-card">
-            <div class="stat-icon"><i class="bi bi-people"></i></div>
-            <div class="stat-number">{{ total_users }}</div>
-            <div class="stat-label">Total Users</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-icon"><i class="bi bi-check-circle"></i></div>
-            <div class="stat-number">{{ active_users }}</div>
-            <div class="stat-label">Active</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-icon"><i class="bi bi-person-workspace"></i></div>
-            <div class="stat-number">{{ teacher_users }}</div>
-            <div class="stat-label">Teachers</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-icon"><i class="bi bi-calculator"></i></div>
-            <div class="stat-number">{{ accountant_users }}</div>
-            <div class="stat-label">Accountants</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-icon"><i class="bi bi-phone"></i></div>
-            <div class="stat-number">{{ student_parent_users }}</div>
-            <div class="stat-label">Student/Parent</div>
-        </div>
+    <div class="rbac-tabs" role="tablist">
+        {% if can_manage_users %}
+            <a class="rbac-tab-btn {% if active_tab == 'users' %}is-active{% endif %}"
+               href="{% url 'institute_admin:user_list' %}?tab=users">
+                <i class="bi bi-people"></i> Users Access
+                <span class="badge bg-white text-dark rounded-pill">{{ total_users|default:0 }}</span>
+            </a>
+        {% endif %}
+        {% if can_manage_roles %}
+            <a class="rbac-tab-btn {% if active_tab == 'roles' %}is-active{% endif %}"
+               href="{% url 'institute_admin:user_list' %}?tab=roles">
+                <i class="bi bi-shield-check"></i> Role Templates
+                <span class="badge bg-white text-dark rounded-pill">{{ total_roles|default:0 }}</span>
+            </a>
+        {% endif %}
+        {% if can_view_audit_logs %}
+            <a class="rbac-tab-btn {% if active_tab == 'audit' %}is-active{% endif %}"
+               href="{% url 'institute_admin:user_list' %}?tab=audit">
+                <i class="bi bi-clock-history"></i> Permission Audit Log
+            </a>
+        {% endif %}
     </div>
 
-    <div class="filter-panel">
-        <form method="get" class="row g-3">
-            <div class="col-lg-3 col-md-6">
-                <label class="form-label">Role</label>
-                <select name="role" class="form-select">
-                    <option value="">All Roles</option>
-                    {% for value, label in role_choices %}
-                        <option value="{{ value }}" {% if role_filter == value %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
+    {% if active_tab == 'users' and can_manage_users %}
+        <div class="stat-grid">
+            <div class="stat-card">
+                <div class="stat-icon"><i class="bi bi-people"></i></div>
+                <div class="stat-number">{{ total_users }}</div>
+                <div class="stat-label">Visible Accounts</div>
             </div>
-            <div class="col-lg-3 col-md-6">
-                <label class="form-label">Status</label>
-                <select name="status" class="form-select">
-                    <option value="">All Status</option>
-                    <option value="active" {% if status_filter == "active" %}selected{% endif %}>Active</option>
-                    <option value="inactive" {% if status_filter == "inactive" %}selected{% endif %}>Inactive</option>
-                </select>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#dcfce7; color:#15803d;"><i class="bi bi-check-circle"></i></div>
+                <div class="stat-number">{{ active_users }}</div>
+                <div class="stat-label">Active Logins</div>
             </div>
-            <div class="col-lg-4 col-md-12">
-                <label class="form-label">Search</label>
-                <input type="text" name="search" class="form-control" placeholder="Search name, username, phone, email..." value="{{ search_query }}">
+            {% if actor_is_full_admin %}
+                <div class="stat-card">
+                    <div class="stat-icon" style="background:#e0e7ff; color:#3730a3;"><i class="bi bi-shield-fill-check"></i></div>
+                    <div class="stat-number">{{ master_admin_users }}</div>
+                    <div class="stat-label">Master Admins</div>
+                </div>
+            {% endif %}
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#fef3c7; color:#b45309;"><i class="bi bi-sliders"></i></div>
+                <div class="stat-number">{{ custom_override_users }}</div>
+                <div class="stat-label">Custom Overrides</div>
             </div>
-            <div class="col-lg-2 col-md-12 d-flex align-items-end gap-2">
-                <button type="submit" class="btn btn-gradient"><i class="bi bi-search"></i> Filter</button>
-                <a href="{% url 'institute_admin:user_list' %}" class="btn btn-light border"><i class="bi bi-x-circle"></i></a>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#d1fae5; color:#047857;"><i class="bi bi-person-workspace"></i></div>
+                <div class="stat-number">{{ teaching_faculty_users }}</div>
+                <div class="stat-label">Teaching Faculty</div>
             </div>
-        </form>
-    </div>
-
-    <div class="table-card">
-        <div class="table-header">
-            <h5><i class="bi bi-list-ul me-1"></i> User Records</h5>
-            <span class="text-muted small">Login users inside this institute</span>
         </div>
 
-        <div class="table-responsive">
-            <table class="table table-modern align-middle">
-                <thead>
-                    <tr>
-                        <th>User</th>
-                        <th>Contact</th>
-                        <th>Role</th>
-                        <th>Status</th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for profile in profiles %}
-                    <tr>
-                        <td>
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="user-avatar">{{ profile.user.first_name|default:profile.user.username|slice:":1" }}</div>
-                                <div>
-                                    <strong>{{ profile.user.get_full_name|default:profile.user.username }}</strong>
-                                    <br>
-                                    <small class="text-muted">@{{ profile.user.username }}</small>
-                                </div>
-                            </div>
-                        </td>
-                        <td>
-                            <strong>{{ profile.phone|default:"No Phone" }}</strong>
-                            <br>
-                            <small class="text-muted">{{ profile.user.email|default:"No Email" }}</small>
-                        </td>
-                        <td>
-                            <span class="badge-soft badge-role">{{ profile.get_role_display }}</span>
-                        </td>
-                        <td>
-                            {% if profile.user.is_active %}
-                                <span class="badge-soft badge-success-soft"><i class="bi bi-check-circle me-1"></i> Active</span>
-                            {% else %}
-                                <span class="badge-soft badge-danger-soft"><i class="bi bi-x-circle me-1"></i> Inactive</span>
-                            {% endif %}
-                        </td>
-                        <td class="text-end">
-                            <div class="btn-group">
-                                <a href="javascript:void(0);"
-                                   data-url="{% url 'institute_admin:user_update' profile.pk %}"
-                                   data-modal-title="Edit User"
-                                   class="btn btn-sm btn-outline-warning action-btn"
-                                   onclick="return openUserWindow(this);"
-                                   title="Edit">
-                                    <i class="bi bi-pencil-square"></i>
-                                </a>
-                                <button type="button"
-                                        class="btn btn-sm btn-outline-danger action-btn"
-                                        data-delete-url="{% url 'institute_admin:user_delete' profile.pk %}"
-                                        data-user-name="{{ profile.user.get_full_name|default:profile.user.username }}"
-                                        onclick="openDeleteUserModal(this)"
-                                        title="Delete">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="5">
-                            <div class="empty-state">
-                                <i class="bi bi-people"></i>
-                                <h5>No Users Found</h5>
-                                <p>Create login users and assign roles from here.</p>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="filter-panel">
+            <form method="get" class="row g-3">
+                <input type="hidden" name="tab" value="users">
+                <div class="col-lg-3 col-md-6">
+                    <label class="form-label fw-bold small">Role Template / Type</label>
+                    <select name="role" class="form-select">
+                        <option value="">All Roles</option>
+                        {% if actor_is_full_admin %}
+                            <option value="__master__" {% if role_filter == "__master__" %}selected{% endif %}>Master Admins</option>
+                        {% endif %}
+                        <option value="__custom__" {% if role_filter == "__custom__" %}selected{% endif %}>Custom Overrides Only</option>
+                        {% for dr in dynamic_roles_for_filter %}
+                            <option value="{{ dr.pk }}" {% if role_filter == dr.pk|stringformat:"s" %}selected{% endif %}>{{ dr.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                    <label class="form-label fw-bold small">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All Status</option>
+                        <option value="active" {% if status_filter == "active" %}selected{% endif %}>Active</option>
+                        <option value="inactive" {% if status_filter == "inactive" %}selected{% endif %}>Inactive</option>
+                    </select>
+                </div>
+                <div class="col-lg-4 col-md-12">
+                    <label class="form-label fw-bold small">Search</label>
+                    <input type="text" name="search" class="form-control" placeholder="Search name, @username, title, role, phone..." value="{{ search_query }}">
+                </div>
+                <div class="col-lg-2 col-md-12 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-gradient w-100"><i class="bi bi-search me-1"></i> Filter</button>
+                    <a href="{% url 'institute_admin:user_list' %}?tab=users" class="btn btn-light border"><i class="bi bi-x-circle"></i></a>
+                </div>
+            </form>
         </div>
-        {% include "includes/pagination.html" %}
-    </div>
+
+        <div class="table-card">
+            <div class="table-header">
+                <h5><i class="bi bi-list-ul me-1"></i> User Access Directory</h5>
+                <span class="text-muted small">Historical staff accounts use Deactivate/Activate instead of destructive deletion.</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-modern align-middle">
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Title / Role</th>
+                            <th>Feature Access</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in user_rows %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="user-avatar">{{ row.profile.user.first_name|default:row.profile.user.username|slice:":1" }}</div>
+                                        <div>
+                                            <strong>{{ row.profile.user.get_full_name|default:row.profile.user.username }}</strong>
+                                            <div class="small text-muted">@{{ row.profile.user.username }}{% if row.profile.phone %} · {{ row.profile.phone }}{% endif %}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-1 align-items-center">
+                                        {% if row.is_master_admin %}
+                                            <span class="badge-soft badge-master"><i class="bi bi-shield-fill-check"></i> {{ row.role_label }}</span>
+                                        {% elif row.custom_role %}
+                                            <span class="badge-soft badge-role">{{ row.role_label }}</span>
+                                        {% else %}
+                                            <span class="badge-soft bg-light text-dark border">{{ row.role_label }}</span>
+                                        {% endif %}
+                                        {% if row.is_custom_override %}
+                                            <span class="badge-soft badge-custom" title="Customized per-user override">Custom</span>
+                                        {% endif %}
+                                        {% if row.is_teaching_faculty %}
+                                            <span class="badge-soft badge-faculty" title="Included in teacher dropdowns">Teaching Faculty</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="fw-bold small text-dark">{{ row.feature_count }} / {{ total_feature_count }}</span>
+                                    <span class="small text-muted">features</span>
+                                </td>
+                                <td>
+                                    {% if row.profile.user.is_active %}
+                                        <span class="badge-soft badge-success-soft"><i class="bi bi-check-circle"></i> Active</span>
+                                    {% else %}
+                                        <span class="badge-soft badge-danger-soft"><i class="bi bi-x-circle"></i> Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <div class="btn-group">
+                                        <a href="javascript:void(0);"
+                                           data-url="{% url 'institute_admin:user_permissions_view' row.profile.pk %}"
+                                           data-modal-title="Effective Permissions"
+                                           class="btn btn-sm btn-outline-primary"
+                                           onclick="return openRbacWindow(this);"
+                                           title="View Permissions">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <a href="javascript:void(0);"
+                                           data-url="{% url 'institute_admin:user_update' row.profile.pk %}"
+                                           data-modal-title="Edit Access"
+                                           class="btn btn-sm btn-outline-warning"
+                                           onclick="return openRbacWindow(this);"
+                                           title="Edit Access">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </a>
+                                        {% if row.can_toggle_status %}
+                                            <button type="button"
+                                                    class="btn btn-sm {% if row.profile.user.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}"
+                                                    data-toggle-url="{% url 'institute_admin:user_toggle_status' row.profile.pk %}"
+                                                    data-user-name="{{ row.profile.user.get_full_name|default:row.profile.user.username }}"
+                                                    data-action-label="{% if row.profile.user.is_active %}Deactivate{% else %}Activate{% endif %}"
+                                                    onclick="openToggleUserModal(this)"
+                                                    title="{% if row.profile.user.is_active %}Deactivate{% else %}Activate{% endif %}">
+                                                <i class="bi {% if row.profile.user.is_active %}bi-person-slash{% else %}bi-person-check{% endif %}"></i>
+                                            </button>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5">
+                                    <div class="empty-state">
+                                        <i class="bi bi-people"></i>
+                                        <h5>No Users Found</h5>
+                                        <p class="mb-0">Try adjusting your filters or create a new user account.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% include "includes/pagination.html" %}
+        </div>
+
+    {% elif active_tab == 'roles' and can_manage_roles %}
+        <div class="filter-panel">
+            <form method="get" class="row g-3">
+                <input type="hidden" name="tab" value="roles">
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small">Status</label>
+                    <select name="role_status" class="form-select">
+                        <option value="">All Roles</option>
+                        <option value="active" {% if role_status == "active" %}selected{% endif %}>Active</option>
+                        <option value="inactive" {% if role_status == "inactive" %}selected{% endif %}>Inactive</option>
+                    </select>
+                </div>
+                <div class="col-md-7">
+                    <label class="form-label fw-bold small">Search Role Templates</label>
+                    <input type="text" name="role_search" class="form-control" placeholder="Search role name or description..." value="{{ role_search }}">
+                </div>
+                <div class="col-md-2 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-gradient w-100"><i class="bi bi-search me-1"></i> Filter</button>
+                    <a href="{% url 'institute_admin:user_list' %}?tab=roles" class="btn btn-light border"><i class="bi bi-x-circle"></i></a>
+                </div>
+            </form>
+        </div>
+
+        <div class="table-card">
+            <div class="table-header">
+                <h5><i class="bi bi-shield-check me-1"></i> Dynamic Role Templates</h5>
+                <span class="text-muted small">Updating a role updates all inheriting users automatically. Deleting detaches cleanly.</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-modern align-middle">
+                    <thead>
+                        <tr>
+                            <th>Role Name</th>
+                            <th>Description</th>
+                            <th>Enabled Features</th>
+                            <th>Users</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in role_rows %}
+                            <tr>
+                                <td><strong>{{ r.role.name }}</strong></td>
+                                <td class="small text-muted">{{ r.role.description|default:"-" }}</td>
+                                <td>
+                                    <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill mb-1">{{ r.feature_count }} feature{{ r.feature_count|pluralize }}</span>
+                                    <div class="small text-muted">
+                                        {% for label in r.feature_preview %}
+                                            <span class="badge bg-light text-dark border me-1">{{ label }}</span>
+                                        {% endfor %}
+                                        {% if r.remaining_feature_count %}
+                                            <span class="small text-muted">+{{ r.remaining_feature_count }} more</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td><span class="fw-bold">{{ r.role.assigned_user_count }}</span></td>
+                                <td>
+                                    {% if r.role.is_active %}
+                                        <span class="badge-soft badge-success-soft">Active</span>
+                                    {% else %}
+                                        <span class="badge-soft badge-danger-soft">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    {% if r.can_manage %}
+                                        <div class="btn-group">
+                                            <a href="javascript:void(0);"
+                                               data-url="{% url 'institute_admin:role_create' %}?clone={{ r.role.pk }}"
+                                               data-modal-title="Clone Role: {{ r.role.name }}"
+                                               class="btn btn-sm btn-outline-primary"
+                                               onclick="return openRbacWindow(this);"
+                                               title="Clone Role">
+                                                <i class="bi bi-copy"></i> Clone
+                                            </a>
+                                            <a href="javascript:void(0);"
+                                               data-url="{% url 'institute_admin:role_update' r.role.pk %}"
+                                               data-modal-title="Edit Features: {{ r.role.name }}"
+                                               class="btn btn-sm btn-outline-warning"
+                                               onclick="return openRbacWindow(this);"
+                                               title="Edit Features">
+                                                <i class="bi bi-pencil-square"></i> Edit
+                                            </a>
+                                            <form method="post" action="{% url 'institute_admin:role_toggle_status' r.role.pk %}" class="d-inline m-0">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="next" value="{% url 'institute_admin:user_list' %}?tab=roles">
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Toggle Active/Inactive">
+                                                    <i class="bi {% if r.role.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
+                                                </button>
+                                            </form>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    data-delete-url="{% url 'institute_admin:role_delete' r.role.pk %}"
+                                                    data-role-name="{{ r.role.name }}"
+                                                    data-assigned-count="{{ r.role.assigned_user_count }}"
+                                                    onclick="openDeleteRoleModal(this)"
+                                                    title="Delete Role">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    {% else %}
+                                        <span class="badge bg-light text-muted border">Contains Restricted Permissions</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="6">
+                                    <div class="empty-state">
+                                        <i class="bi bi-shield"></i>
+                                        <h5>No Role Templates Found</h5>
+                                        <p class="mb-0">Create reusable role templates to manage staff access effortlessly.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    {% elif active_tab == 'audit' and can_view_audit_logs %}
+        <div class="filter-panel">
+            <form method="get" class="row g-3">
+                <input type="hidden" name="tab" value="audit">
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small">Action</label>
+                    <select name="audit_action" class="form-select">
+                        <option value="">All Events</option>
+                        {% for val, label in audit_actions %}
+                            <option value="{{ val }}" {% if audit_action == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small">Search Audit Log</label>
+                    <input type="text" name="audit_search" class="form-control" placeholder="Search actor, target user, role, summary..." value="{{ audit_search }}">
+                </div>
+                <div class="col-md-2 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-gradient w-100"><i class="bi bi-search me-1"></i> Filter</button>
+                    <a href="{% url 'institute_admin:user_list' %}?tab=audit" class="btn btn-light border"><i class="bi bi-x-circle"></i></a>
+                </div>
+            </form>
+        </div>
+
+        <div class="table-card">
+            <div class="table-header">
+                <h5><i class="bi bi-clock-history me-1"></i> Permission &amp; Role Change Audit Log</h5>
+                <span class="text-muted small">Latest role and user permission updates inside this school</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-modern align-middle">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Action</th>
+                            <th>Actor</th>
+                            <th>Summary</th>
+                            <th>IP Address</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in audit_logs %}
+                            <tr>
+                                <td class="small text-muted text-nowrap">{{ entry.created_at|date:"d M Y, h:i A" }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ entry.get_action_display }}</span></td>
+                                <td class="small fw-bold">{{ entry.actor.get_full_name|default:entry.actor.username|default:"System" }}</td>
+                                <td class="small">{{ entry.summary }}</td>
+                                <td class="small text-muted">{{ entry.ip_address|default:"-" }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5">
+                                    <div class="empty-state">
+                                        <i class="bi bi-clock-history"></i>
+                                        <h5>No Audit Events Recorded Yet</h5>
+                                        <p class="mb-0">Changes to Dynamic Roles and User Permissions will appear here automatically.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
 </main>
 
-<div class="modal fade feature-info-modal" id="userFeatureInfoModal" tabindex="-1" aria-labelledby="userFeatureInfoModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="userFeatureInfoModalLabel">
-                    <i class="bi bi-info-circle me-2"></i> User Access Management Help
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+<div class="modal fade" id="toggleUserStatusModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title"><i class="bi bi-person-gear me-2"></i> <span id="toggleUserActionTitle">Update Account Status</span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <div class="modal-body">
-                <ul class="nav nav-pills" id="userInfoLanguageTabs" role="tablist">
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="user-info-english-tab" data-bs-toggle="pill" data-bs-target="#user-info-english" type="button" role="tab" aria-controls="user-info-english" aria-selected="true">English</button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="user-info-marathi-tab" data-bs-toggle="pill" data-bs-target="#user-info-marathi" type="button" role="tab" aria-controls="user-info-marathi" aria-selected="false">Marathi</button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="user-info-hindi-tab" data-bs-toggle="pill" data-bs-target="#user-info-hindi" type="button" role="tab" aria-controls="user-info-hindi" aria-selected="false">Hindi</button>
-                    </li>
-                </ul>
-
-                <div class="tab-content">
-                    <div class="tab-pane fade show active feature-info-panel" id="user-info-english" role="tabpanel" aria-labelledby="user-info-english-tab">
-                        <p>User Access Management is used to create and control login access for people who need to use the institute software.</p>
-                        <ul>
-                            <li><strong>Who should be added:</strong> admin staff, teachers, accountants, and student/parent users who need system access.</li>
-                            <li><strong>Why roles matter:</strong> each role opens only the work area needed for that person, such as teaching, fees, admin work, or student/parent access.</li>
-                            <li><strong>When to create access:</strong> create a user when a new staff member joins, a teacher needs login, an accountant handles fees, or a student/parent account is required.</li>
-                            <li><strong>When to update or deactivate:</strong> update role/contact details when responsibilities change, and deactivate/delete access when a person leaves or should no longer log in.</li>
-                            <li><strong>Use filters:</strong> search by role, status, name, username, phone, or email to quickly find the correct account.</li>
-                        </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-lock me-1"></i> Important: give users only the role they actually need. This keeps institute data safer and avoids accidental access to unrelated sections.</div>
-                    </div>
-
-                    <div class="tab-pane fade feature-info-panel" id="user-info-marathi" role="tabpanel" aria-labelledby="user-info-marathi-tab">
-                        <p>User Access Management चा वापर institute software वापरणाऱ्या लोकांसाठी login access तयार आणि control करण्यासाठी केला जातो.</p>
-                        <ul>
-                            <li><strong>कोणाला add करावे:</strong> admin staff, teachers, accountants आणि system access लागणारे student/parent users.</li>
-                            <li><strong>Role का महत्त्वाचा आहे:</strong> प्रत्येक role त्या व्यक्तीला लागणारेच work area उघडतो, जसे teaching, fees, admin work किंवा student/parent access.</li>
-                            <li><strong>Access कधी create करावा:</strong> नवीन staff join झाल्यावर, teacher ला login लागल्यावर, accountant fees handle करत असल्यावर किंवा student/parent account लागल्यावर.</li>
-                            <li><strong>Update किंवा deactivate कधी करावे:</strong> responsibility बदलल्यावर role/contact update करा, आणि व्यक्ती institute सोडल्यावर किंवा login नको असल्यावर access deactivate/delete करा.</li>
-                            <li><strong>Filters वापरा:</strong> role, status, name, username, phone किंवा email नुसार account पटकन शोधता येतो.</li>
-                        </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-lock me-1"></i> Important: user ला फक्त त्याला खरंच लागणारा role द्या. त्यामुळे institute data सुरक्षित राहतो आणि चुकीचा access टाळता येतो.</div>
-                    </div>
-
-                    <div class="tab-pane fade feature-info-panel" id="user-info-hindi" role="tabpanel" aria-labelledby="user-info-hindi-tab">
-                        <p>User Access Management का उपयोग institute software इस्तेमाल करने वाले लोगों के लिए login access बनाने और control करने के लिए किया जाता है.</p>
-                        <ul>
-                            <li><strong>किसे add करना चाहिए:</strong> admin staff, teachers, accountants और system access की जरूरत वाले student/parent users.</li>
-                            <li><strong>Role क्यों जरूरी है:</strong> हर role व्यक्ति को सिर्फ जरूरी work area देता है, जैसे teaching, fees, admin work या student/parent access.</li>
-                            <li><strong>Access कब create करें:</strong> नया staff join हो, teacher को login चाहिए, accountant fees handle करे, या student/parent account चाहिए.</li>
-                            <li><strong>Update या deactivate कब करें:</strong> responsibility बदलने पर role/contact update करें, और व्यक्ति institute छोड़ दे या login access नहीं चाहिए तो access deactivate/delete करें.</li>
-                            <li><strong>Filters इस्तेमाल करें:</strong> role, status, name, username, phone या email से account जल्दी खोजा जा सकता है.</li>
-                        </ul>
-                        <div class="feature-info-note"><i class="bi bi-shield-lock me-1"></i> Important: user को केवल वही role दें जिसकी उसे सच में जरूरत है. इससे institute data सुरक्षित रहता है और गलत access से बचाव होता है.</div>
-                    </div>
-                </div>
+            <div class="modal-body p-4">
+                <p class="mb-0">Confirm you want to <strong id="toggleUserActionVerb">update</strong> login access for <strong id="toggleUserName"></strong>? Historical records are always preserved.</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="feature-info-close" data-bs-dismiss="modal">
-                    <i class="bi bi-check2-circle me-1"></i> Got it
-                </button>
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+                <form method="post" id="toggleUserStatusForm" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary fw-bold" id="toggleUserConfirmBtn">Confirm</button>
+                </form>
             </div>
         </div>
     </div>
 </div>
 
-<div class="modal fade" id="deleteUserModal" tabindex="-1" aria-labelledby="deleteUserModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+<div class="modal fade" id="deleteRoleModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title" id="deleteUserModalLabel">
-                    <i class="bi bi-exclamation-triangle me-2"></i> Delete User
-                </h5>
+                <h5 class="modal-title"><i class="bi bi-exclamation-triangle me-2"></i> Delete Dynamic Role</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body p-4">
-                <h6 class="fw-bold mb-2">Are you sure you want to delete this user?</h6>
-                <p class="mb-0">User <strong id="deleteUserName"></strong> will be removed.</p>
+                <h6 class="fw-bold mb-2">Delete role template <span id="deleteRoleName"></span>?</h6>
+                <p class="mb-0 text-muted small" id="deleteRoleHint">Assigned user accounts will remain intact with custom role cleared (no users or historical records are deleted).</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">
-                    <i class="bi bi-x-circle"></i> Cancel
-                </button>
-                <form method="post" id="deleteUserForm" class="m-0">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+                <form method="post" id="deleteRoleForm" class="m-0">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-danger">
-                        <i class="bi bi-trash"></i> Delete User
-                    </button>
+                    <input type="hidden" name="next" value="{% url 'institute_admin:user_list' %}?tab=roles">
+                    <button type="submit" class="btn btn-danger fw-bold"><i class="bi bi-trash me-1"></i> Delete Role</button>
                 </form>
             </div>
         </div>
@@ -902,30 +601,38 @@
 </div>
 
 <script>
-    function openUserWindow(element) {
+    function openRbacWindow(element) {
         const url = element?.dataset?.url;
         if (!url) return false;
-
         if (window.UcmFormModal && typeof window.UcmFormModal.open === "function") {
             window.UcmFormModal.open(url, {
-                size: "lg",
-                title: element.dataset.modalTitle || "User Form"
+                size: "xl",
+                title: element.dataset.modalTitle || "Users & Roles"
             });
             return false;
         }
-
         window.location.href = url;
         return false;
     }
 
-    function openDeleteUserModal(button) {
-        document.getElementById("deleteUserForm").action = button.dataset.deleteUrl;
-        document.getElementById("deleteUserName").textContent = button.dataset.userName || "this user";
-        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById("deleteUserModal"), {
-            backdrop: "static",
-            keyboard: false
-        });
-        modal.show();
+    function openToggleUserModal(button) {
+        const label = button.dataset.actionLabel || "Update";
+        document.getElementById("toggleUserStatusForm").action = button.dataset.toggleUrl;
+        document.getElementById("toggleUserName").textContent = button.dataset.userName || "this user";
+        document.getElementById("toggleUserActionTitle").textContent = label + " User Account";
+        document.getElementById("toggleUserActionVerb").textContent = label.toLowerCase();
+        document.getElementById("toggleUserConfirmBtn").textContent = label + " Account";
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("toggleUserStatusModal")).show();
+    }
+
+    function openDeleteRoleModal(button) {
+        const count = Number(button.dataset.assignedCount || 0);
+        document.getElementById("deleteRoleForm").action = button.dataset.deleteUrl;
+        document.getElementById("deleteRoleName").textContent = "'" + (button.dataset.roleName || "") + "'";
+        document.getElementById("deleteRoleHint").textContent = count > 0
+            ? count + " assigned user(s) will safely have their role detached (NULL) with zero data loss."
+            : "This role has no assigned users and will be permanently removed.";
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("deleteRoleModal")).show();
     }
 </script>
 {% endblock content %}

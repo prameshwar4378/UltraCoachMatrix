@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db.models import Avg
+from django.db.models import Avg, Count
 from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -49,8 +49,12 @@ def index(request):
 
     visible_feedback = WebsiteFeedback.objects.filter(is_visible=True)
     recent_feedback = visible_feedback[:12]
-    feedback_count = visible_feedback.count()
-    average_rating = visible_feedback.aggregate(avg_rating=Avg("rating"))["avg_rating"] or 0
+    feedback_stats = visible_feedback.aggregate(
+        feedback_count=Count("id"),
+        avg_rating=Avg("rating"),
+    )
+    feedback_count = feedback_stats["feedback_count"] or 0
+    average_rating = feedback_stats["avg_rating"] or 0
 
     return render(
         request,

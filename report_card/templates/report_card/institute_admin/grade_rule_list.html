@@ -4,62 +4,40 @@
 
 {% block content %}
 <style>
-    .rc-grade-main { background:#f5f7fb; min-height:calc(100vh - 80px); }
-    .rc-admin-page { --primary:#6042c8; --dark:#442c9f; width:100%; max-width:none; margin:0; color:#0f172a; }
-    .rc-hero { padding:22px 24px; margin-bottom:20px; border-radius:8px; background:#fff; border:1px solid #e2e8f0; box-shadow:0 12px 35px rgba(15,23,42,.07); }
-    .rc-title-row { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; flex-wrap:wrap; }
-    .rc-hero h2 { margin:0 0 7px; font-weight:900; font-size:1.45rem; }
-    .rc-hero p { margin:0; color:#64748b; font-weight:700; max-width:850px; line-height:1.45; word-break:break-word; }
-    .rc-hero .rc-actions { flex:0 0 auto; }
-    .rc-actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
-    .rc-default-panel { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:20px; }
-    .rc-default-card { background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:16px; box-shadow:0 12px 35px rgba(15,23,42,.07); }
-    .rc-default-card h5 { font-weight:900; margin:0 0 6px; }
-    .rc-default-card p { color:#64748b; font-weight:700; margin:0 0 12px; line-height:1.45; }
-    .rc-inline-form { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-    .rc-inline-form .form-select { min-width:240px; }
-    .rc-warning { border:1px solid #fde68a; background:#fffbeb; color:#92400e; border-radius:8px; padding:12px 14px; font-weight:800; margin-bottom:14px; }
-    .rc-risk { border:1px solid #fecaca; background:#fff7f7; color:#991b1b; border-radius:8px; padding:14px; margin-bottom:20px; }
-    .rc-risk h5 { margin:0 0 8px; font-weight:900; }
-    .rc-risk-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
-    .rc-risk-item { background:#fff; border:1px solid #fecaca; border-radius:8px; padding:10px 12px; }
-    .rc-risk-item strong { display:block; color:#7f1d1d; }
-    .rc-risk-item span { color:#64748b; font-size:.84rem; font-weight:750; }
-    .rc-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 12px 35px rgba(15,23,42,.07); overflow: hidden; }
-    .rc-table { margin: 0; }
-    .rc-table th { background: #f8fafc; color: #475569; font-size: .76rem; text-transform: uppercase; white-space: nowrap; }
-    .rc-table td, .rc-table th { padding: 13px 15px; vertical-align: middle; }
-    .rc-pill { display: inline-flex; padding: 7px 10px; border-radius: 999px; background: #f1edff; color: var(--primary); font-size: .78rem; font-weight: 850; }
-    .rc-empty { padding:34px 24px; text-align:center; }
-    .rc-empty-icon { width:54px; height:54px; border-radius:12px; display:inline-flex; align-items:center; justify-content:center; background:#f1edff; color:var(--primary); font-size:1.5rem; margin-bottom:12px; }
-    .rc-empty h3 { font-size:1.05rem; font-weight:900; margin:0 0 6px; }
-    .rc-empty p { color:#64748b; font-weight:700; margin:0 auto 16px; max-width:620px; }
+    .rc-warning { border:1px solid #fde68a; background:#fffbeb; color:#92400e; border-radius:14px; padding:12px 16px; font-weight:700; font-size:13px; margin-bottom:16px; }
+    .rc-risk { border:1px solid #fecaca; background:#fff7f7; color:#991b1b; border-radius:16px; padding:16px; margin-bottom:18px; }
+    .rc-risk-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:10px; }
+    .rc-risk-item { background:#ffffff; border:1px solid #fecaca; border-radius:10px; padding:10px 12px; }
+    .rc-pill { display:inline-flex; padding:5px 10px; border-radius:999px; background:#eef2ff; color:#4f46e5; font-size:11.5px; font-weight:800; }
+    .rc-empty { padding:38px 24px; text-align:center; }
+    .rc-empty-icon { width:54px; height:54px; border-radius:14px; display:inline-flex; align-items:center; justify-content:center; background:#eef2ff; color:#4f46e5; font-size:1.5rem; margin-bottom:12px; }
     .rc-example { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:18px; }
-    .rc-example span { border:1px solid #e2e8f0; border-radius:999px; padding:6px 10px; background:#f8fafc; color:#475569; font-weight:800; font-size:.8rem; }
-    .rc-btn { border-radius: 8px; font-weight: 800; }
-    .btn-gradient { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-weight:800; }
-    .btn-gradient:hover { color:#fff; transform:translateY(-1px); }
-    @media(max-width: 992px) { .rc-default-panel, .rc-risk-list { grid-template-columns:1fr; } }
-    @media(max-width: 768px) { .rc-hero { padding:18px; } .rc-hero .rc-actions, .rc-hero .btn, .rc-inline-form .form-select { width:100%; } }
+    .rc-example span { border:1px solid #e2e8f0; border-radius:999px; padding:5px 11px; background:#f8fafc; color:#475569; font-weight:700; font-size:12px; }
+    @media(max-width: 767.98px) { .rc-risk-list { grid-template-columns:1fr; } }
 </style>
 
-<main id="main" class="main rc-grade-main">
-<div class="rc-admin-page">
-    <section class="rc-hero">
-        <div class="rc-title-row">
-        <div class="flex-grow-1">
-            <h2>Report Card Grade Rules</h2>
-            <p>Manage default and academic-year-specific percentage ranges for {{ institute.name }}.</p>
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <section class="rc-hero-banner">
+        <div>
+            <div class="rc-hero-eyebrow">
+                <i class="bi bi-award"></i> Grading &amp; Classification
+                {% if academic_year %}
+                    <span class="rc-session-pill ms-1">Session: {{ academic_year.name }}{% if not academic_year.is_active %} (Inactive){% endif %}</span>
+                {% endif %}
+            </div>
+            <h1 class="rc-hero-title">Report Card Grade Rules</h1>
+            <p class="rc-hero-subtitle">Manage default and academic-year-specific percentage ranges for {{ institute.name }}.</p>
         </div>
-        <div class="rc-actions">
-            <a class="btn btn-gradient" href="{% url 'report_card_admin:grade_rule_create' %}"><i class="bi bi-plus-circle me-1"></i> New Rule</a>
-        </div>
+        <div class="rc-hero-actions">
+            <a class="btn btn-light btn-sm rc-btn" href="{% url 'report_card_admin:assessment_list' %}"><i class="bi bi-arrow-left"></i> Report Cards</a>
+            <a class="btn btn-warning btn-sm rc-btn" href="{% url 'report_card_admin:grade_rule_create' %}"><i class="bi bi-plus-circle"></i> New Rule</a>
         </div>
     </section>
 
     {% if messages %}
         {% for message in messages %}
-            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
         {% endfor %}
     {% endif %}
 
@@ -69,72 +47,131 @@
 
     {% if blank_grade_assessments %}
         <section class="rc-risk">
-            <h5><i class="bi bi-award me-1"></i> Assessments That May Generate Blank Grades</h5>
-            <div>These assessments do not have active grade rules available. Marks can still generate, but grade fields may remain blank.</div>
+            <h6 class="fw-bold mb-1"><i class="bi bi-award me-1"></i> Assessments That May Generate Blank Grades</h6>
+            <div class="small">These assessments do not have active grade rules available. Marks can still generate, but grade fields may remain blank.</div>
             <div class="rc-risk-list">
                 {% for assessment in blank_grade_assessments %}
                     <div class="rc-risk-item">
-                        <strong>{{ assessment.title }}</strong>
-                        <span>{{ assessment.batch_name_snapshot }} | {{ assessment.get_status_display }}</span>
+                        <strong class="d-block text-danger small">{{ assessment.title }}</strong>
+                        <span class="small text-muted">{{ assessment.batch_name_snapshot }} &middot; {{ assessment.get_status_display }}</span>
                     </div>
                 {% endfor %}
             </div>
         </section>
     {% endif %}
 
-    <section class="rc-default-panel">
-        <div class="rc-default-card">
-            <h5>Default Grade Rules</h5>
-            <p>Create default grade ranges for report-card result generation.</p>
-            <form class="rc-inline-form" method="post" action="{% url 'report_card_admin:grade_rule_create_defaults' %}">
-                {% csrf_token %}
-                <input type="hidden" name="scope" value="academic_year">
-                <input type="hidden" name="academic_year_id" value="{{ academic_year.pk }}">
-                <button class="btn btn-outline-primary rc-btn" type="submit" onclick="return confirm('Create default grade rules? Existing active rules will be protected.');"><i class="bi bi-calendar-plus me-1"></i> Create Default Rules</button>
-            </form>
+    <div class="rc-surface-card p-3 p-md-4 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h6 class="fw-bold text-dark mb-1"><i class="bi bi-stars text-primary me-1"></i>Default Grade Rules</h6>
+            <p class="small text-muted mb-0">Create default grade ranges for report-card result generation (protected against duplicating active rules).</p>
+        </div>
+        <form method="post" action="{% url 'report_card_admin:grade_rule_create_defaults' %}" id="rcCreateDefaultRulesForm">
+            {% csrf_token %}
+            <input type="hidden" name="scope" value="academic_year">
+            <input type="hidden" name="academic_year_id" value="{{ academic_year.pk }}">
+            <button class="btn btn-sm btn-outline-primary rc-btn" type="button" data-bs-toggle="modal" data-bs-target="#rcCreateDefaultRulesModal"><i class="bi bi-calendar-plus"></i> Create Default Rules</button>
+        </form>
+    </div>
+
+    <section class="rc-surface-card is-overflow-hidden">
+        <div class="table-responsive">
+            <table class="table rc-data-table rc-table-mobile-cards align-middle mb-0">
+                <thead><tr><th>Grade</th><th>Range</th><th>Remark</th><th>Order</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                <tbody>
+                    {% for rule in rules %}
+                        <tr>
+                            <td data-label="Grade"><strong class="text-dark">{{ rule.grade }}</strong></td>
+                            <td data-label="Range">{{ rule.min_percentage }}% &ndash; {{ rule.max_percentage }}%</td>
+                            <td data-label="Remark">{{ rule.remark|default:"-" }}</td>
+                            <td data-label="Order">{{ rule.display_order }}</td>
+                            <td data-label="Status"><span class="rc-pill">{{ rule.is_active|yesno:"Active,Inactive" }}</span></td>
+                            <td data-label="Actions" class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a class="btn btn-sm btn-outline-secondary rc-btn" href="{% url 'report_card_admin:grade_rule_update' rule.pk %}" title="Edit Rule"><i class="bi bi-pencil"></i></a>
+                                    <button class="btn btn-sm btn-outline-danger rc-btn" type="button" data-bs-toggle="modal" data-bs-target="#rcDeleteGradeRuleModal" data-delete-url="{% url 'report_card_admin:grade_rule_delete' rule.pk %}" data-rule-grade="{{ rule.grade }}" title="Delete Rule"><i class="bi bi-trash"></i></button>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6">
+                                <div class="rc-empty">
+                                    <div class="rc-empty-icon"><i class="bi bi-award"></i></div>
+                                    <h3 class="h5 fw-bold text-dark mb-2">No grade rules configured yet</h3>
+                                    <p class="text-muted mx-auto mb-3" style="max-width:560px;">Add percentage ranges so report-card results can automatically show grades such as A1, A2, B1, and C1 after generation.</p>
+                                    <div class="rc-example">
+                                        <span>90-100: A1</span>
+                                        <span>80-89.99: A2</span>
+                                        <span>70-79.99: B1</span>
+                                        <span>60-69.99: B2</span>
+                                    </div>
+                                    <form class="d-inline" method="post" action="{% url 'report_card_admin:grade_rule_create_defaults' %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="scope" value="academic_year">
+                                        <input type="hidden" name="academic_year_id" value="{{ academic_year.pk|default:'' }}">
+                                        <button class="btn rc-btn-gradient" type="submit"><i class="bi bi-stars me-1"></i> Create {{ default_rule_count }} Default Rules</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </section>
+</div>
 
-    <section class="rc-card table-responsive">
-        <table class="table rc-table align-middle">
-            <thead><tr><th>Grade</th><th>Range</th><th>Remark</th><th>Order</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
-            <tbody>
-                {% for rule in rules %}
-                    <tr>
-                        <td><strong>{{ rule.grade }}</strong></td>
-                        <td>{{ rule.min_percentage }}% - {{ rule.max_percentage }}%</td>
-                        <td>{{ rule.remark|default:"-" }}</td>
-                        <td>{{ rule.display_order }}</td>
-                        <td><span class="rc-pill">{{ rule.is_active|yesno:"Active,Inactive" }}</span></td>
-                        <td class="text-end">
-                            <a class="btn btn-sm btn-outline-secondary rc-btn" href="{% url 'report_card_admin:grade_rule_update' rule.pk %}"><i class="bi bi-pencil"></i></a>
-                            <form class="d-inline" method="post" action="{% url 'report_card_admin:grade_rule_delete' rule.pk %}" onsubmit="return confirm('Delete this grade rule?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger rc-btn" type="submit"><i class="bi bi-trash"></i></button></form>
-                        </td>
-                    </tr>
-                {% empty %}
-                    <tr>
-                        <td colspan="6">
-                            <div class="rc-empty">
-                                <div class="rc-empty-icon"><i class="bi bi-award"></i></div>
-                                <h3>No grade rules configured yet</h3>
-                                <p>Add percentage ranges so report-card results can automatically show grades such as A1, A2, B1, and C1 after generation.</p>
-                                <div class="rc-example">
-                                    <span>90-100: A1</span>
-                                    <span>80-89.99: A2</span>
-                                    <span>70-79.99: B1</span>
-                                    <span>60-69.99: B2</span>
-                                </div>
-                                <form class="d-inline" method="post" action="{% url 'report_card_admin:grade_rule_create_defaults' %}">
-                                    {% csrf_token %}
-                                    <button class="btn btn-gradient" type="submit"><i class="bi bi-stars me-1"></i> Create {{ default_rule_count }} Default Rules</button>
-                                </form>
-                            </div>
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </section>
+<div class="modal fade" id="rcCreateDefaultRulesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-0 text-white" style="background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);">
+                <h5 class="modal-title fw-bold"><i class="bi bi-stars me-2"></i>Create Default Grade Rules</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="mb-0 text-dark">Create default grade rules? Existing active rules will be protected.</p>
+            </div>
+            <div class="modal-footer border-0 bg-light px-4 py-3 d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary fw-bold px-4" onclick="document.getElementById('rcCreateDefaultRulesForm').submit();">Create Default Rules</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="rcDeleteGradeRuleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-0 text-white" style="background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%);">
+                <h5 class="modal-title fw-bold"><i class="bi bi-trash3-fill me-2"></i>Delete Grade Rule</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="rcDeleteGradeRuleForm" action="">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <p class="mb-0 text-dark">Delete grade rule <strong id="rcDeleteGradeRuleLabel"></strong>?</p>
+                </div>
+                <div class="modal-footer border-0 bg-light px-4 py-3 d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger fw-bold px-4">Delete Rule</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 </main>
+<script>
+    (function () {
+        const modal = document.getElementById("rcDeleteGradeRuleModal");
+        if (!modal) return;
+        modal.addEventListener("show.bs.modal", (event) => {
+            const trigger = event.relatedTarget;
+            if (!trigger) return;
+            const form = document.getElementById("rcDeleteGradeRuleForm");
+            const label = document.getElementById("rcDeleteGradeRuleLabel");
+            if (form) form.action = trigger.getAttribute("data-delete-url") || "";
+            if (label) label.textContent = trigger.getAttribute("data-rule-grade") || "";
+        });
+    })();
+</script>
 {% endblock content %}

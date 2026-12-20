@@ -4,91 +4,97 @@
 
 {% block content %}
 <style>
-    .rc-page { --primary:#6042c8; --dark:#442c9f; --border:#e5e7eb; --muted:#6b7280; --text:#111827; }
-    .rc-toolbar, .rc-card, .rc-stat { background:#fff; border:1px solid var(--border); border-radius:8px; box-shadow:0 12px 30px rgba(16,24,40,.06); }
-    .rc-toolbar { padding:22px; margin-bottom:18px; }
-    .rc-title { margin:0; font-size:1.55rem; font-weight:900; color:var(--text); }
-    .rc-subtitle { color:var(--muted); margin:6px 0 0; font-weight:700; }
-    .rc-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:18px; }
-    .rc-stat { padding:18px; border-top:4px solid var(--stat-color); }
-    .rc-stat-icon { width:42px; height:42px; border-radius:8px; background:var(--stat-soft); color:var(--stat-color); display:flex; align-items:center; justify-content:center; font-size:1.2rem; margin-bottom:12px; }
-    .rc-stat strong { display:block; font-size:1.7rem; line-height:1; font-weight:950; }
-    .rc-stat span { color:var(--muted); font-weight:750; font-size:.85rem; display:block; margin-top:8px; }
-    .rc-table { margin:0; }
-    .rc-table th { background:#f8fafc; font-size:.76rem; text-transform:uppercase; }
-    .rc-table td, .rc-table th { padding:13px 15px; vertical-align:middle; }
-    .rc-status-pill { display:inline-flex; align-items:center; justify-content:center; min-width:96px; padding:7px 10px; border-radius:999px; font-size:.78rem; font-weight:850; white-space:nowrap; }
+    .rc-status-pill { display:inline-flex; align-items:center; justify-content:center; min-width:96px; padding:5px 10px; border-radius:999px; font-size:11.5px; font-weight:800; white-space:nowrap; }
     .rc-status-completed { background:#dcfce7; color:#15803d; }
     .rc-status-progress { background:#dbeafe; color:#1d4ed8; }
     .rc-status-pending { background:#ffedd5; color:#c2410c; }
     .rc-status-not-started { background:#f1f5f9; color:#475569; }
     .rc-status-closed { background:#e5e7eb; color:#374151; }
-    .rc-status-help { display:block; margin-top:4px; color:var(--muted); font-size:.75rem; font-weight:700; }
-    .rc-btn { border-radius:8px; font-weight:800; }
-    .btn-gradient { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-weight:800; }
-    .btn-gradient:hover { color:#fff; transform:translateY(-1px); }
-    .rc-filter-strip { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
-    .rc-filter-chip { border:1px solid var(--border); color:#475569; background:#fff; border-radius:999px; padding:8px 12px; font-size:.85rem; font-weight:850; text-decoration:none; }
-    .rc-filter-chip.active { border-color:var(--primary); background:#f1edff; color:var(--dark); }
+    .rc-status-help { display:block; margin-top:4px; color:#64748b; font-size:11.5px; font-weight:700; }
     .rc-enter-btn { min-width:96px; }
-    @media(max-width: 992px) { .rc-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-    @media(max-width: 576px) { .rc-grid { grid-template-columns:1fr; } }
 </style>
-<main id="main" class="main rc-page">
-    <div class="pagetitle"><h1>Report Cards</h1><nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'report_card:assessment_list' %}">Report Cards</a></li><li class="breadcrumb-item active">{{ assessment.title }}</li></ol></nav></div>
-    {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}{% endif %}
-    <div class="rc-toolbar d-flex justify-content-between align-items-center gap-3 flex-wrap">
-    <div><h2 class="rc-title">{{ assessment.title }}</h2><p class="rc-subtitle">{{ assessment.batch_name_snapshot }} | {{ assessment.get_status_display }}</p></div>
-        <div class="d-flex gap-2 flex-wrap">
-            <a class="btn btn-outline-primary rc-btn" href="{% url 'report_card:assessment_structure' assessment.pk %}"><i class="bi bi-list-check me-1"></i> My Subjects</a>
-            <a class="btn btn-outline-success rc-btn" href="{% url 'report_card:completion_summary' assessment.pk %}"><i class="bi bi-clipboard-check me-1"></i> Completion</a>
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <div class="pagetitle mb-2">
+        <nav aria-label="breadcrumb"><ol class="breadcrumb mb-0 small"><li class="breadcrumb-item"><a href="{% url 'report_card:assessment_list' %}">Report Cards</a></li><li class="breadcrumb-item active">{{ assessment.title }}</li></ol></nav>
+    </div>
+
+    {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}{% endif %}
+
+    <div class="rc-hero-banner">
+        <div>
+            <div class="rc-hero-eyebrow">
+                <i class="bi bi-journal-bookmark"></i> Allocated Subjects
+                <span class="rc-session-pill ms-1">{{ assessment.batch_name_snapshot }}</span>
+            </div>
+            <h1 class="rc-hero-title">{{ assessment.title }}</h1>
+            <p class="rc-hero-subtitle">{{ assessment.batch_name_snapshot }} &middot; Status: <strong>{{ assessment.get_status_display }}</strong></p>
+        </div>
+        <div class="rc-hero-actions">
+            <a class="btn btn-light btn-sm rc-btn" href="{% url 'report_card:assessment_list' %}"><i class="bi bi-arrow-left"></i> Back</a>
+            <a class="btn btn-outline-light btn-sm rc-btn" href="{% url 'report_card:assessment_structure' assessment.pk %}"><i class="bi bi-list-check"></i> My Subjects</a>
+            <a class="btn btn-warning btn-sm rc-btn" href="{% url 'report_card:completion_summary' assessment.pk %}"><i class="bi bi-clipboard-check"></i> Completion</a>
         </div>
     </div>
-    <div class="rc-grid">
-        <div class="rc-stat" style="--stat-color:#6042c8; --stat-soft:#f1edff;"><div class="rc-stat-icon"><i class="bi bi-book"></i></div><strong>{{ subjects|length }}</strong><span>Subjects</span></div>
-        <div class="rc-stat" style="--stat-color:#2563eb; --stat-soft:#dbeafe;"><div class="rc-stat-icon"><i class="bi bi-people"></i></div><strong>{{ summary.student_count }}</strong><span>Students</span></div>
-        <div class="rc-stat" style="--stat-color:#dc2626; --stat-soft:#fee2e2;"><div class="rc-stat-icon"><i class="bi bi-exclamation-circle"></i></div><strong>{{ summary.missing_mark_count }}</strong><span>Missing Marks</span></div>
-        <div class="rc-stat" style="--stat-color:#16a34a; --stat-soft:#dcfce7;"><div class="rc-stat-icon"><i class="bi bi-person-check"></i></div><strong>{{ summary.subject_count }}</strong><span>My Subjects</span></div>
+
+    <div class="rc-kpi-row">
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">Subjects</div><div class="rc-kpi-val">{{ subjects|length }}</div></div><div class="rc-kpi-icon" style="background:#eef2ff; color:#4f46e5;"><i class="bi bi-book"></i></div></div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">Students</div><div class="rc-kpi-val text-primary">{{ summary.student_count }}</div></div><div class="rc-kpi-icon" style="background:#dbeafe; color:#2563eb;"><i class="bi bi-people"></i></div></div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">Missing Marks</div><div class="rc-kpi-val text-danger">{{ summary.missing_mark_count }}</div></div><div class="rc-kpi-icon" style="background:#fee2e2; color:#dc2626;"><i class="bi bi-exclamation-circle"></i></div></div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">My Subjects</div><div class="rc-kpi-val text-success">{{ summary.subject_count }}</div></div><div class="rc-kpi-icon" style="background:#dcfce7; color:#16a34a;"><i class="bi bi-person-check"></i></div></div>
+        </div>
     </div>
-    <div class="rc-filter-strip">
-        <a class="rc-filter-chip {% if not mark_status_filter %}active{% endif %}" href="{% url 'report_card:assessment_detail' assessment.pk %}">All {{ mark_status_counts.ALL }}</a>
-        <a class="rc-filter-chip {% if mark_status_filter == 'PENDING' %}active{% endif %}" href="?mark_status=PENDING">Pending {{ mark_status_counts.NOT_STARTED|add:mark_status_counts.IN_PROGRESS }}</a>
-        <a class="rc-filter-chip {% if mark_status_filter == 'NOT_STARTED' %}active{% endif %}" href="?mark_status=NOT_STARTED">Not Started {{ mark_status_counts.NOT_STARTED }}</a>
-        <a class="rc-filter-chip {% if mark_status_filter == 'IN_PROGRESS' %}active{% endif %}" href="?mark_status=IN_PROGRESS">In Progress {{ mark_status_counts.IN_PROGRESS }}</a>
-        <a class="rc-filter-chip {% if mark_status_filter == 'COMPLETE' %}active{% endif %}" href="?mark_status=COMPLETE">Complete {{ mark_status_counts.COMPLETE }}</a>
-        <a class="rc-filter-chip {% if mark_status_filter == 'CLOSED' %}active{% endif %}" href="?mark_status=CLOSED">Closed {{ mark_status_counts.CLOSED }}</a>
+
+    <div class="rc-chip-strip">
+        <a class="rc-filter-chip-btn {% if not mark_status_filter %}is-active{% endif %}" href="{% url 'report_card:assessment_detail' assessment.pk %}">All {{ mark_status_counts.ALL }}</a>
+        <a class="rc-filter-chip-btn {% if mark_status_filter == 'PENDING' %}is-active{% endif %}" href="?mark_status=PENDING">Pending {{ mark_status_counts.NOT_STARTED|add:mark_status_counts.IN_PROGRESS }}</a>
+        <a class="rc-filter-chip-btn {% if mark_status_filter == 'NOT_STARTED' %}is-active{% endif %}" href="?mark_status=NOT_STARTED">Not Started {{ mark_status_counts.NOT_STARTED }}</a>
+        <a class="rc-filter-chip-btn {% if mark_status_filter == 'IN_PROGRESS' %}is-active{% endif %}" href="?mark_status=IN_PROGRESS">In Progress {{ mark_status_counts.IN_PROGRESS }}</a>
+        <a class="rc-filter-chip-btn {% if mark_status_filter == 'COMPLETE' %}is-active{% endif %}" href="?mark_status=COMPLETE">Complete {{ mark_status_counts.COMPLETE }}</a>
+        <a class="rc-filter-chip-btn {% if mark_status_filter == 'CLOSED' %}is-active{% endif %}" href="?mark_status=CLOSED">Closed {{ mark_status_counts.CLOSED }}</a>
     </div>
-    <div class="rc-card table-responsive">
-        <table class="table rc-table">
-            <thead><tr><th>Subject</th><th>Max</th><th>Passing</th><th>Weightage</th><th>Optional</th><th>In Total</th><th>Status</th><th class="text-end">Marks</th></tr></thead>
-            <tbody>
-                {% for subject in subjects %}
-                    <tr>
-                        <td><strong>{{ subject.subject_name_snapshot }}</strong></td>
-                        <td>{{ subject.max_marks }}</td>
-                        <td>{{ subject.passing_marks }}</td>
-                        <td>{{ subject.weightage }}</td>
-                        <td>{{ subject.is_optional|yesno:"Yes,No" }}</td>
-                        <td>{{ subject.include_in_total|yesno:"Yes,No" }}</td>
-                        <td>
-                            <span class="rc-status-pill {% if subject.marks_status == 'COMPLETE' %}rc-status-completed{% elif subject.marks_status == 'IN_PROGRESS' %}rc-status-progress{% elif subject.marks_status == 'CLOSED' %}rc-status-closed{% else %}rc-status-not-started{% endif %}">
-                                {{ subject.marks_status_label }}
-                            </span>
-                            <span class="rc-status-help">{{ subject.marks_entered_count }} / {{ subject.marks_expected_count }} entered</span>
-                        </td>
-                        <td class="text-end">
-                            {% if subject.can_enter_marks %}
-                                <a class="btn btn-sm btn-primary rc-btn rc-enter-btn" href="{% url 'report_card:marks_entry' assessment.pk subject.pk %}"><i class="bi bi-pencil-square me-1"></i> Enter</a>
-                            {% else %}
-                                <button class="btn btn-sm btn-light border rc-btn rc-enter-btn" type="button" disabled><i class="bi bi-lock me-1"></i> Closed</button>
-                            {% endif %}
-                        </td>
-                    </tr>
-                {% empty %}
-                    <tr><td colspan="8" class="text-center text-muted p-4">No subjects configured.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+
+    <div class="rc-surface-card is-overflow-hidden">
+        <div class="table-responsive">
+            <table class="table rc-data-table rc-table-mobile-cards align-middle mb-0">
+                <thead><tr><th>Subject</th><th>Max</th><th>Passing</th><th>Weightage</th><th>Optional</th><th>In Total</th><th>Status</th><th class="text-end">Marks</th></tr></thead>
+                <tbody>
+                    {% for subject in subjects %}
+                        <tr>
+                            <td data-label="Subject"><strong>{{ subject.subject_name_snapshot }}</strong></td>
+                            <td data-label="Max">{{ subject.max_marks }}</td>
+                            <td data-label="Passing">{{ subject.passing_marks }}</td>
+                            <td data-label="Weightage">{{ subject.weightage }}</td>
+                            <td data-label="Optional">{{ subject.is_optional|yesno:"Yes,No" }}</td>
+                            <td data-label="In Total">{{ subject.include_in_total|yesno:"Yes,No" }}</td>
+                            <td data-label="Status">
+                                <span class="rc-status-pill {% if subject.marks_status == 'COMPLETE' %}rc-status-completed{% elif subject.marks_status == 'IN_PROGRESS' %}rc-status-progress{% elif subject.marks_status == 'CLOSED' %}rc-status-closed{% else %}rc-status-not-started{% endif %}">
+                                    {{ subject.marks_status_label }}
+                                </span>
+                                <span class="rc-status-help">{{ subject.marks_entered_count }} / {{ subject.marks_expected_count }} entered</span>
+                            </td>
+                            <td data-label="Marks" class="text-end">
+                                {% if subject.can_enter_marks %}
+                                    <a class="btn btn-sm btn-primary rc-btn rc-enter-btn" href="{% url 'report_card:marks_entry' assessment.pk subject.pk %}"><i class="bi bi-pencil-square"></i> Enter</a>
+                                {% else %}
+                                    <button class="btn btn-sm btn-light border rc-btn rc-enter-btn" type="button" disabled><i class="bi bi-lock"></i> Closed</button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="8" class="text-center text-muted p-4">No subjects configured.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
+</div>
 </main>
 {% endblock content %}

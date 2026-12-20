@@ -4,79 +4,73 @@
 
 {% block content %}
 <style>
-    .report-card-form-page { --primary:#6042c8; --dark:#442c9f; --light:#f5f3ff; --border:#ddd6fe; --text:#111827; --muted:#6b7280; }
-    .form-container { max-width:880px; margin:0 auto; background:#fff; border-radius:18px; box-shadow:0 20px 60px rgba(16,24,40,.12); overflow:hidden; }
-    .form-header { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; padding:28px 36px; }
-    .form-header h1 { font-weight:850; margin:0 0 6px; color:#fff; }
-    .form-header p { opacity:.9; margin:0; font-weight:650; }
-    .form-body { padding:34px; }
-    .form-section { background:var(--light); border-radius:14px; padding:22px; margin-bottom:26px; border-left:5px solid var(--primary); }
-    .section-title { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
-    .section-title-icon { width:46px; height:46px; background:linear-gradient(135deg,var(--primary),var(--dark)); border-radius:12px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:1.25rem; flex:0 0 auto; }
-    .section-title h3 { margin:0; font-weight:850; color:var(--text); }
-    .section-title p { margin:4px 0 0; color:var(--muted); }
-    .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:20px; }
-    .form-label { font-weight:750; color:var(--text); margin-bottom:9px; display:flex; gap:8px; align-items:center; }
-    .form-label i { color:var(--primary); }
-    .form-control, .form-select { border:2px solid var(--border); border-radius:10px; padding:12px 14px; min-height:52px; }
-    .form-control:focus, .form-select:focus { border-color:var(--primary); box-shadow:0 0 0 .2rem rgba(96,66,200,.15); }
-    .field-help { display:block; margin-top:6px; color:var(--muted); font-size:.84rem; font-weight:650; }
-    .field-error { margin-top:6px; color:#dc2626; font-size:.82rem; font-weight:750; }
-    .form-error { border:1px solid #fecaca; background:#fef2f2; color:#b91c1c; border-radius:10px; padding:12px 14px; font-weight:750; margin-bottom:18px; }
-    .form-actions { background:#fff; padding-top:24px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:18px; }
-    .form-actions .btn { padding:11px 22px; border-radius:10px; font-weight:750; display:inline-flex; align-items:center; gap:8px; }
-    .btn-primary-gradient { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:none; }
-    .btn-primary-gradient:hover { color:#fff; transform:translateY(-1px); }
-    .btn-secondary-soft { background:#fff; color:var(--muted); border:2px solid var(--border); }
-    @media(max-width: 768px) {
-        .form-header, .form-body { padding:22px 16px; }
-        .form-actions { flex-direction:column; align-items:stretch; }
-        .form-actions .btn { width:100%; justify-content:center; }
+    .form-section { background:#f8fafc; border-radius:16px; padding:20px; margin-bottom:22px; border:1px solid #e2e8f0; border-left:4px solid #4f46e5; }
+    .section-title { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+    .section-title-icon { width:42px; height:42px; background:linear-gradient(135deg,#4338ca,#6d28d9); border-radius:12px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:1.15rem; flex:0 0 auto; }
+    .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+    .field-help { display:block; margin-top:5px; color:#64748b; font-size:12px; font-weight:600; }
+    .field-error { margin-top:6px; color:#dc2626; font-size:12.5px; font-weight:700; }
+    .form-actions { padding-top:18px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; }
+    @media(max-width: 767.98px) {
+        .form-actions, .form-actions-btns { width:100%; flex-direction:column-reverse; align-items:stretch !important; }
+        .form-actions-btns .btn { width:100%; justify-content:center; }
     }
 </style>
-<main id="main" class="main report-card-form-page">
-    <div class="pagetitle">
-        <h1>Report Cards</h1>
-        <nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'report_card:assessment_list' %}">Report Cards</a></li><li class="breadcrumb-item active">{{ page_title }}</li></ol></nav>
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <div class="pagetitle mb-2">
+        <nav aria-label="breadcrumb"><ol class="breadcrumb mb-0 small"><li class="breadcrumb-item"><a href="{% url 'report_card:assessment_list' %}">Report Cards</a></li><li class="breadcrumb-item active">{{ page_title }}</li></ol></nav>
     </div>
-    <div class="form-container">
-        <div class="form-header">
-            <h1><i class="bi bi-clipboard-check me-2"></i>{{ page_title }}</h1>
-            <p>Set report-card assessment details.</p>
+
+    <div class="rc-hero-banner">
+        <div>
+            <div class="rc-hero-eyebrow"><i class="bi bi-clipboard-check"></i> Report Card Setup</div>
+            <h1 class="rc-hero-title">{{ page_title }}</h1>
+            <p class="rc-hero-subtitle">Set report-card assessment details, assigned class/division, and result schedule.</p>
         </div>
-        <form method="post" class="form-body">
+        <div class="rc-hero-actions">
+            {% if assessment %}
+                <a class="btn btn-light btn-sm rc-btn" href="{% url 'report_card:assessment_detail' assessment.pk %}"><i class="bi bi-arrow-left"></i> Back</a>
+            {% else %}
+                <a class="btn btn-light btn-sm rc-btn" href="{% url 'report_card:assessment_list' %}"><i class="bi bi-arrow-left"></i> Back</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="rc-surface-card rc-form-shell">
+        <form method="post" class="p-3 p-md-4">
             {% csrf_token %}
-            {% if form.non_field_errors %}<div class="form-error"><i class="bi bi-exclamation-triangle me-1"></i>{{ form.non_field_errors|striptags }}</div>{% endif %}
+            {% if form.non_field_errors %}<div class="alert alert-danger rounded-3"><i class="bi bi-exclamation-triangle me-1"></i>{{ form.non_field_errors|striptags }}</div>{% endif %}
 
             <div class="form-section">
                 <div class="section-title">
                     <div class="section-title-icon"><i class="bi bi-journal-text"></i></div>
                     <div>
-                        <h3>Assessment Information</h3>
-                        <p>Choose the assigned class and result schedule.</p>
+                        <h6 class="mb-0 fw-bold text-dark">Assessment Information</h6>
+                        <small class="text-muted">Choose the assigned class and result schedule.</small>
                     </div>
                 </div>
                 <div class="form-grid">
                     {{ form.academic_year }}
                     <div>
-                        <label class="form-label" for="{{ form.batch.id_for_label }}"><i class="bi bi-collection"></i> {{ form.batch.label }}</label>
+                        <label class="form-label fw-semibold small text-dark" for="{{ form.batch.id_for_label }}"><i class="bi bi-collection text-primary me-1"></i> {{ form.batch.label }}</label>
                         {{ form.batch }}
                         <small class="field-help">Select the class/division for this report-card assessment.</small>
                         {% if form.batch.errors %}<div class="field-error">{{ form.batch.errors|striptags }}</div>{% endif %}
                     </div>
                     <div style="grid-column:1 / -1;">
-                        <label class="form-label" for="{{ form.title.id_for_label }}"><i class="bi bi-card-heading"></i> {{ form.title.label }}</label>
+                        <label class="form-label fw-semibold small text-dark" for="{{ form.title.id_for_label }}"><i class="bi bi-card-heading text-primary me-1"></i> {{ form.title.label }}</label>
                         {{ form.title }}
                         {% if form.title.errors %}<div class="field-error">{{ form.title.errors|striptags }}</div>{% endif %}
                     </div>
                     <div>
-                        <label class="form-label" for="{{ form.assessment_date.id_for_label }}"><i class="bi bi-calendar-check"></i> {{ form.assessment_date.label }}</label>
+                        <label class="form-label fw-semibold small text-dark" for="{{ form.assessment_date.id_for_label }}"><i class="bi bi-calendar-check text-primary me-1"></i> {{ form.assessment_date.label }}</label>
                         {{ form.assessment_date }}
                         <small class="field-help">The date on which this assessment was conducted.</small>
                         {% if form.assessment_date.errors %}<div class="field-error">{{ form.assessment_date.errors|striptags }}</div>{% endif %}
                     </div>
                     <div>
-                        <label class="form-label" for="{{ form.result_date.id_for_label }}"><i class="bi bi-calendar2-check"></i> {{ form.result_date.label }}</label>
+                        <label class="form-label fw-semibold small text-dark" for="{{ form.result_date.id_for_label }}"><i class="bi bi-calendar2-check text-primary me-1"></i> {{ form.result_date.label }}</label>
                         {{ form.result_date }}
                         <small class="field-help">The date that should appear on generated report cards.</small>
                         {% if form.result_date.errors %}<div class="field-error">{{ form.result_date.errors|striptags }}</div>{% endif %}
@@ -85,19 +79,16 @@
             </div>
 
             <div class="form-actions">
-                <div class="text-muted"><i class="bi bi-info-circle me-1"></i> Add subjects after saving this assessment.</div>
-                <div class="d-flex gap-3">
-                {% if assessment %}
-                    <a class="btn btn-secondary-soft" href="{% url 'report_card:assessment_detail' assessment.pk %}"><i class="bi bi-x-circle"></i> Cancel</a>
-                {% else %}
-                    <a class="btn btn-secondary-soft" href="{% url 'report_card:assessment_list' %}"><i class="bi bi-x-circle"></i> Cancel</a>
-                {% endif %}
-                <button class="btn btn-primary-gradient" type="submit"><i class="bi bi-check-circle"></i> Save</button>
+                <div class="small text-muted"><i class="bi bi-info-circle text-primary me-1"></i> Add subjects after saving this assessment.</div>
+                <div class="d-flex gap-2 form-actions-btns">
+                    {% if assessment %}
+                        <a class="btn btn-light border rc-btn" href="{% url 'report_card:assessment_detail' assessment.pk %}"><i class="bi bi-x-circle"></i> Cancel</a>
+                    {% else %}
+                        <a class="btn btn-light border rc-btn" href="{% url 'report_card:assessment_list' %}"><i class="bi bi-x-circle"></i> Cancel</a>
+                    {% endif %}
+                    <button class="btn rc-btn-gradient px-4" type="submit"><i class="bi bi-check-circle"></i> Save</button>
                 </div>
             </div>
-            {% comment %}
-                Keep unexpected future fields renderable without changing backend behavior.
-            {% endcomment %}
             <div class="d-none">
                 {% for field in form %}
                     {% if field.name != "academic_year" and field.name != "batch" and field.name != "title" and field.name != "assessment_date" and field.name != "result_date" %}
@@ -107,5 +98,6 @@
             </div>
         </form>
     </div>
+</div>
 </main>
 {% endblock content %}

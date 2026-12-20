@@ -1,0 +1,154 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ title }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.3/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{% static 'css/ucm-form-modal.css' %}?v=20261213-13">
+</head>
+
+<body class="ucm-modal-page" data-ucm-page-backdrop>
+<div class="ucm-modal-dialog is-lg" style="max-width: min(1040px, 96vw);" data-ucm-page-dialog data-ucm-theme="violet">
+    <div class="ucm-modal-root" data-ucm-modal-root>
+        <div class="ucm-modal-head">
+            <div class="ucm-modal-head-copy">
+                <div class="ucm-modal-title-row">
+                    <span class="ucm-modal-badge" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+                    <h3 class="ucm-modal-title">{{ title }}</h3>
+                </div>
+                {% if subtitle %}<p class="ucm-modal-subtitle">{{ subtitle }}</p>{% endif %}
+            </div>
+            <a href="{% url 'institute_admin:user_list' %}?tab=roles" class="ucm-modal-close" aria-label="Close" title="Close">&#10005;</a>
+        </div>
+
+        <form method="POST" class="ucm-modal-form" novalidate>
+            {% csrf_token %}
+            {% if cloned_from %}
+                <input type="hidden" name="clone_from_id" value="{{ cloned_from.pk }}">
+            {% endif %}
+
+            <div class="ucm-modal-body" data-ucm-modal-scroll>
+                {% if form.non_field_errors %}
+                    <div class="ucm-modal-alert-error">
+                        <i class="bi bi-exclamation-circle-fill"></i>
+                        <span>{{ form.non_field_errors|join:", " }}</span>
+                    </div>
+                {% endif %}
+
+                {% if cloned_from %}
+                    <div class="alert alert-info py-2 px-3 rounded-3 small fw-semibold mb-3">
+                        <i class="bi bi-copy me-1"></i>
+                        Cloning template <strong>{{ cloned_from.name }}</strong>. Enter a unique role name and refine features below.
+                    </div>
+                {% elif role and assigned_count %}
+                    <div class="alert alert-primary py-2 px-3 rounded-3 small fw-semibold mb-3">
+                        <i class="bi bi-people-fill me-1"></i>
+                        <strong>{{ assigned_count }}</strong> user(s) currently reference this template. Non-overridden users automatically inherit updated permissions on save.
+                    </div>
+                {% endif %}
+
+                <div class="ucm-form-grid mb-3">
+                    <div class="ucm-field-group">
+                        <label class="ucm-field-label" for="{{ form.name.id_for_label }}">Role Name<span class="ucm-req">*</span></label>
+                        {{ form.name }}{{ form.name.errors }}
+                    </div>
+                    <div class="ucm-field-group">
+                        <label class="ucm-status-card h-100" for="{{ form.is_active.id_for_label }}">
+                            <div>
+                                <div class="ucm-status-title">Active Role Template</div>
+                                <div class="ucm-status-hint">Inactive roles cannot grant inherited permissions.</div>
+                            </div>
+                            <div class="form-check form-switch m-0">{{ form.is_active }}</div>
+                        </label>
+                        {{ form.is_active.errors }}
+                    </div>
+                    <div class="ucm-field-group ucm-col-full">
+                        <label class="ucm-field-label" for="{{ form.description.id_for_label }}">Description</label>
+                        {{ form.description }}{{ form.description.errors }}
+                    </div>
+                </div>
+
+                <label class="ucm-field-label mb-2">
+                    <i class="bi bi-grid-3x3-gap me-1"></i> Granular Feature Permissions
+                </label>
+                {{ form.features.errors }}
+                {% include "institute_admin/partials/_feature_matrix.html" with field_name="features" %}
+            </div>
+
+            <div class="ucm-modal-foot">
+                <a href="{% url 'institute_admin:user_list' %}?tab=roles" class="ucm-btn-cancel ucm-modal-cancel">Cancel</a>
+                <button type="submit" class="ucm-btn-submit">{{ button_text }}</button>
+            </div>
+        </form>
+        <script data-ucm-modal-script>
+            (function () {
+                const matrix = document.getElementById("ucmFeatureMatrix");
+                if (!matrix || matrix.dataset.ucmBound === "1") return;
+                matrix.dataset.ucmBound = "1";
+
+                const checkboxes = Array.from(matrix.querySelectorAll(".ucm-feature-checkbox"));
+                const countEl = document.getElementById("ucmPermSelectedCount");
+                const filterInput = document.getElementById("ucmPermFilterInput");
+
+                function updateVisuals() {
+                    let selected = 0;
+                    checkboxes.forEach(function (cb) {
+                        const label = cb.closest("[data-perm-item]");
+                        if (label) label.classList.toggle("is-checked", cb.checked);
+                        if (cb.checked) selected += 1;
+                    });
+                    if (countEl) countEl.textContent = String(selected);
+                }
+
+                checkboxes.forEach(function (cb) {
+                    cb.addEventListener("change", updateVisuals);
+                });
+
+                document.getElementById("ucmPermSelectAllBtn")?.addEventListener("click", function () {
+                    checkboxes.forEach(function (cb) {
+                        const card = cb.closest("[data-perm-item]");
+                        if (!card || card.style.display !== "none") cb.checked = true;
+                    });
+                    updateVisuals();
+                });
+
+                document.getElementById("ucmPermClearAllBtn")?.addEventListener("click", function () {
+                    checkboxes.forEach(function (cb) { cb.checked = false; });
+                    updateVisuals();
+                });
+
+                matrix.querySelectorAll(".ucm-toggle-group-btn").forEach(function (btn) {
+                    btn.addEventListener("click", function () {
+                        const groupKey = btn.dataset.groupTarget;
+                        const groupBoxes = checkboxes.filter(function (cb) { return cb.dataset.group === groupKey; });
+                        const allChecked = groupBoxes.every(function (cb) { return cb.checked; });
+                        groupBoxes.forEach(function (cb) { cb.checked = !allChecked; });
+                        updateVisuals();
+                    });
+                });
+
+                filterInput?.addEventListener("input", function () {
+                    const q = (filterInput.value || "").trim().toLowerCase();
+                    matrix.querySelectorAll("[data-group-card]").forEach(function (card) {
+                        let anyVisible = false;
+                        card.querySelectorAll("[data-perm-item]").forEach(function (item) {
+                            const match = !q || (item.dataset.search || "").includes(q);
+                            item.style.display = match ? "" : "none";
+                            if (match) anyVisible = true;
+                        });
+                        card.style.display = anyVisible ? "" : "none";
+                    });
+                });
+
+                updateVisuals();
+            })();
+        </script>
+    </div>
+</div>
+
+<script src="/static/js/form-submit-lock.js"></script>
+</body>
+</html>

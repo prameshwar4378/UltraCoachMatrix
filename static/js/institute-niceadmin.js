@@ -38,13 +38,141 @@
         }
 
         /**
-         * Sidebar toggle
+         * Sidebar toggle + desktop icon-rail persistence + mobile drawer backdrop
          */
+        const DESKTOP_BP = 1200;
+        const RAIL_STORAGE_KEY = "ultramatrix.sidebar.railCollapsed";
+
+        const isDesktopViewport = () => window.innerWidth >= DESKTOP_BP;
+
+        const readRailPref = () => {
+            try {
+                return localStorage.getItem(RAIL_STORAGE_KEY) === "true";
+            } catch (err) {
+                return false;
+            }
+        };
+
+        const writeRailPref = (collapsed) => {
+            try {
+                localStorage.setItem(RAIL_STORAGE_KEY, collapsed ? "true" : "false");
+            } catch (err) {}
+        };
+
+        const syncToggleButtons = () => {
+            const collapsed = document.body.classList.contains("toggle-sidebar");
+            const desktop = isDesktopViewport();
+            const isRail = desktop && collapsed;
+            const isMobileOpen = !desktop && collapsed;
+
+            select(".toggle-sidebar-btn", true).forEach((btn) => {
+                const hint = desktop
+                    ? (isRail ? "Expand navigation menu" : "Collapse menu to icons")
+                    : (isMobileOpen ? "Close navigation menu" : "Open navigation menu");
+                btn.setAttribute("aria-expanded", (!collapsed || isMobileOpen) ? "true" : "false");
+                btn.setAttribute("aria-label", hint);
+                btn.setAttribute("data-ucm-hint", hint);
+
+                const icon = btn.tagName === "I" ? btn : btn.querySelector("i");
+                if (icon) {
+                    icon.className = desktop
+                        ? (isRail ? "bi bi-layout-sidebar" : "bi bi-layout-sidebar-inset")
+                        : (isMobileOpen ? "bi bi-x-lg" : "bi bi-list");
+                }
+            });
+
+            const railBtn = select("#ucmSidebarRailToggle");
+            if (railBtn) {
+                const railHint = desktop
+                    ? (isRail ? "Expand navigation menu" : "Collapse to icon-only menu")
+                    : "Close navigation menu";
+                railBtn.setAttribute("aria-expanded", isRail ? "false" : "true");
+                railBtn.setAttribute("aria-label", railHint);
+                railBtn.setAttribute("data-ucm-hint", railHint);
+
+                const railIcon = railBtn.querySelector("i");
+                if (railIcon) {
+                    railIcon.className = desktop
+                        ? (isRail ? "bi bi-chevron-double-right" : "bi bi-chevron-double-left")
+                        : "bi bi-x-lg";
+                }
+            }
+
+            const backdrop = select("#ucmSidebarBackdrop");
+            if (backdrop) {
+                backdrop.classList.toggle("is-visible", isMobileOpen);
+            }
+        };
+
+        const setSidebarCollapsed = (collapsed, { persistDesktop = true } = {}) => {
+            document.body.classList.toggle("toggle-sidebar", collapsed);
+            if (persistDesktop && isDesktopViewport()) {
+                writeRailPref(collapsed);
+            }
+            syncToggleButtons();
+            document.dispatchEvent(new CustomEvent("ucm:sidebar-toggled", {
+                detail: {
+                    collapsed: collapsed,
+                    isDesktopRail: isDesktopViewport() && collapsed
+                }
+            }));
+        };
+
+        const toggleSidebar = (forceState) => {
+            const next = typeof forceState === "boolean"
+                ? forceState
+                : !document.body.classList.contains("toggle-sidebar");
+            setSidebarCollapsed(next);
+        };
+
+        window.ucmSetSidebarCollapsed = setSidebarCollapsed;
+        window.ucmToggleSidebar = toggleSidebar;
+        window.ucmSyncSidebarToggleUI = syncToggleButtons;
+
+        // Restore desktop rail preference on load without keeping mobile drawer open
+        if (isDesktopViewport()) {
+            document.body.classList.toggle("toggle-sidebar", readRailPref());
+        } else {
+            document.body.classList.remove("toggle-sidebar");
+        }
+        syncToggleButtons();
+
         if (select('.toggle-sidebar-btn')) {
             on('click', '.toggle-sidebar-btn', function (e) {
-                select('body').classList.toggle('toggle-sidebar')
-            })
+                e.preventDefault();
+                toggleSidebar();
+            }, true);
         }
+
+        if (select('#ucmSidebarRailToggle')) {
+            on('click', '#ucmSidebarRailToggle', function (e) {
+                e.preventDefault();
+                toggleSidebar();
+            });
+        }
+
+        if (select('#ucmSidebarBackdrop')) {
+            on('click', '#ucmSidebarBackdrop', function () {
+                if (!isDesktopViewport()) {
+                    setSidebarCollapsed(false, { persistDesktop: false });
+                }
+            });
+        }
+
+        let lastDesktopState = isDesktopViewport();
+        window.addEventListener("resize", function () {
+            const nowDesktop = isDesktopViewport();
+            if (nowDesktop !== lastDesktopState) {
+                lastDesktopState = nowDesktop;
+                if (nowDesktop) {
+                    setSidebarCollapsed(readRailPref(), { persistDesktop: false });
+                } else {
+                    setSidebarCollapsed(false, { persistDesktop: false });
+                }
+            } else {
+                syncToggleButtons();
+            }
+        });
 
         /**
          * Search bar toggle

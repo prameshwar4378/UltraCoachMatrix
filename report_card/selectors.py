@@ -11,7 +11,10 @@ from .models import (
     ReportCardAssessment,
     ReportCardAssessmentSubject,
     ReportCardAssessmentSubjectComponent,
+    ReportCardClassBlueprint,
     ReportCardComponentMarkEntry,
+    ReportCardExamGroup,
+    ReportCardGradeRule,
     ReportCardMarkEntry,
     ReportCardStudentResult,
     ReportCardTeacherSubjectAllocation,
@@ -19,21 +22,29 @@ from .models import (
 
 
 def get_teacher_institute(user):
+    cached = getattr(user, "_report_card_teacher_institute", _MISSING_INST)
+    if cached is not _MISSING_INST:
+        return cached
     teacher_profile = getattr(user, "teacher_profile", None)
     if teacher_profile and teacher_profile.institute_id:
-        return teacher_profile.institute
-    assigned_batch = (
-        Batch.objects.filter(teachers=user, is_active=True)
-        .select_related("institute")
-        .order_by("pk")
-        .first()
-    )
-    if assigned_batch:
-        return assigned_batch.institute
-    profile = getattr(user, "profile", None)
-    if not profile or not profile.institute_id:
-        return None
-    return profile.institute
+        result = teacher_profile.institute
+    else:
+        assigned_batch = (
+            Batch.objects.filter(teachers=user, is_active=True)
+            .select_related("institute")
+            .order_by("pk")
+            .first()
+        )
+        if assigned_batch:
+            result = assigned_batch.institute
+        else:
+            profile = getattr(user, "profile", None)
+            result = profile.institute if (profile and profile.institute_id) else None
+    try:
+        user._report_card_teacher_institute = result
+    except AttributeError:
+        pass
+    return result
 
 
 def get_active_academic_year_for_institute(institute):
@@ -64,12 +75,34 @@ def get_selected_academic_year(request):
     return academic_year
 
 
+_MISSING_INST = object()
+
+
 def get_active_academic_year_for_request(request, institute=None):
     institute = institute or get_teacher_institute(request.user)
+    cached = getattr(request, "_report_card_active_academic_year", None)
+    if cached and (not institute or cached.institute_id == institute.pk):
+        return cached
     academic_year = get_active_academic_year_for_institute(institute)
     if academic_year:
         request._report_card_active_academic_year = academic_year
     return academic_year
+
+
+def get_admin_academic_year_for_request(request, institute=None):
+    """Resolve the session switcher academic year for institute admin views (supports inactive session switch)."""
+    institute = institute or get_teacher_institute(request.user)
+    if not institute:
+        return None
+    cached_year = getattr(request, "_selected_academic_year", None)
+    if cached_year and cached_year.institute_id == institute.pk:
+        return cached_year
+    session_year_id = request.session.get("academic_year_id")
+    if session_year_id:
+        selected = AcademicYear.objects.filter(pk=session_year_id, institute=institute).first()
+        if selected:
+            return selected
+    return get_active_academic_year_for_institute(institute)
 
 
 def get_teacher_assigned_batches(user, academic_year=None):
@@ -363,23 +396,28 @@ def get_completion_summary(assessment, assessment_subjects=None):
     )
     entered_by_subject = {}
     absent_by_subject = {}
-    for entry in mark_entries.only("assessment_subject_id", "academic_session_id", "is_absent", "marks_obtained"):
-        if entry.is_absent or entry.marks_obtained is not None:
-            entered_by_subject.setdefault(entry.assessment_subject_id, set()).add(entry.academic_session_id)
-        if entry.is_absent:
-            absent_by_subject[entry.assessment_subject_id] = absent_by_subject.get(entry.assessment_subject_id, 0) + 1
-    component_entered_by_subject = {}
-    component_absent_by_subject = {}
-    for entry in component_entries.only(
-        "component__assessment_subject_id",
+    for subject_id, session_id, is_absent, marks_obtained in mark_entries.values_list(
+        "assessment_subject_id",
         "academic_session_id",
         "is_absent",
         "marks_obtained",
     ):
-        subject_id = entry.component.assessment_subject_id
-        if entry.is_absent or entry.marks_obtained is not None:
-            component_entered_by_subject.setdefault(subject_id, set()).add((entry.academic_session_id, entry.component_id))
-        if entry.is_absent:
+        if is_absent or marks_obtained is not None:
+            entered_by_subject.setdefault(subject_id, set()).add(session_id)
+        if is_absent:
+            absent_by_subject[subject_id] = absent_by_subject.get(subject_id, 0) + 1
+    component_entered_by_subject = {}
+    component_absent_by_subject = {}
+    for subject_id, component_id, session_id, is_absent, marks_obtained in component_entries.values_list(
+        "component__assessment_subject_id",
+        "component_id",
+        "academic_session_id",
+        "is_absent",
+        "marks_obtained",
+    ):
+        if is_absent or marks_obtained is not None:
+            component_entered_by_subject.setdefault(subject_id, set()).add((session_id, component_id))
+        if is_absent:
             component_absent_by_subject[subject_id] = component_absent_by_subject.get(subject_id, 0) + 1
 
     subject_summaries = []
@@ -505,3 +543,309 @@ def get_result_subject_rows(result):
         }
         for assessment_subject in assessment_subjects
     ]
+
+
+def get_class_blueprints_for_institute(institute, academic_year=None, *, active_only=True):
+    """Return class subject blueprints scoped to an institute (and optional year)."""
+    if not institute:
+        return ReportCardClassBlueprint.objects.none()
+    queryset = (
+        ReportCardClassBlueprint.objects.filter(institute=institute)
+        .select_related("institute", "academic_year", "course", "created_by")
+        .prefetch_related(
+            "subjects__subject",
+            "subjects__default_teacher",
+            "subjects__components",
+        )
+        .order_by("course__name", "name", "-updated_at")
+    )
+    if academic_year:
+        queryset = queryset.filter(academic_year=academic_year)
+    if active_only:
+        queryset = queryset.filter(is_active=True)
+    return queryset
+
+
+def get_default_blueprint_for_batch(batch, *, institute=None, academic_year=None):
+    """Return the most appropriate active class blueprint for a division (batch)."""
+    if not batch:
+        return None
+    scope_institute = institute or batch.institute
+    scope_year = academic_year or batch.academic_year
+    course_ids = list(batch.courses.filter(is_active=True).order_by("id").values_list("id", flat=True))
+    if not course_ids:
+        return None
+    queryset = (
+        ReportCardClassBlueprint.objects.filter(
+            institute=scope_institute,
+            academic_year=scope_year,
+            course_id__in=course_ids,
+            is_active=True,
+        )
+        .prefetch_related("subjects__subject", "subjects__default_teacher", "subjects__components")
+        .order_by("-is_default_for_class", "-updated_at", "id")
+    )
+    return queryset.first()
+
+
+def get_batch_allocation_map(institute, academic_year, batch):
+    """Return {subject_id: [ReportCardTeacherSubjectAllocation, ...]} for a batch."""
+    if not (institute and academic_year and batch):
+        return {}
+    mapping = {}
+    allocations = (
+        ReportCardTeacherSubjectAllocation.objects.filter(
+            institute=institute,
+            academic_year=academic_year,
+            batch=batch,
+            is_active=True,
+            teacher__is_active=True,
+        )
+        .select_related("teacher", "subject")
+        .order_by("teacher__first_name", "teacher__last_name", "teacher__username")
+    )
+    for alloc in allocations:
+        mapping.setdefault(alloc.subject_id, []).append(alloc)
+    return mapping
+
+
+def get_assessment_readiness(assessment):
+    """Compute actionable readiness diagnostics and workflow pipeline step for an assessment."""
+    if not assessment:
+        return {}
+
+    subjects = list(get_assessment_subjects(assessment))
+    subject_count = len(subjects)
+    included_subjects = [item for item in subjects if item.include_in_total]
+    alloc_map = get_batch_allocation_map(assessment.institute, assessment.academic_year, assessment.batch)
+    unallocated_subjects = []
+    allocated_teacher_ids = set()
+    for item in subjects:
+        item_allocs = alloc_map.get(item.subject_id, [])
+        if not item_allocs:
+            unallocated_subjects.append(
+                {
+                    "assessment_subject_id": item.pk,
+                    "subject_id": item.subject_id,
+                    "subject_name": item.subject_name_snapshot or item.subject.name,
+                }
+            )
+        else:
+            for alloc in item_allocs:
+                allocated_teacher_ids.add(alloc.teacher_id)
+
+    active_students_qs = get_active_student_sessions_for_assessment(assessment)
+    active_student_count = active_students_qs.count()
+    grade_rule_count = ReportCardGradeRule.objects.filter(
+        institute=assessment.institute,
+        academic_year=assessment.academic_year,
+        is_active=True,
+    ).count()
+
+    results_qs = get_generated_results(assessment)
+    generated_result_count = results_qs.count()
+    stale_result_count = results_qs.filter(is_stale=True).count()
+    expected_entries = subject_count * active_student_count
+    entered_entries = (
+        ReportCardMarkEntry.objects.filter(
+            assessment_subject__assessment=assessment,
+            academic_session__in=active_students_qs,
+        )
+        .filter(Q(marks_obtained__isnull=False) | Q(is_absent=True))
+        .count()
+        if expected_entries
+        else 0
+    )
+    completion_pct = round((entered_entries / expected_entries) * 100, 1) if expected_entries else 0.0
+
+    blockers = []
+    warnings = []
+    if subject_count == 0:
+        blockers.append("No subjects configured yet. Add subjects or apply a Class Blueprint.")
+    elif not included_subjects:
+        blockers.append("At least one subject must count toward the total.")
+
+    if active_student_count == 0:
+        warnings.append("No active students are enrolled in this division for this academic year.")
+    if unallocated_subjects:
+        names = ", ".join(item["subject_name"] for item in unallocated_subjects[:4])
+        if len(unallocated_subjects) > 4:
+            names = f"{names} (+{len(unallocated_subjects) - 4} more)"
+        warnings.append(f"Teachers not yet allocated for: {names}.")
+    if grade_rule_count == 0:
+        warnings.append("No active grade rules found for this academic year (grades will remain blank).")
+    if stale_result_count > 0:
+        warnings.append(f"{stale_result_count} student result(s) need regeneration after mark edits.")
+
+    if assessment.status in {
+        ReportCardAssessment.Status.DRAFT,
+        ReportCardAssessment.Status.STRUCTURE_READY,
+    }:
+        pipeline_step = 1
+        pipeline_label = "1. Setup Subjects & Teachers"
+    elif assessment.status == ReportCardAssessment.Status.MARKS_ENTRY_OPEN:
+        pipeline_step = 2
+        pipeline_label = "2. Marks Entry Open"
+    elif assessment.status == ReportCardAssessment.Status.MARKS_ENTRY_COMPLETED:
+        pipeline_step = 3
+        pipeline_label = "3. Ready for Results"
+    else:
+        pipeline_step = 4
+        if assessment.status == ReportCardAssessment.Status.LOCKED:
+            pipeline_label = "4. Locked Final"
+        elif assessment.status == ReportCardAssessment.Status.PUBLISHED:
+            pipeline_label = "4. Published to Students"
+        else:
+            pipeline_label = "4. Results Generated"
+
+    return {
+        "subject_count": subject_count,
+        "subjects_in_total_count": len(included_subjects),
+        "unallocated_subjects": unallocated_subjects,
+        "unallocated_subject_count": len(unallocated_subjects),
+        "allocated_teacher_count": len(allocated_teacher_ids),
+        "active_student_count": active_student_count,
+        "grade_rule_count": grade_rule_count,
+        "has_grade_rules": grade_rule_count > 0,
+        "expected_entries": expected_entries,
+        "entered_entries": entered_entries,
+        "completion_pct": completion_pct,
+        "generated_result_count": generated_result_count,
+        "stale_result_count": stale_result_count,
+        "can_open_marks_entry": assessment.status
+        in {
+            ReportCardAssessment.Status.DRAFT,
+            ReportCardAssessment.Status.STRUCTURE_READY,
+        }
+        and subject_count > 0,
+        "can_reopen_marks_entry": assessment.status
+        in {
+            ReportCardAssessment.Status.MARKS_ENTRY_COMPLETED,
+            ReportCardAssessment.Status.GENERATED,
+        },
+        "can_generate_results": assessment.status
+        in {
+            ReportCardAssessment.Status.MARKS_ENTRY_OPEN,
+            ReportCardAssessment.Status.MARKS_ENTRY_COMPLETED,
+            ReportCardAssessment.Status.GENERATED,
+        }
+        and subject_count > 0
+        and active_student_count > 0,
+        "can_publish_results": assessment.status
+        in {
+            ReportCardAssessment.Status.GENERATED,
+            ReportCardAssessment.Status.PUBLISHED,
+        }
+        and generated_result_count > 0
+        and stale_result_count == 0,
+        "blockers": blockers,
+        "warnings": warnings,
+        "pipeline_step": pipeline_step,
+        "pipeline_label": pipeline_label,
+    }
+
+
+def get_assessment_analytics(assessment):
+    """Compute quick management analytics: pass rate, class average, toppers, grades, and subject breakdown."""
+    from decimal import Decimal
+
+    if not assessment:
+        return {}
+
+    subjects = list(get_assessment_subjects(assessment))
+    results = list(get_generated_results(assessment).prefetch_related("subject_results"))
+    total_results = len(results)
+
+    percentages = [r.percentage for r in results if r.percentage is not None]
+    pass_count = sum(1 for r in results if r.result_status == "PASS")
+    fail_count = sum(1 for r in results if r.result_status == "FAIL")
+    absent_result_count = sum(1 for r in results if r.result_status == "ABSENT")
+    incomplete_count = sum(1 for r in results if r.result_status == "INCOMPLETE")
+
+    avg_percentage = round(float(sum(percentages) / len(percentages)), 2) if percentages else 0.0
+    highest_percentage = float(max(percentages)) if percentages else 0.0
+    lowest_percentage = float(min(percentages)) if percentages else 0.0
+    pass_rate = round((pass_count / total_results) * 100, 1) if total_results else 0.0
+
+    grade_counts = {}
+    for r in results:
+        label = (r.grade or "").strip() or "Unassigned"
+        grade_counts[label] = grade_counts.get(label, 0) + 1
+    grade_distribution = [
+        {
+            "grade": label,
+            "count": count,
+            "pct": round((count / total_results) * 100, 1) if total_results else 0.0,
+        }
+        for label, count in sorted(grade_counts.items(), key=lambda pair: (-pair[1], pair[0]))
+    ]
+
+    top_performers = sorted(
+        [r for r in results if r.percentage is not None],
+        key=lambda r: (
+            r.rank if r.rank is not None else 999999,
+            -(r.percentage or Decimal("0.00")),
+            r.student_name_snapshot,
+        ),
+    )[:3]
+
+    total_included_weightage = sum((s.weightage for s in subjects if s.include_in_total), Decimal("0.00"))
+    has_custom_weightage = any(s.weightage != s.max_marks for s in subjects)
+
+    subject_result_map = {}
+    for r in results:
+        for sr in r.subject_results.all():
+            subject_result_map.setdefault(sr.assessment_subject_id, []).append(sr)
+
+    subject_analytics = []
+    for subj in subjects:
+        sr_list = subject_result_map.get(subj.pk, [])
+        appeared = [sr for sr in sr_list if not sr.is_absent and sr.percentage is not None]
+        absent = sum(1 for sr in sr_list if sr.is_absent)
+        passed = sum(1 for sr in appeared if sr.obtained_marks >= subj.passing_marks)
+        failed = len(appeared) - passed if appeared else 0
+        obtained_vals = [sr.obtained_marks for sr in appeared]
+        avg_marks = round(float(sum(obtained_vals) / len(obtained_vals)), 2) if obtained_vals else 0.0
+        highest_marks = float(max(obtained_vals)) if obtained_vals else 0.0
+        subj_pass_rate = round((passed / len(appeared)) * 100, 1) if appeared else 0.0
+        weight_share_pct = (
+            round(float((subj.weightage / total_included_weightage) * 100), 1)
+            if (subj.include_in_total and total_included_weightage > 0)
+            else 0.0
+        )
+        subject_analytics.append(
+            {
+                "subject": subj,
+                "subject_name": subj.subject_name_snapshot or subj.subject.name,
+                "max_marks": subj.max_marks,
+                "passing_marks": subj.passing_marks,
+                "weightage": subj.weightage,
+                "weight_share_pct": weight_share_pct,
+                "is_custom_weight": subj.weightage != subj.max_marks,
+                "include_in_total": subj.include_in_total,
+                "appeared_count": len(appeared),
+                "absent_count": absent,
+                "passed_count": passed,
+                "failed_count": max(failed, 0),
+                "pass_rate": subj_pass_rate,
+                "avg_marks": avg_marks,
+                "highest_marks": highest_marks,
+            }
+        )
+
+    return {
+        "total_results": total_results,
+        "pass_count": pass_count,
+        "fail_count": fail_count,
+        "absent_count": absent_result_count,
+        "incomplete_count": incomplete_count,
+        "pass_rate": pass_rate,
+        "avg_percentage": avg_percentage,
+        "highest_percentage": highest_percentage,
+        "lowest_percentage": lowest_percentage,
+        "grade_distribution": grade_distribution,
+        "top_performers": top_performers,
+        "subject_analytics": subject_analytics,
+        "has_custom_weightage": has_custom_weightage,
+        "total_weightage": total_included_weightage,
+    }

@@ -1,0 +1,349 @@
+{% extends "institute_admin/base.html" %}
+
+{% block title %}Class Subject Blueprints{% endblock %}
+{% block page_title %}Class Subject Blueprints{% endblock %}
+{% block breadcrumb %}Report Card Generator / Class Blueprints{% endblock %}
+
+{% block content %}
+<style>
+    .bp-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 18px;
+    }
+    .bp-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        padding: 18px 22px;
+        margin-bottom: 16px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        transition: border-color .16s ease, box-shadow .16s ease;
+    }
+    .bp-card:hover {
+        border-color: #a7f3d0;
+        box-shadow: 0 10px 24px rgba(5, 150, 105, 0.08);
+    }
+    .bp-card-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid #f1f5f9;
+        margin-bottom: 14px;
+    }
+    .bp-metric-pills {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+    .bp-stat-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        background: #f8fafc;
+        color: #334155;
+        border: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+    .bp-stat-pill.is-weight {
+        background: #ecfdf5;
+        color: #065f46;
+        border-color: #a7f3d0;
+    }
+    .bp-subj-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .bp-subj-chip {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 11px;
+        border-radius: 10px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        font-size: 12.5px;
+        color: #1e293b;
+    }
+    .bp-weight-pill {
+        background: #fef3c7;
+        color: #92400e;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+    }
+    .bp-teacher-tag {
+        color: #4f46e5;
+        font-size: 11.5px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+    }
+    @media (max-width: 767.98px) {
+        .bp-kpi-grid { grid-template-columns: 1fr; gap: 10px; }
+        .bp-card { padding: 14px 16px; }
+        .bp-card-actions { width: 100%; justify-content: flex-start; }
+        .bp-card-actions .btn { flex: 1 1 auto; }
+    }
+</style>
+
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <div class="rc-hero-banner is-emerald">
+        <div>
+            <div class="rc-hero-eyebrow">
+                <i class="bi bi-layers-half"></i> Configure Once &amp; Reuse Everywhere
+                {% if academic_year %}
+                    <span class="rc-session-pill ms-1">Session {{ academic_year.name }}{% if not academic_year.is_active %} (Inactive){% endif %}</span>
+                {% endif %}
+            </div>
+            <h1 class="rc-hero-title">Class Subject &amp; Weightage Blueprints</h1>
+            <p class="rc-hero-subtitle">Define each Class's subjects, marks breakdown, custom weightages, and default teachers once. Every new exam auto-applies them in seconds.</p>
+        </div>
+        <div class="rc-hero-actions">
+            <a href="{% url 'report_card_admin:assessment_list' %}" class="btn btn-light btn-sm rc-btn">
+                <i class="bi bi-arrow-left"></i> Back to Report Cards
+            </a>
+            <a href="{% url 'report_card_admin:blueprint_create' %}" class="btn btn-warning btn-sm rc-btn">
+                <i class="bi bi-plus-circle"></i> New Class Blueprint
+            </a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        {% endfor %}
+    {% endif %}
+
+    {% if rows %}
+        <div class="bp-kpi-grid">
+            <div class="rc-kpi-tile">
+                <div class="rc-kpi-tile-head">
+                    <div>
+                        <div class="rc-kpi-label">Total Blueprints</div>
+                        <div class="rc-kpi-val">{{ rows|length }}</div>
+                    </div>
+                    <div class="rc-kpi-icon" style="background:#ecfdf5; color:#059669;"><i class="bi bi-layers-half"></i></div>
+                </div>
+                <div class="rc-kpi-hint">Reusable class mark schemes</div>
+            </div>
+            <div class="rc-kpi-tile">
+                <div class="rc-kpi-tile-head">
+                    <div>
+                        <div class="rc-kpi-label">Active Blueprints</div>
+                        <div class="rc-kpi-val text-success" id="bpActiveCount">&mdash;</div>
+                    </div>
+                    <div class="rc-kpi-icon" style="background:#dcfce7; color:#15803d;"><i class="bi bi-check-circle"></i></div>
+                </div>
+                <div class="rc-kpi-hint">Available during exam setup</div>
+            </div>
+            <div class="rc-kpi-tile">
+                <div class="rc-kpi-tile-head">
+                    <div>
+                        <div class="rc-kpi-label">Auto-Default Schemes</div>
+                        <div class="rc-kpi-val text-primary" id="bpDefaultCount">&mdash;</div>
+                    </div>
+                    <div class="rc-kpi-icon" style="background:#eef2ff; color:#4f46e5;"><i class="bi bi-star-fill"></i></div>
+                </div>
+                <div class="rc-kpi-hint">Auto-applied on new divisions</div>
+            </div>
+        </div>
+
+        <div class="rc-filter-box">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="position-relative flex-grow-1" style="min-width: 220px; max-width: 380px;">
+                    <i class="bi bi-search position-absolute top-50 translate-middle-y text-muted" style="left: 12px; font-size: 13px;"></i>
+                    <input type="search" id="bpSearchInput" class="form-control form-control-sm ps-5" placeholder="Filter blueprints by name, class, or subject..." aria-label="Filter blueprints">
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" class="rc-filter-chip-btn is-active" data-bp-filter="all">All (<span id="bpChipAll">{{ rows|length }}</span>)</button>
+                    <button type="button" class="rc-filter-chip-btn" data-bp-filter="default">Auto-Defaults</button>
+                    <button type="button" class="rc-filter-chip-btn" data-bp-filter="active">Active Only</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="bpCardsList">
+        {% for row in rows %}
+            <div class="bp-card"
+                 data-bp-card
+                 data-active="{% if row.blueprint.is_active %}1{% else %}0{% endif %}"
+                 data-default="{% if row.blueprint.is_default_for_class %}1{% else %}0{% endif %}"
+                 data-search="{{ row.blueprint.name|lower }} {% if row.blueprint.course %}{{ row.blueprint.course.name|lower }}{% else %}general pattern{% endif %} {% for s in row.subjects %}{{ s.subject.name|lower }} {% endfor %}">
+                <div class="bp-card-head">
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <h5 class="mb-0 fw-bold text-dark">{{ row.blueprint.name }}</h5>
+                            {% if row.blueprint.course %}
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1">Class: {{ row.blueprint.course.name }}</span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary border rounded-pill px-2 py-1">General Pattern</span>
+                            {% endif %}
+                            {% if row.blueprint.is_default_for_class %}
+                                <span class="badge bg-success rounded-pill px-2 py-1"><i class="bi bi-star-fill me-1"></i>Auto-Applied Default</span>
+                            {% endif %}
+                            {% if not row.blueprint.is_active %}
+                                <span class="badge bg-secondary rounded-pill px-2 py-1">Inactive</span>
+                            {% endif %}
+                        </div>
+                        {% if row.blueprint.description %}
+                            <p class="text-muted small mb-0">{{ row.blueprint.description }}</p>
+                        {% endif %}
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 bp-card-actions">
+                        <div class="bp-metric-pills">
+                            <span class="bp-stat-pill"><i class="bi bi-journal-bookmark text-primary"></i>{{ row.subject_count }} Subjects</span>
+                            <span class="bp-stat-pill"><i class="bi bi-award text-dark"></i>Max: {{ row.total_max_marks }}</span>
+                            <span class="bp-stat-pill is-weight"><i class="bi bi-percent"></i>Weightage: {{ row.total_weightage }}</span>
+                        </div>
+                        <a href="{% url 'report_card_admin:blueprint_update' row.blueprint.pk %}" class="btn btn-sm btn-outline-primary rc-btn">
+                            <i class="bi bi-pencil"></i> Edit
+                        </a>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-danger rc-btn"
+                                data-bs-toggle="modal"
+                                data-bs-target="#bpDeleteConfirmModal"
+                                data-delete-url="{% url 'report_card_admin:blueprint_delete' row.blueprint.pk %}"
+                                data-bp-name="{{ row.blueprint.name }}"
+                                title="Delete Blueprint">
+                            <i class="bi bi-trash"></i><span class="d-md-none ms-1">Delete</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="bp-subj-grid">
+                    {% for s in row.subjects %}
+                        <span class="bp-subj-chip">
+                            <strong>{{ s.subject.name }}</strong>
+                            <span class="text-muted">{{ s.max_marks }} Marks</span>
+                            {% if s.weightage != s.max_marks %}
+                                <span class="bp-weight-pill">Wt {{ s.weightage }}</span>
+                            {% endif %}
+                            {% if s.default_teacher %}
+                                <span class="bp-teacher-tag"><i class="bi bi-person-check"></i>{{ s.default_teacher.get_full_name|default:s.default_teacher.username }}</span>
+                            {% endif %}
+                        </span>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endfor %}
+        </div>
+
+        <div id="bpNoFilterMatch" class="bp-card text-center py-4 d-none">
+            <i class="bi bi-funnel text-muted fs-2"></i>
+            <h6 class="fw-bold mt-2 mb-1">No Matching Blueprints</h6>
+            <p class="text-muted small mb-0">Try clearing your search query or switching the filter chip above.</p>
+        </div>
+
+        <div class="modal fade" id="bpDeleteConfirmModal" tabindex="-1" aria-labelledby="bpDeleteModalTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                    <div class="modal-header border-0 text-white" style="background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%);">
+                        <h5 class="modal-title fw-bold" id="bpDeleteModalTitle"><i class="bi bi-exclamation-triangle-fill me-2"></i>Delete Class Blueprint</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form method="post" id="bpDeleteModalForm" action="">
+                        {% csrf_token %}
+                        <div class="modal-body p-4">
+                            <p class="mb-2 text-dark">Are you sure you want to delete blueprint <strong id="bpDeleteTargetName">this blueprint</strong>?</p>
+                            <div class="p-3 rounded-3 bg-light border small text-muted mb-0">
+                                <i class="bi bi-shield-check text-success me-1"></i> Safe action: Existing exams and marks already created from this blueprint will keep their configured subjects.
+                            </div>
+                        </div>
+                        <div class="modal-footer border-0 bg-light px-4 py-3 d-flex justify-content-end gap-2">
+                            <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-danger fw-bold px-4"><i class="bi bi-trash me-1"></i>Delete Blueprint</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <script>
+        (function () {
+            const cards = Array.from(document.querySelectorAll('[data-bp-card]'));
+            let activeCount = 0;
+            let defaultCount = 0;
+            cards.forEach((card) => {
+                if (card.dataset.active === '1') activeCount += 1;
+                if (card.dataset.default === '1') defaultCount += 1;
+            });
+            const activeEl = document.getElementById('bpActiveCount');
+            const defaultEl = document.getElementById('bpDefaultCount');
+            if (activeEl) activeEl.textContent = String(activeCount);
+            if (defaultEl) defaultEl.textContent = String(defaultCount);
+
+            const searchInput = document.getElementById('bpSearchInput');
+            const filterBtns = Array.from(document.querySelectorAll('[data-bp-filter]'));
+            const noMatchBox = document.getElementById('bpNoFilterMatch');
+            let currentFilter = 'all';
+
+            function applyFilters() {
+                const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+                let visibleCount = 0;
+                cards.forEach((card) => {
+                    const matchQ = !q || (card.dataset.search || '').includes(q);
+                    const matchF = currentFilter === 'all'
+                        || (currentFilter === 'active' && card.dataset.active === '1')
+                        || (currentFilter === 'default' && card.dataset.default === '1');
+                    const show = matchQ && matchF;
+                    card.classList.toggle('d-none', !show);
+                    if (show) visibleCount += 1;
+                });
+                if (noMatchBox) noMatchBox.classList.toggle('d-none', visibleCount > 0);
+            }
+
+            if (searchInput) searchInput.addEventListener('input', applyFilters);
+            filterBtns.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    currentFilter = btn.dataset.bpFilter || 'all';
+                    filterBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+                    applyFilters();
+                });
+            });
+
+            const deleteModal = document.getElementById('bpDeleteConfirmModal');
+            if (deleteModal) {
+                deleteModal.addEventListener('show.bs.modal', (event) => {
+                    const trigger = event.relatedTarget;
+                    if (!trigger) return;
+                    const url = trigger.getAttribute('data-delete-url') || '';
+                    const name = trigger.getAttribute('data-bp-name') || 'this blueprint';
+                    const form = document.getElementById('bpDeleteModalForm');
+                    const nameEl = document.getElementById('bpDeleteTargetName');
+                    if (form) form.action = url;
+                    if (nameEl) nameEl.textContent = name;
+                });
+            }
+        })();
+        </script>
+    {% else %}
+        <div class="rc-surface-card text-center py-5 px-4">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:72px; height:72px; background:#ecfdf5; color:#059669;">
+                <i class="bi bi-layers fs-1"></i>
+            </div>
+            <h5 class="fw-bold text-dark">No Class Blueprints Created Yet</h5>
+            <p class="text-muted mx-auto mb-4" style="max-width: 560px;">
+                Set up one blueprint per Class (e.g., <strong>Std 10 Pattern</strong> or <strong>Primary Oral+Written Scheme</strong>) with different subjects and weightages. New report card exams will auto-fill every division automatically!
+            </p>
+            <a href="{% url 'report_card_admin:blueprint_create' %}" class="btn btn-success rc-btn px-4">
+                <i class="bi bi-plus-circle"></i> Create First Class Blueprint
+            </a>
+        </div>
+    {% endif %}
+</div>
+</main>
+{% endblock %}

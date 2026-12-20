@@ -1,10 +1,16 @@
+from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch import receiver
 
 from accountant.models import FeeInvoice, Payment
-from student_parent.models import StudentAcademicSession, StudentEnrollment, StudentProfile
+from student_parent.models import (
+    GuardianProfile,
+    StudentAcademicSession,
+    StudentEnrollment,
+    StudentProfile,
+)
 from super_admin.models import UserProfile
 from teacher.models import Attendance
 
@@ -14,6 +20,7 @@ from .lookup_cache import (
     invalidate_lookup_data_cache,
 )
 from .models import AcademicYear, Batch, Course, Notice
+from .student_search import invalidate_student_search_index
 
 
 def _validate_same_scope(queryset, pk_set, institute_id, academic_year_id=None):
@@ -27,6 +34,7 @@ def _validate_same_scope(queryset, pk_set, institute_id, academic_year_id=None):
 def invalidate_session(session):
     if session:
         invalidate_dashboard_summary(session.institute_id, session.academic_year_id)
+        invalidate_student_search_index(session.institute_id, session.academic_year_id)
 
 
 def enrollment_session(enrollment):
@@ -111,6 +119,24 @@ def invalidate_attendance_dashboard(sender, instance, **kwargs):
     invalidate_session(instance.academic_session)
 
 
+def _invalidate_student_search_for_student(student):
+    if not student:
+        return
+    try:
+        sessions = list(
+            StudentAcademicSession.objects.filter(student_id=student.pk).values_list(
+                "institute_id", "academic_year_id"
+            )
+        )
+    except Exception:
+        sessions = []
+    if not sessions and getattr(student, "institute_id", None):
+        invalidate_student_search_index(student.institute_id, getattr(student, "academic_year_id", None))
+        return
+    for institute_id, academic_year_id in sessions:
+        invalidate_student_search_index(institute_id, academic_year_id)
+
+
 @receiver([post_save, post_delete], sender=StudentProfile)
 def invalidate_student_profile_dashboard(sender, instance, **kwargs):
     try:
@@ -119,8 +145,31 @@ def invalidate_student_profile_dashboard(sender, instance, **kwargs):
         )
     except Exception:
         return
+    if not sessions and instance.institute_id:
+        invalidate_student_search_index(instance.institute_id, instance.academic_year_id)
     for institute_id, academic_year_id in sessions:
         invalidate_dashboard_summary(institute_id, academic_year_id)
+        invalidate_student_search_index(institute_id, academic_year_id)
+
+
+@receiver([post_save, post_delete], sender=GuardianProfile)
+def invalidate_guardian_student_search(sender, instance, **kwargs):
+    if instance.student_id:
+        student = StudentProfile.objects.only("pk", "institute_id", "academic_year_id").filter(
+            pk=instance.student_id
+        ).first()
+        _invalidate_student_search_for_student(student)
+
+
+@receiver(post_save, sender=User)
+def invalidate_student_user_search(sender, instance, **kwargs):
+    update_fields = kwargs.get("update_fields")
+    if update_fields and set(update_fields).issubset({"last_login"}):
+        return
+    student = StudentProfile.objects.only("pk", "institute_id", "academic_year_id").filter(
+        user_id=instance.pk
+    ).first()
+    _invalidate_student_search_for_student(student)
 
 
 @receiver([post_save, post_delete], sender=Course)
@@ -128,12 +177,14 @@ def invalidate_student_profile_dashboard(sender, instance, **kwargs):
 def invalidate_academic_setup_dashboard(sender, instance, **kwargs):
     invalidate_dashboard_summary(instance.institute_id, instance.academic_year_id)
     invalidate_lookup_data_cache(instance.institute_id, instance.academic_year_id)
+    invalidate_student_search_index(instance.institute_id, instance.academic_year_id)
 
 
 @receiver([post_save, post_delete], sender=AcademicYear)
 def invalidate_academic_year_cache(sender, instance, **kwargs):
     invalidate_academic_years_cache(instance.institute_id)
     invalidate_lookup_data_cache(instance.institute_id, instance.pk)
+    invalidate_student_search_index(instance.institute_id, instance.pk)
 
 
 @receiver(m2m_changed, sender=Batch.courses.through)
@@ -143,6 +194,7 @@ def invalidate_batch_courses_dashboard(sender, instance, action, **kwargs):
     if action in {"post_add", "post_remove", "post_clear"}:
         invalidate_dashboard_summary(instance.institute_id, instance.academic_year_id)
         invalidate_lookup_data_cache(instance.institute_id, instance.academic_year_id)
+        invalidate_student_search_index(instance.institute_id, instance.academic_year_id)
 
 
 @receiver(m2m_changed, sender=Notice.target_batches.through)
@@ -173,6 +225,11 @@ def validate_notice_target_students(sender, instance, action, **kwargs):
 def invalidate_staff_dashboard(sender, instance, **kwargs):
     if not instance.institute_id:
         return
+    if instance.role == UserProfile.Role.STUDENT_PARENT:
+        student = StudentProfile.objects.only("pk", "institute_id", "academic_year_id").filter(
+            user_id=instance.user_id
+        ).first()
+        _invalidate_student_search_for_student(student)
     try:
         academic_year_ids = list(
             AcademicYear.objects.filter(institute_id=instance.institute_id).values_list("pk", flat=True)

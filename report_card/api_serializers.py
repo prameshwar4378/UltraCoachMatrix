@@ -102,7 +102,7 @@ class ReportCardAssessmentSubjectSerializer(serializers.Serializer):
 
     def get_components(self, assessment_subject):
         return ReportCardAssessmentSubjectComponentSerializer(
-            assessment_subject.components.order_by("display_order", "name_snapshot", "id"),
+            assessment_subject.components.all(),
             many=True,
         ).data
 

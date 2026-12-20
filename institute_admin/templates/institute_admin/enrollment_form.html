@@ -1,4 +1,4 @@
-{% load static %}
+{% load static rbac_tags %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -101,7 +101,14 @@
                         <label class="ucm-field-label" for="{{ form.fee_discount.id_for_label }}">
                             Discount
                         </label>
-                        {{ form.fee_discount }}
+                        {% if request.user|has_feature:"fees.concession" %}
+                            {{ form.fee_discount }}
+                        {% else %}
+                            <div data-ucm-concession-locked="1" style="opacity:.78;">
+                                {{ form.fee_discount }}
+                            </div>
+                            <div class="ucm-field-help text-muted">Requires Fee Discounts permission to modify.</div>
+                        {% endif %}
                         {{ form.fee_discount.errors }}
                     </div>
 
@@ -142,6 +149,12 @@
                 const courseSelect = root.querySelector("#id_courses");
                 const feeInput = root.querySelector("#id_custom_fee_amount");
                 const discountInput = root.querySelector("#id_fee_discount");
+                const concessionLocked = Boolean(root.querySelector("[data-ucm-concession-locked]"));
+                if (discountInput && concessionLocked) {
+                    discountInput.readOnly = true;
+                    discountInput.style.backgroundColor = "#f1f5f9";
+                    discountInput.style.cursor = "not-allowed";
+                }
                 const finalFeeInput = root.querySelector("#id_final_fee_amount");
 
                 function formatFee(amount) {

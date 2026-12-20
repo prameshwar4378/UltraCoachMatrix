@@ -1,0 +1,98 @@
+{% extends "institute_admin/base.html" %}
+
+{% block title %}Copy Division Teacher Allocations{% endblock %}
+{% block page_title %}Copy Division Teachers{% endblock %}
+{% block breadcrumb %}Report Card Generator / Teacher Allocations / Copy{% endblock %}
+
+{% block content %}
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <div class="rc-hero-banner">
+        <div>
+            <div class="rc-hero-eyebrow"><i class="bi bi-copy"></i> Bulk Teacher Cloning</div>
+            <h1 class="rc-hero-title">Copy Teacher Allocations Across Divisions</h1>
+            <p class="rc-hero-subtitle">Duplicate all subject-teacher mappings from one division to sibling divisions in one click.</p>
+        </div>
+        <div class="rc-hero-actions">
+            <a href="{% url 'report_card_admin:allocation_list' %}" class="btn btn-light btn-sm rc-btn">
+                <i class="bi bi-arrow-left"></i> Back
+            </a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="rc-surface-card rc-form-shell">
+                <div class="rc-card-head-bar">
+                    <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-sliders text-primary me-2"></i>Copy Configuration</h6>
+                </div>
+                <div class="p-3 p-md-4">
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger rounded-3">{{ form.non_field_errors|join:", " }}</div>
+                    {% endif %}
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small text-dark" for="{{ form.source_batch.id_for_label }}">{{ form.source_batch.label }}</label>
+                            {{ form.source_batch }}
+                            {% for error in form.source_batch.errors %}
+                                <div class="text-danger small mt-1">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small text-dark" for="{{ form.target_batches.id_for_label }}">{{ form.target_batches.label }}</label>
+                            {{ form.target_batches }}
+                            <div class="form-text">Hold Ctrl / Cmd and click multiple target divisions.</div>
+                            {% for error in form.target_batches.errors %}
+                                <div class="text-danger small mt-1">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="form-check form-switch mb-4">
+                            {{ form.replace_target }}
+                            <label class="form-check-label fw-semibold" for="{{ form.replace_target.id_for_label }}">{{ form.replace_target.label }}</label>
+                        </div>
+                        <div class="d-flex flex-wrap justify-content-end gap-2 pt-3 border-top">
+                            <a href="{% url 'report_card_admin:allocation_list' %}" class="btn btn-light border rc-btn">Cancel</a>
+                            <button type="submit" class="btn rc-btn-gradient px-4">
+                                <i class="bi bi-check2-circle"></i> Copy Teacher Allocations
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="rc-surface-card is-overflow-hidden">
+                <div class="rc-card-head-bar">
+                    <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-diagram-3 text-primary me-2"></i>Configured Source Divisions ({{ academic_year.name|default:"Active Session" }})</h6>
+                </div>
+                <div class="p-3">
+                    {% if division_summaries %}
+                        <div class="d-flex flex-column gap-2">
+                            {% for item in division_summaries %}
+                                <div class="p-3 rounded-3 border bg-light">
+                                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                        <strong class="text-dark small">{{ item.batch.label_with_class }}</strong>
+                                        <span class="badge bg-primary-subtle text-primary rounded-pill">{{ item.count }} mapped</span>
+                                    </div>
+                                    <div class="small text-muted">{{ item.subjects|join:" · " }}</div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center text-muted py-4 small">No teacher subject allocations found yet. Map teachers on one division first, then copy to siblings here.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</main>
+{% endblock %}

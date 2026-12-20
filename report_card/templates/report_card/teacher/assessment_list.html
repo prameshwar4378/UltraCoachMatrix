@@ -4,30 +4,7 @@
 
 {% block content %}
 <style>
-    .homework-page { --primary:#6042c8; --dark:#442c9f; --accent:#16a34a; --warn:#d97706; --danger:#dc2626; --surface:#fff; --border:#e5e7eb; --text:#111827; --muted:#6b7280; }
-    .page-toolbar, .filter-panel, .table-card, .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; box-shadow:0 12px 30px rgba(16,24,40,.06); }
-    .page-toolbar { padding:22px; margin-bottom:20px; }
-    .page-title { font-size:1.7rem; font-weight:900; color:var(--text); margin:0; }
-    .page-subtitle { color:var(--muted); margin:6px 0 0; font-weight:700; }
-    .rc-toolbar-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
-    .btn-gradient { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-weight:800; }
-    .btn-gradient:hover { color:#fff; transform:translateY(-1px); }
-    .rc-readonly-note { display:inline-flex; align-items:center; gap:7px; border:1px solid #dbeafe; color:#1d4ed8; background:#eff6ff; border-radius:8px; padding:10px 14px; font-weight:850; white-space:nowrap; }
-    .stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:20px; }
-    .stat-card { padding:18px; border-top:4px solid var(--stat-color); }
-    .stat-icon { width:42px; height:42px; border-radius:8px; background:var(--stat-soft); color:var(--stat-color); display:flex; align-items:center; justify-content:center; font-size:1.2rem; margin-bottom:12px; }
-    .stat-number { color:var(--text); font-size:1.7rem; line-height:1; font-weight:950; }
-    .stat-label { color:var(--muted); font-size:.85rem; font-weight:750; margin-top:8px; }
-    .filter-panel { padding:20px; margin-bottom:20px; }
-    .form-control, .form-select { border-radius:8px; border:1px solid var(--border); padding:10px 13px; }
-    .table-card { overflow:hidden; }
-    .table-header { padding:18px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:12px; }
-    .table-header h5 { margin:0; font-weight:900; }
-    .rc-btn { border-radius:8px; font-weight:800; }
-    .table-modern { margin:0; }
-    .table-modern thead th { background:#f8fafc; color:#475467; border-bottom:1px solid var(--border); padding:14px 16px; font-size:.76rem; text-transform:uppercase; letter-spacing:.06em; font-weight:900; white-space:nowrap; }
-    .table-modern tbody td { padding:16px; vertical-align:middle; border-bottom:1px solid #f1f5f9; color:var(--text); }
-    .rc-pill { display:inline-flex; align-items:center; gap:6px; padding:7px 10px; border-radius:999px; font-size:.78rem; font-weight:850; white-space:nowrap; }
+    .rc-pill { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; font-size:11.5px; font-weight:800; white-space:nowrap; }
     .rc-pill-draft { background:#f1f5f9; color:#334155; }
     .rc-pill-structure-ready { background:#dbeafe; color:#1d4ed8; }
     .rc-pill-marks-entry-open { background:#ffedd5; color:#c2410c; }
@@ -35,118 +12,126 @@
     .rc-pill-generated { background:#f3e8ff; color:#7e22ce; }
     .rc-pill-published { background:#dcfce7; color:#15803d; }
     .rc-pill-locked { background:#e5e7eb; color:#111827; }
-    .rc-action-btn { width:36px; height:34px; display:inline-flex; align-items:center; justify-content:center; }
-    .empty-state { padding:50px 20px; text-align:center; color:var(--muted); font-weight:750; }
-    .rc-empty-icon { width:54px; height:54px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; background:#eff6ff; color:var(--primary); font-size:1.45rem; margin-bottom:14px; }
-    @media(max-width: 992px) { .stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-    @media(max-width: 576px) { .stat-grid { grid-template-columns:1fr; } .page-toolbar, .table-header { flex-direction:column; align-items:flex-start !important; } .rc-action-btn { width:34px; } .rc-toolbar-actions, .rc-toolbar-actions a { width:100%; } }
+    .rc-action-btn { width:34px; height:32px; display:inline-flex; align-items:center; justify-content:center; }
+    .empty-state { padding:46px 20px; text-align:center; color:#64748b; font-weight:700; }
+    .rc-empty-icon { width:52px; height:52px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; background:#eff6ff; color:#4f46e5; font-size:1.4rem; margin-bottom:12px; }
 </style>
 
-<main id="main" class="main homework-page">
-    <div class="pagetitle">
-        <h1>Report Cards</h1>
-        <nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'school_dashboard' %}">Home</a></li><li class="breadcrumb-item active">Report Cards</li></ol></nav>
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <div class="pagetitle mb-2">
+        <nav aria-label="breadcrumb"><ol class="breadcrumb mb-0 small"><li class="breadcrumb-item"><a href="{% url 'school_dashboard' %}">Home</a></li><li class="breadcrumb-item active">Report Cards</li></ol></nav>
     </div>
 
-    <div class="page-toolbar d-flex justify-content-between align-items-center gap-3 flex-wrap">
+    <div class="rc-hero-banner">
         <div>
-            <h2 class="page-title">Report Card Planner</h2>
-            <p class="page-subtitle">View admin-created assessments and enter marks for your allocated subjects.</p>
+            <div class="rc-hero-eyebrow"><i class="bi bi-journal-check"></i> Teacher Workspace</div>
+            <h1 class="rc-hero-title">Report Card Planner</h1>
+            <p class="rc-hero-subtitle">View admin-created assessments and enter marks for your allocated subjects.</p>
         </div>
-        <div class="rc-toolbar-actions">
-            <span class="rc-readonly-note"><i class="bi bi-shield-check"></i> Assessments managed by institute admin</span>
+        <div class="rc-hero-actions">
+            <span class="rc-session-pill"><i class="bi bi-shield-check me-1"></i> Assessments managed by institute admin</span>
         </div>
     </div>
 
-    <div class="stat-grid">
-        <div class="stat-card" style="--stat-color:#6042c8; --stat-soft:#f1edff;"><div class="stat-icon"><i class="bi bi-journal-check"></i></div><div class="stat-number">{{ summary.total }}</div><div class="stat-label">Total Assessments</div></div>
-        <div class="stat-card" style="--stat-color:#64748b; --stat-soft:#f1f5f9;"><div class="stat-icon"><i class="bi bi-pencil-square"></i></div><div class="stat-number">{{ summary.draft }}</div><div class="stat-label">Draft</div></div>
-        <div class="stat-card" style="--stat-color:#d97706; --stat-soft:#ffedd5;"><div class="stat-icon"><i class="bi bi-unlock"></i></div><div class="stat-number">{{ summary.marks_entry_open }}</div><div class="stat-label">Marks Entry Open</div></div>
-        <div class="stat-card" style="--stat-color:#16a34a; --stat-soft:#dcfce7;"><div class="stat-icon"><i class="bi bi-send-check"></i></div><div class="stat-number">{{ summary.published }}</div><div class="stat-label">Published</div></div>
+    <div class="rc-kpi-row">
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">Total Assessments</div><div class="rc-kpi-val">{{ summary.total }}</div></div><div class="rc-kpi-icon" style="background:#eef2ff; color:#4f46e5;"><i class="bi bi-journal-check"></i></div></div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">Draft</div><div class="rc-kpi-val text-secondary">{{ summary.draft }}</div></div><div class="rc-kpi-icon" style="background:#f1f5f9; color:#475569;"><i class="bi bi-pencil-square"></i></div></div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">Marks Entry Open</div><div class="rc-kpi-val text-warning">{{ summary.marks_entry_open }}</div></div><div class="rc-kpi-icon" style="background:#ffedd5; color:#d97706;"><i class="bi bi-unlock"></i></div></div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">Published</div><div class="rc-kpi-val text-success">{{ summary.published }}</div></div><div class="rc-kpi-icon" style="background:#dcfce7; color:#16a34a;"><i class="bi bi-send-check"></i></div></div>
+        </div>
     </div>
 
     {% if messages %}
         {% for message in messages %}
-            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
         {% endfor %}
     {% endif %}
 
-    <form method="get" class="filter-panel">
-        <div class="row g-3 align-items-end">
+    <form method="get" class="rc-filter-box">
+        <div class="row g-2 align-items-end">
             <div class="col-lg-3 col-md-6">
-                <label class="form-label fw-bold" for="batch_id">Class / division</label>
-                <select class="form-select" id="batch_id" name="batch_id">
+                <label class="form-label fw-semibold small text-dark mb-1" for="batch_id">Class / division</label>
+                <select class="form-select form-select-sm" id="batch_id" name="batch_id">
                     <option value="">All assigned divisions</option>
                     {% for batch in batch_options %}
                         <option value="{{ batch.pk }}" {% if filter_batch_id == batch.pk|stringformat:'s' %}selected{% endif %}>{{ batch.name }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-lg-2 col-md-6">
-                <label class="form-label fw-bold" for="status">Status</label>
-                <select class="form-select" id="status" name="status">
+            <div class="col-lg-3 col-md-6">
+                <label class="form-label fw-semibold small text-dark mb-1" for="status">Status</label>
+                <select class="form-select form-select-sm" id="status" name="status">
                     <option value="">All statuses</option>
                     {% for value, label in status_choices %}
                         <option value="{{ value }}" {% if filter_status == value %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-lg-3 col-md-6">
-                <label class="form-label fw-bold" for="q">Search</label>
-                <input class="form-control" id="q" name="q" type="search" value="{{ search_query }}" placeholder="Assessment name">
+            <div class="col-lg-4 col-md-8">
+                <label class="form-label fw-semibold small text-dark mb-1" for="q">Search</label>
+                <input class="form-control form-control-sm" id="q" name="q" type="search" value="{{ search_query }}" placeholder="Assessment name">
             </div>
-            <div class="col-lg-1 col-md-12 d-flex gap-2">
-                <button class="btn btn-gradient flex-fill" type="submit" title="Apply filters"><i class="bi bi-search"></i></button>
-                <a class="btn btn-light border rc-btn" href="{% url 'report_card:assessment_list' %}" title="Clear filters"><i class="bi bi-x-lg"></i></a>
+            <div class="col-lg-2 col-md-4 d-flex gap-2">
+                <button class="btn btn-sm rc-btn-gradient flex-fill" type="submit" title="Apply filters"><i class="bi bi-search me-1"></i> Filter</button>
+                <a class="btn btn-sm btn-light border rc-btn flex-shrink-0" href="{% url 'report_card:assessment_list' %}" title="Clear filters"><i class="bi bi-x-lg"></i></a>
             </div>
         </div>
     </form>
 
-    <div class="table-card">
-        <div class="table-header">
-            <h5><i class="bi bi-list-task me-1"></i> Report Card Records</h5>
+    <div class="rc-surface-card is-overflow-hidden">
+        <div class="rc-card-head-bar d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-list-task text-primary me-2"></i>Report Card Records</h6>
             <span class="text-muted small">Class-wise assessment and result workflow</span>
         </div>
         <div class="table-responsive">
-        <table class="table table-modern align-middle">
-            <thead><tr><th>Assessment</th><th>Class / Division</th><th>Status</th><th>Date</th><th class="text-end">Actions</th></tr></thead>
-            <tbody>
-                {% for assessment in assessments %}
-                    <tr>
-                        <td><strong>{{ assessment.title }}</strong><br><small class="text-muted">{{ assessment.created_at|date:"d M Y" }}</small></td>
-                        <td>{{ assessment.batch_name_snapshot|default:assessment.batch.name }}</td>
-                        <td>
-                            <span class="rc-pill {% if assessment.status == 'DRAFT' %}rc-pill-draft{% elif assessment.status == 'STRUCTURE_READY' %}rc-pill-structure-ready{% elif assessment.status == 'MARKS_ENTRY_OPEN' %}rc-pill-marks-entry-open{% elif assessment.status == 'MARKS_ENTRY_COMPLETED' %}rc-pill-marks-entry-completed{% elif assessment.status == 'GENERATED' %}rc-pill-generated{% elif assessment.status == 'PUBLISHED' %}rc-pill-published{% elif assessment.status == 'LOCKED' %}rc-pill-locked{% endif %}">
-                                {{ assessment.get_status_display }}
-                            </span>
-                        </td>
-                        <td>{{ assessment.assessment_date|date:"d M Y"|default:"-" }}</td>
-                        <td class="text-end">
-                            <div class="d-inline-flex gap-1">
-                                <a class="btn btn-sm btn-outline-primary rc-btn rc-action-btn" href="{% url 'report_card:assessment_detail' assessment.pk %}" title="View assessment" aria-label="View assessment"><i class="bi bi-eye"></i></a>
-                                {% if assessment.first_assessment_subject and assessment.first_assessment_subject_can_enter %}
-                                    <a class="btn btn-sm btn-outline-success rc-btn rc-action-btn" href="{% url 'report_card:marks_entry' assessment.pk assessment.first_assessment_subject.pk %}" title="Enter marks" aria-label="Enter marks"><i class="bi bi-pencil-square"></i></a>
-                                {% else %}
-                                    <a class="btn btn-sm btn-outline-secondary rc-btn rc-action-btn disabled" href="#" title="Marks entry is not open for your subject" aria-label="Marks unavailable"><i class="bi bi-lock"></i></a>
-                                {% endif %}
-                                <a class="btn btn-sm btn-outline-info rc-btn rc-action-btn" href="{% url 'report_card:completion_summary' assessment.pk %}" title="View subject completion" aria-label="View subject completion"><i class="bi bi-clipboard-check"></i></a>
-                            </div>
-                        </td>
-                    </tr>
-                {% empty %}
-                    <tr>
-                        <td colspan="5">
-                            <div class="empty-state">
-                                <div class="rc-empty-icon"><i class="bi bi-journal-check"></i></div>
-                                <h3 class="h5 fw-bold text-dark mb-2">No report card assessments found</h3>
-                                <p class="mb-0">No admin-created assessment is currently available for your report-card subject allocations.</p>
-                            </div>
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+            <table class="table rc-data-table rc-table-mobile-cards align-middle mb-0">
+                <thead><tr><th>Assessment</th><th>Class / Division</th><th>Status</th><th>Date</th><th class="text-end">Actions</th></tr></thead>
+                <tbody>
+                    {% for assessment in assessments %}
+                        <tr>
+                            <td data-label="Assessment"><strong class="text-dark d-block">{{ assessment.title }}</strong><small class="text-muted">{{ assessment.created_at|date:"d M Y" }}</small></td>
+                            <td data-label="Class / Division"><span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1">{{ assessment.batch_name_snapshot|default:assessment.batch.name }}</span></td>
+                            <td data-label="Status">
+                                <span class="rc-pill {% if assessment.status == 'DRAFT' %}rc-pill-draft{% elif assessment.status == 'STRUCTURE_READY' %}rc-pill-structure-ready{% elif assessment.status == 'MARKS_ENTRY_OPEN' %}rc-pill-marks-entry-open{% elif assessment.status == 'MARKS_ENTRY_COMPLETED' %}rc-pill-marks-entry-completed{% elif assessment.status == 'GENERATED' %}rc-pill-generated{% elif assessment.status == 'PUBLISHED' %}rc-pill-published{% elif assessment.status == 'LOCKED' %}rc-pill-locked{% endif %}">
+                                    {{ assessment.get_status_display }}
+                                </span>
+                            </td>
+                            <td data-label="Date">{{ assessment.assessment_date|date:"d M Y"|default:"-" }}</td>
+                            <td data-label="Actions" class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a class="btn btn-sm btn-outline-primary rc-btn rc-action-btn" href="{% url 'report_card:assessment_detail' assessment.pk %}" title="View assessment" aria-label="View assessment"><i class="bi bi-eye"></i></a>
+                                    {% if assessment.first_assessment_subject and assessment.first_assessment_subject_can_enter %}
+                                        <a class="btn btn-sm btn-outline-success rc-btn rc-action-btn" href="{% url 'report_card:marks_entry' assessment.pk assessment.first_assessment_subject.pk %}" title="Enter marks" aria-label="Enter marks"><i class="bi bi-pencil-square"></i></a>
+                                    {% else %}
+                                        <a class="btn btn-sm btn-outline-secondary rc-btn rc-action-btn disabled" href="#" title="Marks entry is not open for your subject" aria-label="Marks unavailable"><i class="bi bi-lock"></i></a>
+                                    {% endif %}
+                                    <a class="btn btn-sm btn-outline-info rc-btn rc-action-btn" href="{% url 'report_card:completion_summary' assessment.pk %}" title="View subject completion" aria-label="View subject completion"><i class="bi bi-clipboard-check"></i></a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="5">
+                                <div class="empty-state">
+                                    <div class="rc-empty-icon"><i class="bi bi-journal-check"></i></div>
+                                    <h3 class="h5 fw-bold text-dark mb-2">No report card assessments found</h3>
+                                    <p class="mb-0">No admin-created assessment is currently available for your report-card subject allocations.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
+</div>
 </main>
 {% endblock content %}

@@ -1,4 +1,5 @@
 {% extends "institute_admin/base.html" %}
+{% load rbac_tags fee_tags %}
 
 {% block title %}Students{% endblock title %}
 
@@ -430,17 +431,34 @@
 
     .table-card {
         overflow: visible !important;
-        border-radius: 24px;
+        border-radius: 20px;
     }
 
     .table-header {
-        padding: 20px 24px;
+        padding: 16px 22px;
         border-bottom: 1px solid var(--border);
         display: flex;
-        justify-content: space-between;
+        flex-direction: column;
+        gap: 12px;
+        background: linear-gradient(180deg, #ffffff, #fafcff);
+        border-radius: 20px 20px 0 0;
+    }
+
+    .table-title-row {
+        display: flex;
         align-items: center;
-        background: linear-gradient(180deg, #ffffff, #fbfdff);
-        border-radius: 24px 24px 0 0;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-bottom: 10px;
+        border-bottom: 1px dashed #e2e8f0;
+    }
+
+    .table-title-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
     }
 
     .table-header h5 {
@@ -450,23 +468,195 @@
         letter-spacing: -0.02em;
     }
 
-    .column-picker-toggle {
-        border: 1px solid #ccfbf1;
-        background: #f0fdfa;
-        color: var(--primary-dark);
-        border-radius: 12px;
-        padding: 9px 12px;
-        font-weight: 900;
+    .table-record-pill {
         display: inline-flex;
         align-items: center;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #f0fdfa;
+        border: 1px solid #99f6e4;
+        color: #0f766e;
+        font-size: .74rem;
+        font-weight: 850;
+    }
+
+    .table-controls-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .table-export-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .table-export-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         gap: 7px;
-        transition: transform .2s ease, box-shadow .2s ease;
+        min-height: 38px;
+        padding: 7px 14px;
+        border-radius: 10px;
+        font-size: .82rem;
+        font-weight: 850;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: all .18s ease;
+        white-space: nowrap;
+    }
+
+    .table-export-btn.is-pdf {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #b91c1c;
+    }
+
+    .table-export-btn.is-pdf:hover:not(:disabled) {
+        background: #dc2626;
+        border-color: #dc2626;
+        color: #ffffff;
+        transform: translateY(-1px);
+        box-shadow: 0 8px 18px rgba(220, 38, 38, .22);
+    }
+
+    .table-export-btn.is-excel {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #047857;
+    }
+
+    .table-export-btn.is-excel:hover:not(:disabled) {
+        background: #059669;
+        border-color: #059669;
+        color: #ffffff;
+        transform: translateY(-1px);
+        box-shadow: 0 8px 18px rgba(5, 150, 105, .22);
+    }
+
+    .table-export-btn.is-custom {
+        background: #ffffff;
+        border-color: #cbd5e1;
+        color: #334155;
+    }
+
+    .table-export-btn.is-custom:hover:not(:disabled) {
+        background: #f8fafc;
+        border-color: #94a3b8;
+        color: #0f172a;
+    }
+
+    .table-export-btn:disabled {
+        opacity: .65;
+        cursor: wait;
+    }
+
+    .quick-export-status {
+        display: none;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        font-size: .75rem;
+        font-weight: 800;
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        color: #065f46;
+    }
+
+    .quick-export-status.is-error {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #991b1b;
+    }
+
+    .quick-export-status.is-visible {
+        display: inline-flex;
+    }
+
+    .column-picker-toggle {
+        border: 1.5px solid #14b8a6;
+        background: linear-gradient(135deg, #f0fdfa, #ecfdf5);
+        color: #0f766e;
+        border-radius: 10px;
+        min-height: 38px;
+        padding: 7px 14px;
+        font-size: .82rem;
+        font-weight: 850;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(15, 118, 110, .1);
+        transition: all .18s ease;
+        white-space: nowrap;
     }
 
     .column-picker-toggle:hover,
     .column-picker-toggle:focus {
+        background: linear-gradient(135deg, #0f766e, #115e59);
+        border-color: #0f766e;
+        color: #ffffff;
         transform: translateY(-1px);
-        box-shadow: 0 10px 22px rgba(15, 118, 110, .12);
+        box-shadow: 0 10px 22px rgba(15, 118, 110, .2);
+    }
+
+    .col-visible-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(15, 118, 110, .14);
+        color: inherit;
+        font-size: .71rem;
+        font-weight: 900;
+    }
+
+    .column-picker-toggle:hover .col-visible-badge,
+    .column-picker-toggle:focus .col-visible-badge {
+        background: rgba(255, 255, 255, .22);
+    }
+
+    .ucm-export-format-pills {
+        display: inline-flex;
+        gap: 6px;
+        padding: 4px;
+        border-radius: 10px;
+        background: #f1f5f9;
+        border: 1px solid #cbd5e1;
+    }
+
+    .ucm-export-format-pills label {
+        margin: 0;
+        cursor: pointer;
+    }
+
+    .ucm-export-format-pills input {
+        display: none;
+    }
+
+    .ucm-export-format-pills span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 11px;
+        border-radius: 7px;
+        font-size: .78rem;
+        font-weight: 800;
+        color: #475569;
+        transition: .16s ease;
+    }
+
+    .ucm-export-format-pills input:checked + span {
+        background: #0f766e;
+        color: #ffffff;
+        box-shadow: 0 2px 8px rgba(15, 118, 110, .24);
     }
 
     .column-picker-title {
@@ -1043,6 +1233,142 @@
         opacity: .94;
     }
 
+    .student-page .filter-panel .choices {
+        --ucm-select-min-height: 48px;
+        --ucm-select-radius: 14px;
+        --ucm-select-border-color: #dbe3ea;
+        --ucm-select-font-weight: 650;
+    }
+
+    .student-page .filter-panel .choices__list--single .choices__item {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+
+    .student-filter-form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        align-items: end;
+    }
+
+    .student-filter-field {
+        min-width: 0;
+    }
+
+    .student-filter-field .form-label {
+        display: block;
+        margin-bottom: 6px;
+        white-space: nowrap;
+    }
+
+    .student-filter-search,
+    .student-filter-actions {
+        grid-column: 1 / -1;
+    }
+
+    .student-filter-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+
+    .student-filter-submit {
+        height: 48px;
+        min-height: 48px;
+        padding: 0 18px;
+        border-radius: 14px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        line-height: 1;
+        flex: 1 1 auto;
+    }
+
+    .student-filter-reset {
+        width: 48px;
+        height: 48px;
+        min-height: 48px;
+        flex: 0 0 48px;
+        border-radius: 14px;
+        border: 1px solid #dbe3ea;
+        background: #f8fafc;
+        color: #475569;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        line-height: 1;
+        text-decoration: none;
+        transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease, transform .18s ease;
+    }
+
+    .student-filter-reset:hover,
+    .student-filter-reset:focus-visible {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #dc2626;
+        box-shadow: 0 10px 22px rgba(220, 38, 38, 0.14);
+        transform: translateY(-2px);
+        outline: none;
+    }
+
+    @media (min-width: 768px) {
+        .student-filter-form {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .student-filter-search,
+        .student-filter-actions {
+            grid-column: auto;
+        }
+
+        .student-filter-submit {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+    }
+
+    @media (min-width: 992px) {
+        .student-filter-form {
+            grid-template-columns:
+                minmax(106px, 0.9fr)
+                minmax(122px, 1.15fr)
+                minmax(158px, 1.85fr)
+                minmax(122px, 1.05fr)
+                82px
+                auto;
+            gap: 10px;
+        }
+
+        .student-filter-submit {
+            flex: 0 0 auto;
+            padding: 0 16px;
+        }
+    }
+
+    @media (min-width: 1400px) {
+        .student-filter-form {
+            grid-template-columns:
+                minmax(120px, 0.9fr)
+                minmax(140px, 1.15fr)
+                minmax(200px, 1.9fr)
+                minmax(140px, 1.05fr)
+                90px
+                auto;
+            gap: 12px;
+        }
+
+        .student-filter-submit {
+            padding: 0 18px;
+        }
+    }
+
     @media(max-width: 1200px) {
         .page-toolbar {
             align-items: flex-start !important;
@@ -1072,8 +1398,25 @@
         .page-toolbar,
         .table-header {
             flex-direction: column;
-            align-items: flex-start !important;
-            gap: 14px;
+            align-items: stretch !important;
+            gap: 12px;
+        }
+
+        .table-controls-row {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .table-export-toolbar {
+            width: 100%;
+        }
+
+        .table-export-btn {
+            flex: 1 1 auto;
+        }
+
+        .column-picker-toggle {
+            width: 100%;
         }
 
         .page-toolbar {
@@ -1083,6 +1426,11 @@
         .btn-outline-tool,
         .btn-gradient {
             width: 100%;
+        }
+
+        .student-filter-actions .student-filter-submit {
+            width: auto;
+            flex: 1 1 auto;
         }
 
         .page-toolbar .d-flex {
@@ -1123,18 +1471,20 @@
             <p class="page-subtitle">Manage student login, admission and primary parent details.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
+            {% if request.user|has_feature:"students.manage" %}
             <a href="{% url 'institute_admin:student_import_template' %}" class="btn-outline-tool">
                 <i class="bi bi-file-earmark-arrow-down"></i> Template
             </a>
-            <button type="button" class="btn-outline-tool" data-bs-toggle="modal" data-bs-target="#studentExportModal">
-                <i class="bi bi-file-earmark-spreadsheet"></i> Export
-            </button>
             <button type="button" class="btn-outline-tool" data-bs-toggle="modal" data-bs-target="#studentImportModal">
                 <i class="bi bi-upload"></i> Import
             </button>
+            {% endif %}
+            {% if request.user|has_feature:"students.promotion" %}
             <a href="{% url 'institute_admin:student_promote' %}" class="btn-outline-tool">
                 <i class="bi bi-arrow-up-right-circle"></i> Promote
             </a>
+            {% endif %}
+            {% if request.user|has_feature:"students.manage" %}
             <button type="button" class="btn-outline-tool" data-bs-toggle="modal" data-bs-target="#dummyStudentModal">
                 <i class="bi bi-database-add"></i> Dummy Students
             </button>
@@ -1147,6 +1497,7 @@
                onclick="return openStudentWindow(this);">
                 <i class="bi bi-person-plus"></i> New Student
             </a>
+            {% endif %}
         </div>
     </div>
 
@@ -1159,12 +1510,14 @@
         {% endfor %}
     {% endif %}
 
+    {% has_any_feature request.user "fees.view" "fees.collect" "fees.cancel_refund" as can_see_student_fees %}
     <div class="stat-grid">
         <div class="stat-card"><div class="stat-icon"><i class="bi bi-mortarboard"></i></div><div class="stat-number">{{ total_students }}</div><div class="stat-label">Total Students</div></div>
         <div class="stat-card"><div class="stat-icon"><i class="bi bi-check-circle"></i></div><div class="stat-number">{{ active_students }}</div><div class="stat-label">Active</div></div>
         <div class="stat-card"><div class="stat-icon"><i class="bi bi-x-circle"></i></div><div class="stat-number">{{ inactive_students }}</div><div class="stat-label">Inactive</div></div>
         <div class="stat-card"><div class="stat-icon"><i class="bi bi-diagram-3"></i></div><div class="stat-number">{{ total_enrollments }}</div><div class="stat-label">Enrollments</div></div>
     </div>
+    {% if can_see_student_fees %}
     <div class="fee-summary-toggle-row">
         <button class="fee-summary-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#studentFeeSummary" aria-expanded="false" aria-controls="studentFeeSummary">
             <i class="bi bi-cash-stack"></i> Fee Summary <i class="bi bi-chevron-down"></i>
@@ -1177,28 +1530,29 @@
             <div class="stat-card"><div class="stat-icon"><i class="bi bi-hourglass-split"></i></div><div class="stat-number">{{ filtered_due_amount }}</div><div class="stat-label">Pending Fees</div></div>
         </div>
     </div>
+    {% endif %}
 
     <div class="filter-panel">
-        <form method="get" class="row g-3" id="studentListFilterForm">
-            <div class="col-lg-3 col-md-6">
-                <label class="form-label">Status</label>
-                <select name="status" class="form-select">
+        <form method="get" class="student-filter-form" id="studentListFilterForm">
+            <div class="student-filter-field form-group student-filter-status">
+                <label class="form-label" for="studentFilterStatus">Status</label>
+                <select name="status" id="studentFilterStatus" class="form-select">
                     <option value="">All Status</option>
                     <option value="active" {% if status_filter == "active" %}selected{% endif %}>Active</option>
                     <option value="inactive" {% if status_filter == "inactive" %}selected{% endif %}>Inactive</option>
                 </select>
             </div>
-            <div class="col-lg-3 col-md-6">
-                <label class="form-label">Division</label>
-                <select name="batch" class="form-select">
+            <div class="student-filter-field form-group student-filter-division">
+                <label class="form-label" for="studentFilterBatch">Division</label>
+                <select name="batch" id="studentFilterBatch" class="form-select">
                     <option value="">All Divisions</option>
                     {% for batch in batches %}
                         <option value="{{ batch.pk }}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.label_with_class }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-lg-3 col-md-12">
-                <label class="form-label">Search</label>
+            <div class="student-filter-field form-group student-filter-search">
+                <label class="form-label" for="studentListSearchInput">Search</label>
                 <div class="student-search-suggest">
                     <input
                         type="search"
@@ -1216,38 +1570,88 @@
                     <div class="student-search-suggest__results" id="studentListSearchSuggestions" role="listbox" aria-label="Student suggestions"></div>
                 </div>
             </div>
-            <div class="col-lg-2 col-md-6">
-                <label class="form-label">Order By</label>
-                <select name="order_by" class="form-select">
+            <div class="student-filter-field form-group student-filter-order">
+                <label class="form-label" for="studentFilterOrderBy">Order By</label>
+                <select name="order_by" id="studentFilterOrderBy" class="form-select">
                     {% for option_value, option_label in student_list_order_options %}
                         <option value="{{ option_value }}" {% if order_filter == option_value %}selected{% endif %}>{{ option_label }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-lg-1 col-md-6">
-                <label class="form-label">Show</label>
-                <select name="per_page" class="form-select">
+            <div class="student-filter-field form-group student-filter-show">
+                <label class="form-label" for="studentFilterPerPage">Show</label>
+                <select name="per_page" id="studentFilterPerPage" class="form-select">
                     {% for page_size in student_list_page_size_options %}
                         <option value="{{ page_size }}" {% if per_page == page_size %}selected{% endif %}>{{ page_size }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-lg-12 col-md-12 d-flex align-items-end gap-2 justify-content-end">
-                <button type="submit" class="btn btn-gradient"><i class="bi bi-search"></i> Filter</button>
-                <a href="{% url 'institute_admin:student_list' %}" class="btn btn-light border"><i class="bi bi-x-circle"></i></a>
+            <div class="student-filter-actions">
+                <button type="submit" class="btn btn-gradient student-filter-submit">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <span>Filter</span>
+                </button>
+                <a href="{% url 'institute_admin:student_list' %}" class="student-filter-reset" title="Clear filters" aria-label="Clear filters">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </a>
             </div>
         </form>
     </div>
 
     <div class="table-card">
         <div class="table-header">
-            <h5><i class="bi bi-list-ul me-1"></i> Student Records</h5>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="table-title-row">
+                <div class="table-title-left">
+                    <h5><i class="bi bi-list-ul me-1"></i> Student Records</h5>
+                    <span class="table-record-pill">{{ total_students }} students</span>
+                </div>
                 <span class="text-muted small">Admission and parent data</span>
-                <button class="column-picker-toggle" type="button" data-bs-toggle="modal" data-bs-target="#studentColumnModal" data-no-row-click>
-                    <i class="bi bi-layout-three-columns"></i>
-                    Show Columns
-                </button>
+            </div>
+
+            <div class="table-controls-row">
+                <div class="table-export-toolbar" id="studentTableExportToolbar">
+                    <button type="button"
+                            class="table-export-btn is-pdf"
+                            id="studentTableExportPdfBtn"
+                            data-export-url="{% url 'institute_admin:student_export' %}"
+                            data-export-format="pdf"
+                            data-no-row-click>
+                        <i class="bi bi-file-earmark-pdf-fill"></i>
+                        <span>Export PDF</span>
+                    </button>
+                    <button type="button"
+                            class="table-export-btn is-excel"
+                            id="studentTableExportExcelBtn"
+                            data-export-url="{% url 'institute_admin:student_export' %}"
+                            data-export-format="excel"
+                            data-no-row-click>
+                        <i class="bi bi-file-earmark-spreadsheet-fill"></i>
+                        <span>Export Excel</span>
+                    </button>
+                    <button type="button"
+                            class="table-export-btn is-custom"
+                            id="studentCustomExportTrigger"
+                            data-bs-toggle="modal"
+                            data-bs-target="#studentExportModal"
+                            data-no-row-click>
+                        <i class="bi bi-sliders2"></i>
+                        <span>Custom Export</span>
+                    </button>
+                    <span class="quick-export-status" id="studentQuickExportStatus" role="status" aria-live="polite"></span>
+                </div>
+
+                <div class="table-column-toolbar">
+                    <button class="column-picker-toggle"
+                            type="button"
+                            id="studentColumnPickerBtn"
+                            data-bs-toggle="modal"
+                            data-bs-target="#studentColumnModal"
+                            data-no-row-click>
+                        <i class="bi bi-layout-three-columns"></i>
+                        <span>Show / Hide Columns</span>
+                        <span class="col-visible-badge" id="studentVisibleColBadge">8 / 14</span>
+                    </button>
+                </div>
             </div>
         </div>
         <div class="table-responsive">
@@ -1301,7 +1705,7 @@
                             <br>
                             <small class="text-muted">
                                 {% for enrollment in student.display_enrollments %}
-                                    {{ enrollment.batch.name }}{% if not forloop.last %}, {% endif %}
+                                    {{ enrollment|enrollment_division_with_class }}{% if not forloop.last %}, {% endif %}
                                 {% empty %}
                                     Not enrolled
                                 {% endfor %}
@@ -1328,6 +1732,7 @@
                                 <a href="{% url 'institute_admin:student_dashboard' student.student_id %}" class="btn btn-sm btn-outline-primary action-btn" title="Dashboard">
                                     <i class="bi bi-speedometer2"></i>
                                 </a>
+                                {% if request.user|has_feature:"students.manage" %}
                                 <a href="{% url 'institute_admin:enrollment_create' %}?student={{ student.student_id }}" class="btn btn-sm btn-outline-success action-btn" data-url="{% url 'institute_admin:enrollment_create' %}?student={{ student.student_id }}" data-ucm-modal="true" data-modal-size="lg" data-modal-title="Enroll Student" onclick="return openStudentWindow(this)" title="Enroll">
                                     <i class="bi bi-diagram-3"></i>
                                 </a>
@@ -1344,6 +1749,7 @@
                                         title="Delete">
                                     <i class="bi bi-trash"></i>
                                 </button>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>
@@ -1605,9 +2011,18 @@
                     </div>
                 </div>
                 <div class="modal-footer ucm-pro-export-footer">
-                    <div class="ucm-pro-export-hint">
-                        <i class="bi bi-funnel"></i>
-                        <span>Active filters on the Students page apply automatically.</span>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="small fw-bold text-muted">Format:</span>
+                        <div class="ucm-export-format-pills">
+                            <label>
+                                <input type="radio" name="format" value="excel" checked>
+                                <span><i class="bi bi-file-earmark-spreadsheet"></i> Excel</span>
+                            </label>
+                            <label>
+                                <input type="radio" name="format" value="pdf">
+                                <span><i class="bi bi-file-earmark-pdf"></i> PDF</span>
+                            </label>
+                        </div>
                     </div>
                     <div class="ucm-pro-export-actions">
                         <button type="button" class="ucm-btn-cancel" data-bs-dismiss="modal">Cancel</button>
@@ -1674,7 +2089,7 @@
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form method="post" action="{% url 'institute_admin:student_bulk_import' %}" enctype="multipart/form-data" id="studentImportForm">
+            <form method="post" action="{% url 'institute_admin:student_bulk_import' %}" enctype="multipart/form-data" id="studentImportForm" data-no-loader="true">
                 {% csrf_token %}
                 <div class="modal-body" style="padding:24px; background:#ffffff; color:#0f172a; max-height:72vh; overflow:auto;">
                     <label class="form-label fw-bold" style="color:#0f172a; font-weight:800; margin-bottom:10px;">Excel File</label>
@@ -1908,11 +2323,24 @@
                 emptyCell.colSpan = safeVisibleColumns.length;
             }
             table.classList.toggle("is-compact", safeVisibleColumns.length <= 5);
+            table.dataset.visibleColumns = JSON.stringify(safeVisibleColumns);
+            const badgeEl = document.getElementById("studentVisibleColBadge");
+            if (badgeEl) {
+                badgeEl.textContent = safeVisibleColumns.length + " / " + allColumns.length;
+            }
 
             if (persist) {
                 writeStoredColumns(safeVisibleColumns);
             }
         }
+
+        window.getVisibleStudentTableColumns = function() {
+            try {
+                const parsed = JSON.parse(table.dataset.visibleColumns || "[]");
+                if (Array.isArray(parsed) && parsed.length) return parsed;
+            } catch (error) {}
+            return defaultColumns.slice();
+        };
 
         toggles.forEach(function(toggle) {
             toggle.addEventListener("change", function() {
@@ -2349,6 +2777,133 @@
     }
 
     updateExportFieldState();
+
+    // Quick PDF / Excel table toolbar exports (syncs active filters & visible columns)
+    (function() {
+        const pdfBtn = document.getElementById("studentTableExportPdfBtn");
+        const excelBtn = document.getElementById("studentTableExportExcelBtn");
+        const statusEl = document.getElementById("studentQuickExportStatus");
+        const filterForm = document.getElementById("studentListFilterForm");
+        const columnFieldMap = {
+            student: ["admission_number", "student_full_name"],
+            student_id: ["student_id"],
+            roll_number: ["roll_number"],
+            pen_no: ["pen_no"],
+            udise_number: ["udise_number"],
+            appar_id: ["appar_id"],
+            gr_number: ["gr_number"],
+            parent: ["guardian_name", "guardian_phone"],
+            enrollments: ["batch"],
+            total_fees: ["total_fees"],
+            paid_amount: ["paid_amount"],
+            due_amount: ["due_amount"],
+            status: ["status"]
+        };
+        let statusHideTimer = null;
+
+        function showQuickExportStatus(text, isError) {
+            if (!statusEl) return;
+            statusEl.textContent = text;
+            statusEl.classList.toggle("is-error", Boolean(isError));
+            statusEl.classList.add("is-visible");
+            clearTimeout(statusHideTimer);
+            statusHideTimer = window.setTimeout(function() {
+                statusEl.classList.remove("is-visible");
+            }, 4000);
+        }
+
+        function buildStudentExportUrl(exportFormat) {
+            const baseBtn = exportFormat === "pdf" ? pdfBtn : excelBtn;
+            const actionUrl = baseBtn ? baseBtn.getAttribute("data-export-url") : "";
+            const url = new URL(actionUrl || window.location.href, window.location.origin);
+
+            if (filterForm) {
+                ["search", "status", "batch"].forEach(function(paramName) {
+                    const field = filterForm.querySelector('[name="' + paramName + '"]');
+                    if (field && field.value && field.value.trim()) {
+                        url.searchParams.set(paramName, field.value.trim());
+                    }
+                });
+            }
+
+            if (exportFormat === "pdf") {
+                url.searchParams.set("format", "pdf");
+            }
+
+            const visibleCols = typeof window.getVisibleStudentTableColumns === "function"
+                ? window.getVisibleStudentTableColumns()
+                : [];
+            const mappedFields = [];
+            visibleCols.forEach(function(col) {
+                const keys = columnFieldMap[col] || [];
+                keys.forEach(function(k) {
+                    if (!mappedFields.includes(k)) {
+                        mappedFields.push(k);
+                    }
+                });
+            });
+
+            const exportFields = mappedFields.length
+                ? mappedFields
+                : ["admission_number", "student_full_name", "mobile", "batch", "total_fees", "paid_amount", "due_amount", "status"];
+
+            exportFields.forEach(function(f) {
+                url.searchParams.append("fields", f);
+            });
+            return url.toString();
+        }
+
+        async function runQuickExport(button, exportFormat) {
+            if (!button || button.disabled) return;
+            const originalHtml = button.innerHTML;
+            const targetUrl = buildStudentExportUrl(exportFormat);
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span>Exporting...</span>';
+
+            try {
+                const response = await fetch(targetUrl, {
+                    method: "GET",
+                    credentials: "same-origin"
+                });
+                if (!response.ok) {
+                    throw new Error("Export failed");
+                }
+                const blob = await response.blob();
+                const contentType = (response.headers.get("content-type") || "").toLowerCase();
+                let ext = exportFormat === "pdf" ? "pdf" : "xlsx";
+                if (contentType.indexOf("csv") !== -1) ext = "csv";
+                const filename = "student_export." + ext;
+                const objectUrl = window.URL.createObjectURL(blob);
+                const anchor = document.createElement("a");
+                anchor.href = objectUrl;
+                anchor.download = filename;
+                anchor.style.display = "none";
+                document.body.appendChild(anchor);
+                anchor.click();
+                anchor.remove();
+                window.setTimeout(function() {
+                    window.URL.revokeObjectURL(objectUrl);
+                }, 2000);
+                showQuickExportStatus((exportFormat === "pdf" ? "PDF" : ext.toUpperCase()) + " downloaded", false);
+            } catch (error) {
+                showQuickExportStatus("Unable to export right now.", true);
+            } finally {
+                button.disabled = false;
+                button.innerHTML = originalHtml;
+            }
+        }
+
+        if (pdfBtn) {
+            pdfBtn.addEventListener("click", function() {
+                runQuickExport(pdfBtn, "pdf");
+            });
+        }
+        if (excelBtn) {
+            excelBtn.addEventListener("click", function() {
+                runQuickExport(excelBtn, "excel");
+            });
+        }
+    })();
 
     const studentImportForm = document.getElementById("studentImportForm");
     const studentImportFile = document.getElementById("studentImportFile");

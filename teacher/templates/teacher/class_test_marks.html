@@ -1,0 +1,339 @@
+{% extends base_template %}
+
+{% block title %}Enter Marks - {{ class_test.title }}{% endblock title %}
+
+{% block content %}
+<style>
+  .ct-marks-banner {
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 20px 24px;
+    margin-bottom: 18px;
+  }
+  .ct-marks-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.16);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    margin-right: 6px;
+    margin-top: 6px;
+  }
+  .ct-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .ct-kpi-box {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .ct-kpi-val { font-size: 1.35rem; font-weight: 800; color: #0f172a; }
+  .ct-kpi-lbl { font-size: 0.75rem; font-weight: 700; color: #64748b; text-transform: uppercase; }
+  .ct-absent-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+  .ct-absent-toggle.is-active {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #991b1b;
+  }
+  .ct-marks-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .ct-marks-banner-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 9px;
+    font-size: 0.83rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    backdrop-filter: blur(8px);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+  .ct-marks-banner-btn:hover,
+  .ct-marks-banner-btn:focus-visible {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #1e3a8a;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.16);
+    outline: none;
+  }
+  .ct-marks-banner-btn-pdf:hover,
+  .ct-marks-banner-btn-pdf:focus-visible { color: #be123c; }
+  .ct-marks-banner-btn-excel:hover,
+  .ct-marks-banner-btn-excel:focus-visible { color: #15803d; }
+  .ct-marks-banner-btn-white {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #1e3a8a;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+  }
+  .ct-marks-banner-btn-white:hover,
+  .ct-marks-banner-btn-white:focus-visible {
+    background: #eff6ff;
+    border-color: #dbeafe;
+    color: #1e3a8a;
+  }
+  .ct-btn-save {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 22px;
+    border-radius: 10px;
+    border: 0;
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: #ffffff;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  }
+  .ct-btn-save:hover,
+  .ct-btn-save:focus-visible {
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(37, 99, 235, 0.3);
+    filter: brightness(1.04);
+    outline: none;
+  }
+</style>
+
+<main id="main" class="main">
+  <div class="pagetitle">
+    <h1>Class Test Marks</h1>
+    <nav>
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url dashboard_url_name %}">Home</a></li>
+        <li class="breadcrumb-item"><a href="{% url list_url_name %}">Class Tests</a></li>
+        <li class="breadcrumb-item active">{{ class_test.title }}</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ct-marks-banner d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h2 class="fw-bold mb-1" style="font-size:1.45rem;">{{ class_test.title }}</h2>
+      <div class="ct-marks-meta">
+        <span><i class="bi bi-book"></i> Class: {{ class_test.course.name }}</span>
+        <span><i class="bi bi-people"></i> Division: {{ class_test.batch.name }}</span>
+        {% if class_test.subject %}<span><i class="bi bi-journal-text"></i> {{ class_test.subject.name }}</span>{% endif %}
+        {% if class_test.teacher_display_name %}<span><i class="bi bi-person-badge"></i> {{ class_test.teacher_display_name }}</span>{% endif %}
+        <span><i class="bi bi-calendar-event"></i> {{ class_test.test_date|date:"d M Y" }}</span>
+        <span><i class="bi bi-award"></i> Out of {{ class_test.max_marks_display }} Marks</span>
+      </div>
+    </div>
+    <div class="ct-marks-actions">
+      <a href="{% url export_url_name class_test.pk %}?format=pdf" class="ct-marks-banner-btn ct-marks-banner-btn-pdf">
+        <i class="bi bi-file-earmark-pdf"></i><span>Export PDF (A4)</span>
+      </a>
+      <a href="{% url export_url_name class_test.pk %}?format=excel" class="ct-marks-banner-btn ct-marks-banner-btn-excel">
+        <i class="bi bi-file-earmark-excel"></i><span>Export Excel</span>
+      </a>
+      <a href="{% url update_url_name class_test.pk %}" class="ct-marks-banner-btn ct-marks-banner-btn-white">
+        <i class="bi bi-pencil"></i><span>Edit Test</span>
+      </a>
+      <a href="{% url list_url_name %}" class="ct-marks-banner-btn">
+        <i class="bi bi-arrow-left"></i><span>All Class Tests</span>
+      </a>
+    </div>
+  </div>
+
+  {% if mark_errors %}
+    <div class="alert alert-danger">
+      <strong>Please fix the following marks error(s):</strong>
+      <ul class="mb-0 mt-1">
+        {% for err in mark_errors %}
+          <li>{{ err }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <div class="ct-kpi-strip">
+    <div class="ct-kpi-box">
+      <div class="ct-kpi-val">{{ stats.total_students }}</div>
+      <div class="ct-kpi-lbl">Total Students</div>
+    </div>
+    <div class="ct-kpi-box">
+      <div class="ct-kpi-val text-success">{{ stats.present_count }}</div>
+      <div class="ct-kpi-lbl">Present Marked</div>
+    </div>
+    <div class="ct-kpi-box">
+      <div class="ct-kpi-val text-danger">{{ stats.absent_count }}</div>
+      <div class="ct-kpi-lbl">Absent (NA / 0)</div>
+    </div>
+    <div class="ct-kpi-box">
+      <div class="ct-kpi-val text-warning">{{ stats.pending_count }}</div>
+      <div class="ct-kpi-lbl">Pending</div>
+    </div>
+    <div class="ct-kpi-box">
+      <div class="ct-kpi-val text-primary">{{ stats.highest_mark_display|default:"-" }}</div>
+      <div class="ct-kpi-lbl">Highest</div>
+    </div>
+    <div class="ct-kpi-box">
+      <div class="ct-kpi-val">{{ stats.average_mark_display|default:"-" }}{% if stats.average_percentage %} <small class="fs-6 text-muted">({{ stats.average_percentage }}%)</small>{% endif %}</div>
+      <div class="ct-kpi-lbl">Class Average</div>
+    </div>
+  </div>
+
+  <div class="card border shadow-sm">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+      <div>
+        <h6 class="fw-bold mb-0">Marks Entry Sheet (Out of {{ class_test.max_marks_display }})</h6>
+        <small class="text-muted">Enter score up to {{ class_test.max_marks_display }}, or enter <strong>NA</strong> / <strong>0</strong> and mark Absent.</small>
+      </div>
+      <input type="search" id="marksStudentSearch" class="form-control form-control-sm" style="max-width:280px;" placeholder="Search student name, roll, adm no...">
+    </div>
+
+    <form method="post" id="marksEntryForm">
+      {% csrf_token %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="marksEntryTable">
+          <thead class="table-light">
+            <tr>
+              <th style="width:90px;">Roll No.</th>
+              <th style="width:140px;">Admission No.</th>
+              <th>Student Name</th>
+              <th style="width:170px;">Marks (Out of {{ class_test.max_marks_display }})</th>
+              <th style="width:150px;">Absent</th>
+              <th style="width:220px;">Remark</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in student_rows %}
+              <tr data-search="{{ row.name|lower }} {{ row.roll_number|lower }} {{ row.admission_number|lower }}">
+                <td>
+                  <input type="hidden" name="student_ids" value="{{ row.session.pk }}">
+                  <span class="fw-semibold">{{ row.roll_number }}</span>
+                </td>
+                <td class="text-muted small">{{ row.admission_number }}</td>
+                <td class="fw-semibold">{{ row.name }}</td>
+                <td>
+                  <input
+                    type="text"
+                    class="form-control form-control-sm ct-mark-field"
+                    name="mark_{{ row.session.pk }}"
+                    value="{{ row.raw_mark }}"
+                    placeholder="0 - {{ class_test.max_marks_display }} or NA"
+                  >
+                </td>
+                <td>
+                  <label class="ct-absent-toggle {% if row.is_absent %}is-active{% endif %}">
+                    <input
+                      type="checkbox"
+                      class="form-check-input m-0 ct-absent-checkbox"
+                      name="absent_{{ row.session.pk }}"
+                      value="1"
+                      {% if row.is_absent %}checked{% endif %}
+                    >
+                    <span>Absent (NA)</span>
+                  </label>
+                </td>
+                <td>
+                  <input
+                    type="text"
+                    class="form-control form-control-sm"
+                    name="remark_{{ row.session.pk }}"
+                    value="{{ row.remark }}"
+                    placeholder="Optional remark"
+                  >
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="6" class="text-center py-4 text-muted">No active students enrolled in this Class &amp; Division.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if student_rows %}
+      <div class="card-footer bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+        <span class="small text-muted">Tip: Typing <strong>NA</strong> automatically checks Absent; entering <strong>0</strong> is accepted for both present and absent students.</span>
+        <button type="submit" class="ct-btn-save">
+          <i class="bi bi-check2-circle"></i><span>Save Marks</span>
+        </button>
+      </div>
+      {% endif %}
+    </form>
+  </div>
+</main>
+
+<script>
+(function () {
+  var searchInput = document.getElementById("marksStudentSearch");
+  if (searchInput) {
+    searchInput.addEventListener("input", function () {
+      var q = searchInput.value.trim().toLowerCase();
+      document.querySelectorAll("#marksEntryTable tbody tr").forEach(function (tr) {
+        var hay = tr.getAttribute("data-search") || "";
+        tr.classList.toggle("d-none", Boolean(q) && hay.indexOf(q) === -1);
+      });
+    });
+  }
+
+  document.querySelectorAll("#marksEntryTable tbody tr").forEach(function (tr) {
+    var field = tr.querySelector(".ct-mark-field");
+    var checkbox = tr.querySelector(".ct-absent-checkbox");
+    var chip = tr.querySelector(".ct-absent-toggle");
+    if (!field || !checkbox || !chip) return;
+
+    checkbox.addEventListener("change", function () {
+      chip.classList.toggle("is-active", checkbox.checked);
+      if (checkbox.checked) {
+        if (field.value.trim() !== "0") {
+          field.value = "NA";
+        }
+      } else if (field.value.trim().toUpperCase() === "NA") {
+        field.value = "";
+      }
+    });
+
+    field.addEventListener("input", function () {
+      var upper = field.value.trim().toUpperCase();
+      if (upper === "NA" || upper === "N/A" || upper === "AB") {
+        checkbox.checked = true;
+        chip.classList.add("is-active");
+      } else if (upper !== "" && upper !== "0" && checkbox.checked) {
+        checkbox.checked = false;
+        chip.classList.remove("is-active");
+      }
+    });
+  });
+})();
+</script>
+{% endblock content %}

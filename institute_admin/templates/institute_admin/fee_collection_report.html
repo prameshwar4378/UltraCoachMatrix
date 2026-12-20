@@ -1,4 +1,5 @@
 {% extends "institute_admin/base.html" %}
+{% load fee_tags %}
 
 {% block title %}Fees Report Dashboard{% endblock title %}
 
@@ -1000,7 +1001,7 @@
                                     <td>{{ payment.invoice.student }}</td>
                                     <td>{{ payment.report_course_label }}</td>
                                     <td>{{ payment.report_batch_label }}</td>
-                                    <td>{{ payment.invoice.title }}</td>
+                                    <td>{{ payment.invoice|invoice_display_title }}</td>
                                     <td>{{ payment.invoice.get_status_display }}</td>
                                     <td>{{ payment.get_method_display }}</td>
                                     <td class="text-end {% if payment.status == 'ACTIVE' %}amount-positive{% else %}amount-negative{% endif %}">Rs. {{ payment.amount|floatformat:2 }}</td>
@@ -1129,7 +1130,7 @@
                                     <td>{{ payment.invoice.student }}</td>
                                     <td>{{ payment.report_course_label }}</td>
                                     <td>{{ payment.report_batch_label }}</td>
-                                    <td>{{ payment.invoice.title }}</td>
+                                    <td>{{ payment.invoice|invoice_display_title }}</td>
                                     <td>{{ payment.get_method_display }}</td>
                                     <td class="text-end amount-positive">Rs. {{ payment.amount|floatformat:2 }}</td>
                                 </tr>
@@ -1179,7 +1180,7 @@
                             <thead><tr><th>Due Date</th><th>Invoice</th><th>Category</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
                             <tbody>
                                 {% for invoice in ledger_invoice_rows %}
-                                <tr><td>{{ invoice.due_date|date:"d M Y" }}</td><td>{{ invoice.title }}</td><td>{% if invoice.category %}{{ invoice.category.name }}{% else %}General{% endif %}</td><td class="text-end amount-neutral">Rs. {{ invoice.amount|floatformat:2 }}</td><td>{{ invoice.get_status_display }}</td></tr>
+                                <tr><td>{{ invoice.due_date|date:"d M Y" }}</td><td>{{ invoice|invoice_display_title }}</td><td>{% if invoice.category %}{{ invoice.category.name }}{% else %}General{% endif %}</td><td class="text-end amount-neutral">Rs. {{ invoice.amount|floatformat:2 }}</td><td>{{ invoice.get_status_display }}</td></tr>
                                 {% empty %}
                                 <tr><td colspan="5" class="empty-line">No ledger invoice rows found.</td></tr>
                                 {% endfor %}

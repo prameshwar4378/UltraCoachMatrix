@@ -1,0 +1,122 @@
+{% extends "institute_admin/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block breadcrumb %}Report Card Generator / Class Blueprints / {{ page_title }}{% endblock %}
+
+{% block content %}
+<style>
+    .bp-meta-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 18px 20px;
+        margin-bottom: 20px;
+    }
+    .bp-toggle-tile {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+    @media (max-width: 767.98px) {
+        .bp-meta-box { padding: 14px; }
+        .bp-form-actions { flex-direction: column-reverse; }
+        .bp-form-actions .btn { width: 100%; }
+    }
+</style>
+
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <div class="rc-hero-banner is-emerald">
+        <div>
+            <div class="rc-hero-eyebrow">
+                <i class="bi bi-layers-half"></i> Class Blueprint Configuration
+                {% if academic_year %}
+                    <span class="rc-session-pill ms-1">Session: {{ academic_year.name }}{% if not academic_year.is_active %} (Inactive){% endif %}</span>
+                {% endif %}
+            </div>
+            <h1 class="rc-hero-title">{{ page_title }}</h1>
+            <p class="rc-hero-subtitle">Configure Class-specific subjects, marks columns, custom mark weightage, and optional default teachers.</p>
+        </div>
+        <div class="rc-hero-actions">
+            <a href="{% url 'report_card_admin:blueprint_list' %}" class="btn btn-light btn-sm rc-btn">
+                <i class="bi bi-arrow-left"></i> Back to Blueprints
+            </a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="rc-surface-card rc-form-shell is-emerald">
+        <div class="rc-card-head-bar">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-sliders text-success me-2"></i>Blueprint Setup &amp; Subject Weightage Matrix</h6>
+                    <small class="text-muted">Set blueprint metadata first, then check subjects and enter marks columns below.</small>
+                </div>
+                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">Reusable Exam Scheme</span>
+            </div>
+        </div>
+        <div class="p-3 p-md-4">
+            <form method="post" id="blueprintBuilderForm">
+                {% csrf_token %}
+                {{ form.subjects_json }}
+                {{ form.academic_year }}
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger rounded-3">{{ form.non_field_errors|join:", " }}</div>
+                {% endif %}
+
+                <div class="bp-meta-box">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small text-dark" for="{{ form.course.id_for_label }}">{{ form.course.label }}</label>
+                            {{ form.course }}
+                            {% for error in form.course.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small text-dark" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+                            {{ form.name }}
+                            {% for error in form.name.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-4 d-flex flex-column gap-2">
+                            <div class="bp-toggle-tile">
+                                <label class="form-check-label fw-semibold small mb-0" for="{{ form.is_default_for_class.id_for_label }}">{{ form.is_default_for_class.label }}</label>
+                                <div class="form-check form-switch m-0">{{ form.is_default_for_class }}</div>
+                            </div>
+                            <div class="bp-toggle-tile">
+                                <label class="form-check-label fw-semibold small mb-0" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
+                                <div class="form-check form-switch m-0">{{ form.is_active }}</div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small text-dark" for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+                            {{ form.description }}
+                            {% for error in form.description.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                {% include "report_card/institute_admin/_subject_matrix_widget.html" with matrix_mode="blueprint" json_input_id=form.subjects_json.id_for_label form_id="blueprintBuilderForm" matrix_readonly=False %}
+
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-4 pt-3 border-top bp-form-actions">
+                    <a href="{% url 'report_card_admin:blueprint_list' %}" class="btn btn-light border rc-btn">Cancel</a>
+                    <button type="submit" class="btn btn-success rc-btn px-4">
+                        <i class="bi bi-check2-circle"></i> Save Class Blueprint
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+</main>
+{% endblock %}

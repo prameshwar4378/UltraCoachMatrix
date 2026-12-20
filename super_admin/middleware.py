@@ -27,8 +27,14 @@ class InstituteSubscriptionMiddleware:
         "/api/auth/login/",
         "/api/auth/logout/",
         "/api/mobile/auth/login/",
+        "/api/mobile/auth/refresh/",
         "/api/mobile/auth/logout/",
         "/api/mobile/auth/me/",
+        "/api/v1/health/",
+        "/api/v1/auth/login/",
+        "/api/partner/auth/login/",
+        "/api/partner/auth/refresh/",
+        "/api/partner/auth/logout/",
     }
 
     def __init__(self, get_response):

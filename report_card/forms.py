@@ -6,8 +6,10 @@ from decimal import Decimal
 from django import forms
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
-from institute_admin.models import AcademicYear, Batch, Subject
+from institute_admin.models import AcademicYear, Batch, Course, Subject
+from permissions import get_teaching_faculty_users, user_is_teaching_faculty
 from student_parent.models import StudentAcademicSession
 from super_admin.models import UserProfile
 
@@ -15,6 +17,7 @@ from .models import (
     ReportCardAssessment,
     ReportCardAssessmentSubject,
     ReportCardAssessmentSubjectComponent,
+    ReportCardClassBlueprint,
     ReportCardGradeRule,
     ReportCardTeacherSubjectAllocation,
 )
@@ -48,20 +51,37 @@ class ReportCardAssessmentForm(forms.ModelForm):
         label="Classes / divisions",
         widget=forms.SelectMultiple,
     )
+    auto_apply_blueprints = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Auto-apply matching Class Subject Blueprints",
+    )
+    open_immediately = forms.BooleanField(
+        required=False,
+        initial=False,
+        label="Open marks entry immediately for divisions that already have subjects",
+    )
+    auto_create_grade_rules = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Auto-create standard grade rules if none exist for this year",
+    )
 
     class Meta:
         model = ReportCardAssessment
-        fields = ("academic_year", "batch", "title", "assessment_date", "result_date")
+        fields = ("academic_year", "batch", "title", "assessment_date", "result_date", "notes")
         labels = {
             "academic_year": "Academic year",
             "batch": "Class / division",
             "title": "Assessment name",
             "assessment_date": "Assessment date",
             "result_date": "Result date",
+            "notes": "Instructions / notes",
         }
         widgets = {
             "assessment_date": forms.DateInput(attrs={"type": "date"}),
             "result_date": forms.DateInput(attrs={"type": "date"}),
+            "notes": forms.Textarea(attrs={"rows": 2, "placeholder": "Optional notes for teachers or internal exam instructions..."}),
         }
 
     def __init__(self, *args, user=None, institute=None, academic_year=None, **kwargs):
@@ -88,9 +108,10 @@ class ReportCardAssessmentForm(forms.ModelForm):
                 batches = batches.filter(academic_year=self.selected_academic_year)
         elif self.institute:
             academic_years = self.institute.academic_years.filter(is_active=True).order_by("-start_date")
+            if self.selected_academic_year:
+                academic_years = self.institute.academic_years.filter(pk=self.selected_academic_year.pk)
             batches = Batch.objects.filter(institute=self.institute, is_active=True)
             if self.selected_academic_year:
-                academic_years = academic_years.filter(pk=self.selected_academic_year.pk)
                 batches = batches.filter(academic_year=self.selected_academic_year)
 
         batches = batches.prefetch_related("courses")
@@ -102,8 +123,10 @@ class ReportCardAssessmentForm(forms.ModelForm):
         for field_name in ("academic_year", "batch"):
             _add_form_select(self.fields[field_name])
         _add_form_select(self.fields["batches"])
-        for field_name in ("title", "assessment_date", "result_date"):
+        for field_name in ("title", "assessment_date", "result_date", "notes"):
             _add_form_control(self.fields[field_name])
+        for field_name in ("auto_apply_blueprints", "open_immediately", "auto_create_grade_rules"):
+            self.fields[field_name].widget.attrs["class"] = "form-check-input"
         self.fields["title"].widget.attrs.update({"placeholder": "Example: Mid Term Assessment"})
         self.fields["batches"].widget.attrs.update({"data-searchable": "false", "size": "5"})
         if self.selected_academic_year:
@@ -167,6 +190,12 @@ class ReportCardAssessmentForm(forms.ModelForm):
 
 class ReportCardAssessmentSubjectForm(forms.ModelForm):
     components_json = forms.CharField(required=False, widget=forms.HiddenInput)
+    teachers = forms.ModelMultipleChoiceField(
+        queryset=User.objects.none(),
+        required=False,
+        label="Assigned teacher(s)",
+        widget=forms.SelectMultiple,
+    )
 
     class Meta:
         model = ReportCardAssessmentSubject
@@ -209,6 +238,22 @@ class ReportCardAssessmentSubjectForm(forms.ModelForm):
         self.fields["subject"].queryset = subjects
 
         _add_form_select(self.fields["subject"])
+        teachers = User.objects.none()
+        if self.institute:
+            teachers = get_teaching_faculty_users(self.institute)
+        self.fields["teachers"].queryset = teachers
+        self.fields["teachers"].label_from_instance = lambda user: user.get_full_name() or user.username
+        _add_form_select(self.fields["teachers"])
+        if self.assessment and self.instance.pk and self.instance.subject_id:
+            self.fields["teachers"].initial = list(
+                ReportCardTeacherSubjectAllocation.objects.filter(
+                    institute=self.assessment.institute,
+                    academic_year=self.assessment.academic_year,
+                    batch=self.assessment.batch,
+                    subject_id=self.instance.subject_id,
+                    is_active=True,
+                ).values_list("teacher_id", flat=True)
+            )
         for field_name in ("max_marks", "passing_marks", "weightage", "display_order"):
             _add_form_control(self.fields[field_name])
         for field_name in ("is_optional", "include_in_total"):
@@ -217,7 +262,14 @@ class ReportCardAssessmentSubjectForm(forms.ModelForm):
         self.fields["weightage"].required = False
         self.fields["display_order"].required = False
         self.fields["max_marks"].widget = forms.HiddenInput()
-        self.fields["weightage"].widget = forms.HiddenInput()
+        self.fields["weightage"].widget = forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "step": "0.01",
+                "min": "0.01",
+                "placeholder": "Auto (= Total Marks)",
+            }
+        )
         self.fields["display_order"].widget = forms.HiddenInput()
         self.fields["components_json"].initial = self._initial_components_json()
 
@@ -296,14 +348,17 @@ class ReportCardAssessmentSubjectForm(forms.ModelForm):
             self.add_error("components_json", "At least one marks column must be included in total.")
         if passing_marks is not None and passing_marks > component_total:
             self.add_error("passing_marks", "Passing marks cannot exceed the total marks.")
+        resolved_weightage = weightage if weightage not in (None, "") else component_total
+        if resolved_weightage is not None and resolved_weightage <= 0:
+            self.add_error("weightage", "Weightage must be greater than 0.")
         cleaned_data["max_marks"] = component_total
-        cleaned_data["weightage"] = component_total
+        cleaned_data["weightage"] = resolved_weightage
         if self.instance.pk:
             cleaned_data["display_order"] = self.instance.display_order
         else:
             cleaned_data["display_order"] = self._next_subject_display_order()
         self.instance.max_marks = component_total
-        self.instance.weightage = component_total
+        self.instance.weightage = resolved_weightage
         self.instance.display_order = cleaned_data["display_order"]
         return cleaned_data
 
@@ -561,13 +616,17 @@ class ReportCardGradeRuleForm(forms.ModelForm):
                 data["academic_year"] = str(academic_year.pk)
                 args = (data, *args[1:])
         super().__init__(*args, **kwargs)
-        self.institute = institute or getattr(self.instance, "institute", None)
+        self.institute = institute
         self.selected_academic_year = academic_year or getattr(self.instance, "academic_year", None)
         if self.institute:
             self.instance.institute = self.institute
         academic_years = AcademicYear.objects.none()
         if self.institute:
             academic_years = self.institute.academic_years.filter(is_active=True).order_by("-start_date")
+            if self.selected_academic_year:
+                academic_years = self.institute.academic_years.filter(
+                    Q(is_active=True) | Q(pk=self.selected_academic_year.pk)
+                ).order_by("-start_date")
         self.fields["academic_year"].queryset = academic_years
         self.fields["academic_year"].required = False
         if self.selected_academic_year:
@@ -645,7 +704,9 @@ class ReportCardTeacherSubjectAllocationForm(forms.ModelForm):
                 data["academic_year"] = str(academic_year.pk)
                 args = (data, *args[1:])
         super().__init__(*args, **kwargs)
-        self.institute = institute or getattr(self.instance, "institute", None)
+        self.institute = institute
+        if self.institute and not self.instance.institute_id:
+            self.instance.institute = self.institute or getattr(self.instance, "institute", None)
         self.created_by = created_by
         self.selected_academic_year = academic_year or getattr(self.instance, "academic_year", None)
         if self.institute:
@@ -658,12 +719,11 @@ class ReportCardTeacherSubjectAllocationForm(forms.ModelForm):
         self.fields["teacher"].queryset = User.objects.none()
 
         if self.institute:
-            self.fields["academic_year"].queryset = self.institute.academic_years.filter(is_active=True).order_by("-start_date")
-            self.fields["teacher"].queryset = User.objects.filter(
-                profile__institute=self.institute,
-                profile__role=UserProfile.Role.TEACHER,
-                is_active=True,
-            ).order_by("first_name", "last_name", "username")
+            ay_qs = self.institute.academic_years.filter(is_active=True)
+            if academic_year:
+                ay_qs = self.institute.academic_years.filter(Q(is_active=True) | Q(pk=academic_year.pk))
+            self.fields["academic_year"].queryset = ay_qs.order_by("-start_date")
+            self.fields["teacher"].queryset = get_teaching_faculty_users(self.institute)
             if academic_year:
                 self.fields["batch"].queryset = Batch.objects.filter(
                     institute=self.institute,
@@ -718,7 +778,7 @@ class ReportCardTeacherSubjectAllocationForm(forms.ModelForm):
                 self.add_error("subject", "Selected subject belongs to another academic year.")
         if self.institute and teacher:
             profile = getattr(teacher, "profile", None)
-            if not profile or profile.role != UserProfile.Role.TEACHER:
+            if not profile or not user_is_teaching_faculty(teacher):
                 self.add_error("teacher", "Selected user must be a teacher.")
             elif profile.institute_id != self.institute.pk:
                 self.add_error("teacher", "Selected teacher belongs to another institute.")
@@ -745,3 +805,90 @@ class ReportCardTeacherSubjectAllocationForm(forms.ModelForm):
         if commit:
             instance.save()
         return instance
+
+
+class ReportCardClassBlueprintForm(forms.ModelForm):
+    subjects_json = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    class Meta:
+        model = ReportCardClassBlueprint
+        fields = ("academic_year", "course", "name", "description", "is_default_for_class", "is_active")
+        labels = {
+            "academic_year": "Academic year",
+            "course": "Class",
+            "name": "Blueprint name",
+            "description": "Notes / scheme description",
+            "is_default_for_class": "Set as default scheme for this Class",
+            "is_active": "Active",
+        }
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 2, "placeholder": "e.g., Term Exam pattern with 80 Theory + 20 Oral"}),
+        }
+
+    def __init__(self, *args, institute=None, academic_year=None, **kwargs):
+        if args and academic_year:
+            data = args[0]
+            if data is not None and not data.get("academic_year"):
+                data = data.copy()
+                data["academic_year"] = str(academic_year.pk)
+                args = (data, *args[1:])
+        super().__init__(*args, **kwargs)
+        self.institute = institute
+        if self.institute and not self.instance.institute_id:
+            self.instance.institute = self.institute
+        self.selected_academic_year = academic_year or getattr(self.instance, "academic_year", None)
+        if self.institute:
+            ay_qs = self.institute.academic_years.filter(is_active=True)
+            if self.selected_academic_year:
+                ay_qs = self.institute.academic_years.filter(Q(is_active=True) | Q(pk=self.selected_academic_year.pk))
+            self.fields["academic_year"].queryset = ay_qs.order_by("-start_date")
+            courses = Course.objects.filter(institute=self.institute, is_active=True).order_by("name")
+            if self.selected_academic_year:
+                courses = courses.filter(academic_year=self.selected_academic_year)
+            self.fields["course"].queryset = courses
+        else:
+            self.fields["academic_year"].queryset = AcademicYear.objects.none()
+            self.fields["course"].queryset = Course.objects.none()
+
+        self.fields["course"].required = False
+        self.fields["course"].empty_label = "--- General / Multiple Classes ---"
+        _add_form_select(self.fields["academic_year"])
+        _add_form_select(self.fields["course"])
+        _add_form_control(self.fields["name"])
+        _add_form_control(self.fields["description"])
+        self.fields["name"].widget.attrs["placeholder"] = "e.g., Std 10 - Main Exam Pattern"
+        for flag in ("is_default_for_class", "is_active"):
+            self.fields[flag].widget.attrs["class"] = "form-check-input"
+        if self.selected_academic_year:
+            self.fields["academic_year"].initial = self.selected_academic_year
+            self.fields["academic_year"].widget = forms.HiddenInput()
+
+
+class CopyBatchAllocationsForm(forms.Form):
+    source_batch = forms.ModelChoiceField(queryset=Batch.objects.none(), label="Copy teachers from Division")
+    target_batches = forms.ModelMultipleChoiceField(
+        queryset=Batch.objects.none(),
+        label="Apply to Division(s)",
+        widget=forms.SelectMultiple,
+    )
+    replace_target = forms.BooleanField(
+        required=False,
+        initial=False,
+        label="Replace existing teacher allocations on target division(s)",
+    )
+
+    def __init__(self, *args, institute=None, academic_year=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        batches = Batch.objects.none()
+        if institute:
+            batches = Batch.objects.filter(institute=institute, is_active=True).prefetch_related("courses").order_by("name")
+            if academic_year:
+                batches = batches.filter(academic_year=academic_year)
+        self.fields["source_batch"].queryset = batches
+        self.fields["target_batches"].queryset = batches
+        self.fields["source_batch"].label_from_instance = lambda b: b.label_with_class
+        self.fields["target_batches"].label_from_instance = lambda b: b.label_with_class
+        _add_form_select(self.fields["source_batch"])
+        _add_form_select(self.fields["target_batches"])
+        self.fields["target_batches"].widget.attrs.update({"data-searchable": "false", "size": "6"})
+        self.fields["replace_target"].widget.attrs["class"] = "form-check-input"

@@ -22,6 +22,252 @@ def _user_display_name(user):
     return user.get_full_name() or user.username
 
 
+class ReportCardClassBlueprint(models.Model):
+    """Reusable subject and mark-weightage scheme for a class (or exam pattern)."""
+
+    institute = models.ForeignKey(
+        "super_admin.Institute",
+        on_delete=models.CASCADE,
+        related_name="report_card_class_blueprints",
+    )
+    academic_year = models.ForeignKey(
+        "institute_admin.AcademicYear",
+        on_delete=models.PROTECT,
+        related_name="report_card_class_blueprints",
+    )
+    course = models.ForeignKey(
+        "institute_admin.Course",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="report_card_blueprints",
+    )
+    name = models.CharField(max_length=160)
+    description = models.TextField(blank=True)
+    is_default_for_class = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_report_card_blueprints",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name", "-updated_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["institute", "academic_year", "name"],
+                name="rc_blueprint_unique_year_name",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["institute", "academic_year", "is_active"], name="rc_bp_scope_idx"),
+            models.Index(fields=["course", "is_active"], name="rc_bp_course_idx"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.academic_year_id and self.academic_year.institute_id != self.institute_id:
+            errors["academic_year"] = "Selected academic year belongs to another institute."
+        if self.course_id:
+            if self.course.institute_id != self.institute_id:
+                errors["course"] = "Selected class belongs to another institute."
+            if self.academic_year_id and self.course.academic_year_id != self.academic_year_id:
+                errors["course"] = "Selected class belongs to another academic year."
+        if not (self.name or "").strip() and self.course_id:
+            self.name = f"{self.course.name} Subject Scheme"
+        if not (self.name or "").strip():
+            errors["name"] = "Blueprint name is required."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        if not (self.name or "").strip() and self.course_id:
+            self.name = f"{self.course.name} Subject Scheme"
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class ReportCardClassBlueprintSubject(models.Model):
+    blueprint = models.ForeignKey(
+        ReportCardClassBlueprint,
+        on_delete=models.CASCADE,
+        related_name="subjects",
+    )
+    subject = models.ForeignKey(
+        "institute_admin.Subject",
+        on_delete=models.PROTECT,
+        related_name="report_card_blueprint_subjects",
+    )
+    default_teacher = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="default_report_card_blueprint_subjects",
+    )
+    max_marks = models.DecimalField(max_digits=7, decimal_places=2, validators=[POSITIVE_MARKS_VALIDATOR])
+    passing_marks = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MARKS_VALIDATOR],
+    )
+    weightage = models.DecimalField(max_digits=7, decimal_places=2, validators=[POSITIVE_MARKS_VALIDATOR])
+    display_order = models.PositiveIntegerField(default=1)
+    is_optional = models.BooleanField(default=False)
+    include_in_total = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["display_order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["blueprint", "subject"],
+                name="rc_bp_subj_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.blueprint} - {self.subject}"
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.blueprint_id and self.subject_id:
+            if self.subject.institute_id != self.blueprint.institute_id:
+                errors["subject"] = "Selected subject belongs to another institute."
+            if self.subject.academic_year_id != self.blueprint.academic_year_id:
+                errors["subject"] = "Selected subject belongs to another academic year."
+        if self.default_teacher_id and self.blueprint_id:
+            from permissions import user_is_teaching_faculty
+
+            profile = getattr(self.default_teacher, "profile", None)
+            if not profile or not user_is_teaching_faculty(self.default_teacher):
+                errors["default_teacher"] = "Selected user must be a teacher."
+            elif profile.institute_id != self.blueprint.institute_id:
+                errors["default_teacher"] = "Selected teacher belongs to another institute."
+        if self.passing_marks is not None and self.max_marks is not None and self.passing_marks > self.max_marks:
+            errors["passing_marks"] = "Passing marks cannot exceed max marks."
+        if self.weightage is not None and self.weightage <= 0:
+            errors["weightage"] = "Weightage must be greater than 0."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        if self.weightage is None and self.max_marks is not None:
+            self.weightage = self.max_marks
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class ReportCardClassBlueprintComponent(models.Model):
+    blueprint_subject = models.ForeignKey(
+        ReportCardClassBlueprintSubject,
+        on_delete=models.CASCADE,
+        related_name="components",
+    )
+    name = models.CharField(max_length=80)
+    max_marks = models.DecimalField(max_digits=7, decimal_places=2, validators=[POSITIVE_MARKS_VALIDATOR])
+    passing_marks = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MARKS_VALIDATOR],
+    )
+    weightage = models.DecimalField(max_digits=7, decimal_places=2, validators=[POSITIVE_MARKS_VALIDATOR])
+    display_order = models.PositiveIntegerField(default=1)
+    include_in_total = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["display_order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["blueprint_subject", "name"],
+                name="rc_bp_comp_unique_name",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.blueprint_subject} - {self.name}"
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if not (self.name or "").strip():
+            errors["name"] = "Component name is required."
+        if self.passing_marks is not None and self.max_marks is not None and self.passing_marks > self.max_marks:
+            errors["passing_marks"] = "Passing marks cannot exceed max marks."
+        if self.weightage is not None and self.weightage <= 0:
+            errors["weightage"] = "Weightage must be greater than 0."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        if self.weightage is None and self.max_marks is not None:
+            self.weightage = self.max_marks
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class ReportCardExamGroup(models.Model):
+    """Logical multi-class / multi-division exam container for grouped management."""
+
+    institute = models.ForeignKey(
+        "super_admin.Institute",
+        on_delete=models.CASCADE,
+        related_name="report_card_exam_groups",
+    )
+    academic_year = models.ForeignKey(
+        "institute_admin.AcademicYear",
+        on_delete=models.PROTECT,
+        related_name="report_card_exam_groups",
+    )
+    title = models.CharField(max_length=160)
+    assessment_date = models.DateField(null=True, blank=True)
+    result_date = models.DateField(null=True, blank=True)
+    description = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_report_card_exam_groups",
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "title"]
+        indexes = [
+            models.Index(fields=["institute", "academic_year", "-created_at"], name="rc_examgrp_scope_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.title} ({self.academic_year})"
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.academic_year_id and self.academic_year.institute_id != self.institute_id:
+            errors["academic_year"] = "Selected academic year belongs to another institute."
+        if self.assessment_date and self.result_date and self.result_date < self.assessment_date:
+            errors["result_date"] = "Result date cannot be before assessment date."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
 class ReportCardAssessment(models.Model):
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "Draft"
@@ -47,7 +293,22 @@ class ReportCardAssessment(models.Model):
         on_delete=models.PROTECT,
         related_name="report_card_assessments",
     )
+    exam_group = models.ForeignKey(
+        ReportCardExamGroup,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assessments",
+    )
+    blueprint = models.ForeignKey(
+        ReportCardClassBlueprint,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assessments",
+    )
     title = models.CharField(max_length=160)
+    notes = models.TextField(blank=True)
     assessment_date = models.DateField(null=True, blank=True)
     result_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=30, choices=Status.choices, default=Status.DRAFT)
@@ -105,6 +366,7 @@ class ReportCardAssessment(models.Model):
             models.Index(fields=["created_by", "-created_at"], name="rc_assess_creator_idx"),
             models.Index(fields=["institute", "is_deleted", "academic_year"], name="rc_assess_deleted_idx"),
             models.Index(fields=["is_deleted", "deleted_at"], name="rc_assess_bin_idx"),
+            models.Index(fields=["exam_group", "status"], name="rc_assess_group_idx"),
         ]
 
     def __str__(self):
@@ -120,6 +382,16 @@ class ReportCardAssessment(models.Model):
                 errors["batch"] = "Selected batch belongs to another institute."
             if self.academic_year_id and self.batch.academic_year_id != self.academic_year_id:
                 errors["batch"] = "Selected batch belongs to another academic year."
+        if self.exam_group_id:
+            if self.exam_group.institute_id != self.institute_id:
+                errors["exam_group"] = "Selected exam group belongs to another institute."
+            if self.academic_year_id and self.exam_group.academic_year_id != self.academic_year_id:
+                errors["exam_group"] = "Selected exam group belongs to another academic year."
+        if self.blueprint_id:
+            if self.blueprint.institute_id != self.institute_id:
+                errors["blueprint"] = "Selected class blueprint belongs to another institute."
+            if self.academic_year_id and self.blueprint.academic_year_id != self.academic_year_id:
+                errors["blueprint"] = "Selected class blueprint belongs to another academic year."
         if self.assessment_date and self.result_date and self.result_date < self.assessment_date:
             errors["result_date"] = "Result date cannot be before assessment date."
         if errors:
@@ -803,8 +1075,10 @@ class ReportCardTeacherSubjectAllocation(models.Model):
             if self.academic_year_id and self.subject.academic_year_id != self.academic_year_id:
                 errors["subject"] = "Selected subject belongs to another academic year."
         if self.teacher_id:
+            from permissions import user_is_teaching_faculty
+
             profile = getattr(self.teacher, "profile", None)
-            if not profile or profile.role != UserProfile.Role.TEACHER:
+            if not profile or not user_is_teaching_faculty(self.teacher):
                 errors["teacher"] = "Selected user must be a teacher."
             elif profile.institute_id != self.institute_id:
                 errors["teacher"] = "Selected teacher belongs to another institute."
@@ -834,6 +1108,10 @@ class ReportCardAuditLog(models.Model):
         ASSESSMENT_DELETED = "ASSESSMENT_DELETED", "Assessment deleted"
         ASSESSMENT_RESTORED = "ASSESSMENT_RESTORED", "Assessment restored"
         ASSESSMENT_PERMANENTLY_DELETED = "ASSESSMENT_PERMANENTLY_DELETED", "Assessment permanently deleted"
+        BLUEPRINT_APPLIED = "BLUEPRINT_APPLIED", "Blueprint applied"
+        BULK_STRUCTURE_SAVED = "BULK_STRUCTURE_SAVED", "Bulk structure saved"
+        ALLOCATION_SYNCED = "ALLOCATION_SYNCED", "Teacher allocations synced"
+        DEFAULT_GRADES_APPLIED = "DEFAULT_GRADES_APPLIED", "Default grade rules applied"
 
     assessment = models.ForeignKey(
         ReportCardAssessment,

@@ -1,3 +1,4 @@
+{% load static %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -6,62 +7,70 @@
     <title>Report Card</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{% static 'css/ucm-report-card.css' %}?v=20261218-1">
     <style>
-        :root { --primary:#6042c8; --dark:#442c9f; --border:#e5e7eb; --muted:#6b7280; --text:#111827; }
-        body { color:var(--text); }
-        .rc-report { background:#fff; border:1px solid #dbe3ef; border-radius:8px; box-shadow:0 16px 38px rgba(16,24,40,.08); overflow:hidden; }
-        .rc-header { padding:24px 28px; border-bottom:1px solid #e5e7eb; background:linear-gradient(135deg,#f8fafc,#f5f3ff); }
-        .rc-school { font-size:1.55rem; font-weight:950; margin:0; color:#111827; }
-        .rc-assessment { margin:8px 0 0; color:#475569; font-weight:800; }
-        .rc-badge { display:inline-flex; align-items:center; justify-content:center; min-width:84px; padding:7px 11px; border-radius:999px; font-weight:850; font-size:.8rem; white-space:nowrap; }
+        body { background: #f5f7fb; color: #0f172a; }
+        .rc-report { background:#ffffff; border:1px solid #dbe3ef; border-radius:20px; box-shadow:0 16px 38px rgba(15,23,42,.08); overflow:hidden; }
+        .rc-header { padding:24px 28px; background:linear-gradient(135deg,#312e81 0%, #4338ca 55%, #6d28d9 100%); color:#ffffff; }
+        .rc-school { font-size:clamp(1.25rem, 2.2vw, 1.65rem); font-weight:900; margin:0; color:#ffffff; }
+        .rc-assessment { margin:6px 0 0; color:rgba(255,255,255,.88); font-weight:700; font-size:14px; }
+        .rc-badge { display:inline-flex; align-items:center; justify-content:center; min-width:84px; padding:6px 12px; border-radius:999px; font-weight:800; font-size:12px; white-space:nowrap; }
         .rc-badge-pass { background:#dcfce7; color:#15803d; }
         .rc-badge-fail { background:#fee2e2; color:#b91c1c; }
         .rc-badge-incomplete { background:#ffedd5; color:#c2410c; }
         .rc-badge-absent { background:#e5e7eb; color:#374151; }
-        .btn-gradient { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:none; border-radius:8px; padding:9px 14px; font-weight:800; }
-        .btn-gradient:hover { color:#fff; transform:translateY(-1px); }
-        .action-btn { border-radius:8px; font-weight:800; }
         .rc-body { padding:24px 28px; }
-        .rc-info-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:18px; }
-        .rc-info { border:1px solid #e5e7eb; border-radius:8px; padding:12px 14px; background:#fff; }
-        .rc-info span { display:block; color:#64748b; font-size:.78rem; font-weight:850; text-transform:uppercase; letter-spacing:.03em; }
-        .rc-info strong { display:block; margin-top:4px; color:#111827; font-size:1rem; }
-        .rc-summary { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; margin-bottom:18px; }
-        .rc-stat { background:#fff; border:1px solid #e5e7eb; border-top:4px solid var(--stat-color); border-radius:8px; padding:14px; }
-        .rc-stat-icon { width:34px; height:34px; border-radius:8px; background:var(--stat-soft); color:var(--stat-color); display:flex; align-items:center; justify-content:center; font-size:1rem; margin-bottom:10px; }
-        .rc-stat strong { display:block; font-size:1.25rem; color:#111827; }
-        .rc-stat span { color:#6b7280; font-weight:750; font-size:.82rem; }
-        .table-card { border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:16px; }
-        .table-header { padding:16px 18px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:12px; background:#fff; }
-        .table-header h2 { font-size:1.05rem; font-weight:950; margin:0; }
-        .rc-table th { background:#f8fafc; color:#475467; border-bottom:1px solid var(--border); font-size:.76rem; text-transform:uppercase; white-space:nowrap; letter-spacing:.06em; font-weight:900; }
-        .rc-table td, .rc-table th { padding: 13px 14px; vertical-align: middle; }
+        .rc-info-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:18px; }
+        .rc-info { border:1px solid #e2e8f0; border-radius:14px; padding:12px 16px; background:#f8fafc; }
+        .rc-info span { display:block; color:#64748b; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+        .rc-info strong { display:block; margin-top:4px; color:#0f172a; font-size:15px; font-weight:800; }
+        .rc-summary { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; margin-bottom:20px; }
+        .rc-stat { background:#ffffff; border:1px solid #e2e8f0; border-top:4px solid var(--stat-color); border-radius:14px; padding:14px; }
+        .rc-stat-icon { width:34px; height:34px; border-radius:10px; background:var(--stat-soft); color:var(--stat-color); display:flex; align-items:center; justify-content:center; font-size:1rem; margin-bottom:10px; }
+        .rc-stat strong { display:block; font-size:1.25rem; font-weight:900; color:#0f172a; }
+        .rc-stat span { color:#64748b; font-weight:700; font-size:12px; }
         .rc-component-list { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-        .rc-component { display:inline-flex; gap:6px; align-items:center; border:1px solid #ddd6fe; border-radius:999px; padding:5px 9px; background:#f8fafc; color:#475569; font-size:.8rem; font-weight:750; }
-        .rc-component strong { color:#111827; }
-        .grade-pill { display:inline-flex; padding:7px 10px; border-radius:999px; background:#f1edff; color:var(--primary); font-weight:850; font-size:.78rem; }
-        .count-pill { display:inline-flex; padding:6px 9px; border-radius:999px; background:#f1f5f9; color:#475569; font-weight:800; font-size:.78rem; }
+        .rc-component { display:inline-flex; gap:6px; align-items:center; border:1px solid #ddd6fe; border-radius:999px; padding:4px 9px; background:#f8fafc; color:#475569; font-size:11.5px; font-weight:700; }
+        .rc-component strong { color:#0f172a; }
+        .grade-pill { display:inline-flex; padding:5px 10px; border-radius:999px; background:#eef2ff; color:#4f46e5; font-weight:800; font-size:12px; }
+        .count-pill { display:inline-flex; padding:4px 9px; border-radius:999px; background:#f1f5f9; color:#475569; font-weight:700; font-size:11.5px; }
         .count-pill-yes { background:#dcfce7; color:#15803d; }
-        .rc-remark { border:1px solid #bfdbfe; background:#eff6ff; color:#1e40af; border-radius:8px; padding:13px 15px; font-weight:750; }
+        .rc-remark { border:1px solid #bfdbfe; background:#eff6ff; color:#1e40af; border-radius:12px; padding:13px 16px; font-weight:700; font-size:13.5px; }
         .rc-actions { margin-top:18px; }
-        @media(max-width: 992px) { .rc-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } .rc-info-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-        @media(max-width: 576px) { .rc-summary, .rc-info-grid { grid-template-columns:1fr; } .rc-header, .rc-body { padding:18px; } .table-header { flex-direction:column; align-items:flex-start; } }
+        @media(max-width: 991.98px) {
+            .rc-summary { grid-template-columns:repeat(3,minmax(0,1fr)); }
+            .rc-info-grid { grid-template-columns:1fr; }
+        }
+        @media(max-width: 575.98px) {
+            .rc-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .rc-header, .rc-body { padding:18px 16px; }
+            .rc-actions .btn { width:100%; }
+        }
         @media print {
             body { background:#fff !important; }
             .rc-actions, .alert, .btn { display:none !important; }
             main.container { width:100%; max-width:none; padding:0 !important; }
             .rc-report { border:1px solid #111827; box-shadow:none; border-radius:0; }
-            .rc-header { background:#fff !important; border-bottom:1px solid #111827; }
-            .rc-card, .rc-stat, .rc-info, .table-card { box-shadow:none; break-inside:avoid; }
+            .rc-header { background:#fff !important; color:#111827 !important; border-bottom:1px solid #111827; }
+            .rc-school, .rc-assessment { color:#111827 !important; }
+            .rc-stat, .rc-info, .rc-surface-card { box-shadow:none !important; break-inside:avoid; }
+            .rc-info-grid { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
+            .rc-summary { grid-template-columns:repeat(6,minmax(0,1fr)) !important; }
             .table-responsive { overflow:visible !important; }
-            .rc-table th { background:#f3f4f6 !important; color:#111827 !important; }
+            .rc-table-mobile-cards thead { display:table-header-group !important; }
+            .rc-table-mobile-cards tbody { display:table-row-group !important; }
+            .rc-table-mobile-cards tbody tr { display:table-row !important; margin:0 !important; padding:0 !important; border:0 !important; box-shadow:none !important; }
+            .rc-table-mobile-cards tbody td { display:table-cell !important; text-align:left !important; border-bottom:1px solid #cbd5e1 !important; }
+            .rc-table-mobile-cards tbody td::before { display:none !important; }
+            .rc-data-table th { background:#f3f4f6 !important; color:#111827 !important; }
         }
     </style>
 </head>
-<body class="bg-light">
-<main class="container py-4">
+<body>
+<main class="container py-3 py-md-4">
+<div class="rc-shell">
     {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show rounded-3 mb-3">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
     {% endfor %}
 
     <div class="rc-report">
@@ -69,11 +78,11 @@
             <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
                 <div>
                     <h1 class="rc-school">{{ assessment.institute_name_snapshot }}</h1>
-        <div class="rc-assessment">{{ assessment.title }} | {{ assessment.batch_name_snapshot }}</div>
+                    <div class="rc-assessment">{{ assessment.title }} &middot; {{ assessment.batch_name_snapshot }}</div>
                 </div>
-                <div class="d-flex gap-2 align-items-center">
+                <div class="d-flex gap-2 align-items-center flex-wrap">
                     <span class="rc-badge {% if result.result_status == 'PASS' %}rc-badge-pass{% elif result.result_status == 'FAIL' %}rc-badge-fail{% elif result.result_status == 'ABSENT' %}rc-badge-absent{% else %}rc-badge-incomplete{% endif %}">{{ result.get_result_status_display }}</span>
-                    <a class="btn btn-sm btn-gradient" href="{% url 'report_card_student:published_report_card_pdf' result.pk %}"><i class="bi bi-file-earmark-pdf me-1"></i> Download PDF</a>
+                    <a class="btn btn-sm btn-warning rc-btn" href="{% url 'report_card_student:published_report_card_pdf' result.pk %}"><i class="bi bi-file-earmark-pdf"></i> Download PDF</a>
                 </div>
             </div>
         </div>
@@ -86,7 +95,7 @@
             </div>
 
             <div class="rc-summary">
-                <div class="rc-stat" style="--stat-color:#6042c8; --stat-soft:#f1edff;"><div class="rc-stat-icon"><i class="bi bi-calculator"></i></div><strong>{{ result.total_obtained }}</strong><span>Total Marks</span></div>
+                <div class="rc-stat" style="--stat-color:#4f46e5; --stat-soft:#eef2ff;"><div class="rc-stat-icon"><i class="bi bi-calculator"></i></div><strong>{{ result.total_obtained }}</strong><span>Total Marks</span></div>
                 <div class="rc-stat" style="--stat-color:#2563eb; --stat-soft:#dbeafe;"><div class="rc-stat-icon"><i class="bi bi-ui-checks"></i></div><strong>{{ result.total_max_marks }}</strong><span>Maximum Marks</span></div>
                 <div class="rc-stat" style="--stat-color:#16a34a; --stat-soft:#dcfce7;"><div class="rc-stat-icon"><i class="bi bi-percent"></i></div><strong>{{ result.percentage|default:"-" }}</strong><span>Percentage</span></div>
                 <div class="rc-stat" style="--stat-color:#d97706; --stat-soft:#ffedd5;"><div class="rc-stat-icon"><i class="bi bi-award"></i></div><strong>{{ result.grade|default:"-" }}</strong><span>Grade</span></div>
@@ -94,63 +103,63 @@
                 <div class="rc-stat" style="--stat-color:#0f766e; --stat-soft:#ccfbf1;"><div class="rc-stat-icon"><i class="bi bi-clipboard-check"></i></div><strong>{{ result.get_result_status_display }}</strong><span>Result</span></div>
             </div>
 
-            <div class="table-card">
-                <div class="table-header">
-                    <h2><i class="bi bi-list-task me-1"></i> Subject-wise Marks</h2>
+            <div class="rc-surface-card is-overflow-hidden mb-3">
+                <div class="rc-card-head-bar d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h2 class="h6 fw-bold mb-0 text-dark"><i class="bi bi-list-task text-primary me-2"></i>Subject-wise Marks</h2>
                     <span class="text-muted small">Marks, components, grade, and total contribution</span>
                 </div>
-            <div class="table-responsive">
-                <table class="table rc-table align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th>Subject</th>
-                            <th>Marks</th>
-                            <th>Max Marks</th>
-                            <th>Percentage</th>
-                            <th>Grade</th>
-                            <th>Absent</th>
-                            <th>Counted</th>
-                            <th>Remark</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in subject_rows %}
+                <div class="table-responsive">
+                    <table class="table rc-data-table rc-table-mobile-cards align-middle mb-0">
+                        <thead>
                             <tr>
-                                <td>
-                                    <strong>{{ row.assessment_subject.subject_name_snapshot }}</strong>
-                                    {% if row.component_entries %}
-                                        <div class="rc-component-list">
-                                            {% for component_entry in row.component_entries %}
-                                                <span class="rc-component">
-                                                    <strong>{{ component_entry.component.name_snapshot }}</strong>
-                                                    {% if component_entry.is_absent %}AB{% else %}{{ component_entry.marks_obtained }}/{{ component_entry.component.max_marks }}{% endif %}
-                                                </span>
-                                            {% endfor %}
-                                        </div>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if row.subject_result %}
-                                        {% if row.subject_result.is_absent %}-{% else %}{{ row.subject_result.obtained_marks }}{% endif %}
-                                    {% elif row.mark_entry %}
-                                        {% if row.mark_entry.is_absent %}-{% else %}{{ row.mark_entry.marks_obtained }}{% endif %}
-                                    {% else %}
-                                        -
-                                    {% endif %}
-                                </td>
-                                <td>{% if row.subject_result %}{{ row.subject_result.max_marks }}{% else %}{{ row.assessment_subject.max_marks }}{% endif %}</td>
-                                <td>{% if row.subject_result %}{{ row.subject_result.percentage|default:"-" }}{% else %}-{% endif %}</td>
-                                <td><span class="grade-pill">{% if row.subject_result %}{{ row.subject_result.grade|default:"-" }}{% else %}-{% endif %}</span></td>
-                                <td>{% if row.subject_result and row.subject_result.is_absent or row.mark_entry and row.mark_entry.is_absent %}Yes{% else %}No{% endif %}</td>
-                                <td><span class="count-pill {% if row.assessment_subject.include_in_total %}count-pill-yes{% endif %}">{{ row.assessment_subject.include_in_total|yesno:"Yes,No" }}</span></td>
-                                <td>{% if row.subject_result %}{{ row.subject_result.remark|default:"-" }}{% elif row.mark_entry %}{{ row.mark_entry.remark|default:"-" }}{% else %}-{% endif %}</td>
+                                <th>Subject</th>
+                                <th>Marks</th>
+                                <th>Max Marks</th>
+                                <th>Percentage</th>
+                                <th>Grade</th>
+                                <th>Absent</th>
+                                <th>Counted</th>
+                                <th>Remark</th>
                             </tr>
-                        {% empty %}
-                            <tr><td colspan="8" class="text-center text-muted p-4">No subject marks found for this report card.</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody>
+                            {% for row in subject_rows %}
+                                <tr>
+                                    <td data-label="Subject">
+                                        <strong>{{ row.assessment_subject.subject_name_snapshot }}</strong>
+                                        {% if row.component_entries %}
+                                            <div class="rc-component-list">
+                                                {% for component_entry in row.component_entries %}
+                                                    <span class="rc-component">
+                                                        <strong>{{ component_entry.component.name_snapshot }}</strong>
+                                                        {% if component_entry.is_absent %}AB{% else %}{{ component_entry.marks_obtained }}/{{ component_entry.component.max_marks }}{% endif %}
+                                                    </span>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </td>
+                                    <td data-label="Marks">
+                                        {% if row.subject_result %}
+                                            {% if row.subject_result.is_absent %}-{% else %}{{ row.subject_result.obtained_marks }}{% endif %}
+                                        {% elif row.mark_entry %}
+                                            {% if row.mark_entry.is_absent %}-{% else %}{{ row.mark_entry.marks_obtained }}{% endif %}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                    <td data-label="Max Marks">{% if row.subject_result %}{{ row.subject_result.max_marks }}{% else %}{{ row.assessment_subject.max_marks }}{% endif %}</td>
+                                    <td data-label="Percentage">{% if row.subject_result %}{{ row.subject_result.percentage|default:"-" }}{% else %}-{% endif %}</td>
+                                    <td data-label="Grade"><span class="grade-pill">{% if row.subject_result %}{{ row.subject_result.grade|default:"-" }}{% else %}-{% endif %}</span></td>
+                                    <td data-label="Absent">{% if row.subject_result and row.subject_result.is_absent or row.mark_entry and row.mark_entry.is_absent %}Yes{% else %}No{% endif %}</td>
+                                    <td data-label="Counted"><span class="count-pill {% if row.assessment_subject.include_in_total %}count-pill-yes{% endif %}">{{ row.assessment_subject.include_in_total|yesno:"Yes,No" }}</span></td>
+                                    <td data-label="Remark">{% if row.subject_result %}{{ row.subject_result.remark|default:"-" }}{% elif row.mark_entry %}{{ row.mark_entry.remark|default:"-" }}{% else %}-{% endif %}</td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="8" class="text-center text-muted p-4">No subject marks found for this report card.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             {% if result.remark %}
@@ -160,10 +169,11 @@
     </div>
 
     <div class="rc-actions d-flex gap-2 flex-wrap">
-        <a class="btn btn-light border action-btn" href="{% url 'report_card_student:published_report_cards' %}"><i class="bi bi-arrow-left me-1"></i> Back to Report Cards</a>
-        <a class="btn btn-outline-primary action-btn" href="{% url 'student_parent:exams' %}"><i class="bi bi-laptop me-1"></i> Online Exams</a>
-        <a class="btn btn-gradient action-btn" href="{% url 'report_card_student:published_report_card_pdf' result.pk %}"><i class="bi bi-file-earmark-pdf me-1"></i> Download PDF</a>
+        <a class="btn btn-light border rc-btn" href="{% url 'report_card_student:published_report_cards' %}"><i class="bi bi-arrow-left"></i> Back to Report Cards</a>
+        <a class="btn btn-outline-primary rc-btn" href="{% url 'student_parent:exams' %}"><i class="bi bi-laptop"></i> Online Exams</a>
+        <a class="btn rc-btn-gradient" href="{% url 'report_card_student:published_report_card_pdf' result.pk %}"><i class="bi bi-file-earmark-pdf"></i> Download PDF</a>
     </div>
+</div>
 </main>
 </body>
 </html>

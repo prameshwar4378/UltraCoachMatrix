@@ -1,4 +1,5 @@
 {% extends "institute_admin/base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Expenses{% endblock title %}
 
@@ -822,14 +823,17 @@
         </div>
 
         <div class="toolbar-actions">
+            {% if request.user|has_feature:"fees.view" or request.user|has_feature:"fees.cancel_refund" %}
             <a href="{% url 'institute_admin:expense_bin_list' %}" class="btn btn-export">
                 <i class="bi bi-archive"></i> Expense Bin
             </a>
+            {% endif %}
 
             <button type="button" class="btn btn-export" data-bs-toggle="modal" data-bs-target="#expenseExportModal">
                 <i class="bi bi-download"></i> Export
             </button>
 
+            {% if request.user|has_feature:"fees.collect" %}
             <a href="{% url 'institute_admin:expense_create' %}"
                data-url="{% url 'institute_admin:expense_create' %}"
                data-ucm-modal="true"
@@ -839,6 +843,7 @@
                onclick="return openExpenseWindow(this)">
                 <i class="bi bi-plus-circle"></i> Add Expense
             </a>
+            {% endif %}
         </div>
     </div>
 
@@ -966,6 +971,7 @@
 
                                 <td class="text-end text-nowrap">
                                     <div class="expense-action-wrap">
+                                        {% if request.user|has_feature:"fees.collect" %}
                                         <a href="{% url 'institute_admin:expense_update' expense.pk %}"
                                            data-url="{% url 'institute_admin:expense_update' expense.pk %}"
                                            data-ucm-modal="true"
@@ -976,7 +982,9 @@
                                            title="Edit">
                                             <i class="bi bi-pencil-square"></i>
                                         </a>
+                                        {% endif %}
 
+                                        {% if request.user|has_feature:"fees.cancel_refund" %}
                                         <button type="button"
                                                 class="btn btn-sm btn-outline-danger action-btn"
                                                 data-delete-url="{% url 'institute_admin:expense_delete' expense.pk %}"
@@ -985,6 +993,7 @@
                                                 title="Delete">
                                             <i class="bi bi-trash"></i>
                                         </button>
+                                        {% endif %}
                                     </div>
                                 </td>
                             </tr>
@@ -995,6 +1004,7 @@
                                         <i class="bi bi-graph-down-arrow"></i>
                                         <h5>No Expenses Found</h5>
                                         <p>Institute spending records will appear here.</p>
+                                        {% if request.user|has_feature:"fees.collect" %}
                                         <a href="{% url 'institute_admin:expense_create' %}"
                                            data-url="{% url 'institute_admin:expense_create' %}"
                                            data-ucm-modal="true"
@@ -1004,6 +1014,7 @@
                                            onclick="return openExpenseWindow(this)">
                                             <i class="bi bi-plus-circle"></i> Add First Expense
                                         </a>
+                                        {% endif %}
                                     </div>
                                 </td>
                             </tr>

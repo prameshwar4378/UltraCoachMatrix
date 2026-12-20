@@ -1,0 +1,627 @@
+{% extends base_template %}
+
+{% block title %}Class Tests{% endblock title %}
+
+{% block content %}
+<style>
+  .ct-page { color: #0f172a; }
+  .ct-toolbar {
+    background: linear-gradient(135deg, #0f766e 0%, #0d9488 55%, #115e59 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 20px 24px;
+    box-shadow: 0 12px 28px rgba(15, 118, 110, 0.18);
+    margin-bottom: 18px;
+  }
+  .ct-toolbar h2 { font-weight: 800; margin: 0 0 4px; font-size: 1.45rem; }
+  .ct-toolbar p { margin: 0; opacity: 0.9; font-size: 0.92rem; }
+  .ct-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .ct-stat-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+  .ct-stat-value { font-size: 1.65rem; font-weight: 800; color: #0f172a; line-height: 1.1; }
+  .ct-stat-label { font-size: 0.8rem; font-weight: 700; color: #64748b; text-transform: uppercase; margin-top: 4px; }
+  .ct-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    margin-bottom: 18px;
+  }
+  .ct-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .ct-badge-done { background: #dcfce7; color: #166534; }
+  .ct-badge-pending { background: #fef3c7; color: #92400e; }
+  .ct-badge-info { background: #e0f2fe; color: #075985; }
+
+  /* Toolbar action buttons */
+  .ct-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .ct-toolbar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+  .ct-toolbar-btn-glass {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    backdrop-filter: blur(8px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .ct-toolbar-btn-glass:hover,
+  .ct-toolbar-btn-glass:focus-visible {
+    background: #ffffff;
+    border-color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.16);
+    outline: none;
+  }
+  .ct-toolbar-btn-pdf:hover,
+  .ct-toolbar-btn-pdf:focus-visible { color: #be123c; }
+  .ct-toolbar-btn-excel:hover,
+  .ct-toolbar-btn-excel:focus-visible { color: #15803d; }
+  .ct-toolbar-btn-primary {
+    background: #ffffff;
+    border: 1px solid #ffffff;
+    color: #0f766e;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.15);
+  }
+  .ct-toolbar-btn-primary:hover,
+  .ct-toolbar-btn-primary:focus-visible {
+    background: #f0fdfa;
+    border-color: #ccfbf1;
+    color: #115e59;
+    transform: translateY(-1px);
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.2);
+    outline: none;
+  }
+
+  /* Responsive filter bar */
+  .ct-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) 142px;
+    gap: 12px;
+    align-items: end;
+  }
+  .ct-filter-col {
+    min-width: 0;
+  }
+  .ct-filter-grid .form-select,
+  .ct-filter-grid .form-control,
+  .ct-filter-grid .choices__inner {
+    height: 38px;
+    min-height: 38px;
+    border-radius: 10px;
+    font-size: 0.875rem;
+  }
+  .ct-filter-grid .choices {
+    margin-bottom: 0;
+  }
+  .ct-filter-actions-col {
+    min-width: 0;
+  }
+  .ct-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  @media (max-width: 1279.98px) {
+    .ct-filter-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .ct-filter-actions-col {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .ct-filter-actions-col .ct-filter-actions {
+      width: 210px;
+    }
+  }
+  @media (max-width: 767.98px) {
+    .ct-filter-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ct-filter-actions-col .ct-filter-actions {
+      width: 100%;
+    }
+  }
+  @media (max-width: 575.98px) {
+    .ct-filter-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .ct-filter-submit {
+    flex: 1 1 auto;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: #ffffff;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  }
+  .ct-filter-submit:hover,
+  .ct-filter-submit:focus-visible {
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 7px 16px rgba(37, 99, 235, 0.28);
+    filter: brightness(1.04);
+    outline: none;
+  }
+  .ct-filter-reset {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    padding: 0;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    text-decoration: none;
+    transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .ct-filter-reset:hover,
+  .ct-filter-reset:focus-visible {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #dc2626;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(220, 38, 38, 0.12);
+    outline: none;
+  }
+
+  /* Table row action buttons */
+  .ct-actions-cell {
+    white-space: nowrap;
+  }
+  .ct-row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  .ct-inline-form {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+  }
+  .ct-btn-marks {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 13px;
+    border-radius: 9px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: #ffffff;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    border: 1px solid rgba(29, 78, 216, 0.25);
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
+    text-decoration: none;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  }
+  .ct-btn-marks:hover,
+  .ct-btn-marks:focus-visible {
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 7px 16px rgba(37, 99, 235, 0.28);
+    filter: brightness(1.04);
+    outline: none;
+  }
+  .ct-action-divider {
+    width: 1px;
+    height: 20px;
+    background: #e2e8f0;
+    margin: 0 2px;
+    flex: 0 0 auto;
+  }
+  .ct-action-icon {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    padding: 0;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.92rem;
+    line-height: 1;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+  .ct-action-icon:hover,
+  .ct-action-icon:focus-visible {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
+    outline: none;
+  }
+  .ct-action-pdf {
+    background: #fff1f2;
+    border-color: #fecdd3;
+    color: #be123c;
+  }
+  .ct-action-pdf:hover,
+  .ct-action-pdf:focus-visible {
+    background: #be123c;
+    border-color: #be123c;
+    color: #ffffff;
+  }
+  .ct-action-excel {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #15803d;
+  }
+  .ct-action-excel:hover,
+  .ct-action-excel:focus-visible {
+    background: #16a34a;
+    border-color: #16a34a;
+    color: #ffffff;
+  }
+  .ct-action-edit {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #b45309;
+  }
+  .ct-action-edit:hover,
+  .ct-action-edit:focus-visible {
+    background: #d97706;
+    border-color: #d97706;
+    color: #ffffff;
+  }
+  .ct-action-delete {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #dc2626;
+  }
+  .ct-action-delete:hover,
+  .ct-action-delete:focus-visible {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+  }
+</style>
+
+<main id="main" class="main ct-page">
+  <div class="pagetitle">
+    <h1>Class Tests</h1>
+    <nav>
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url dashboard_url_name %}">Home</a></li>
+        <li class="breadcrumb-item active">Class Tests</li>
+      </ol>
+    </nav>
+  </div>
+
+  <div class="ct-toolbar d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h2>Class Test Dashboard</h2>
+      <p>Manage class &amp; division tests, out-of marks, and student scores separately from exams. Session: <strong>{{ selected_academic_year.name|default:"-" }}</strong></p>
+    </div>
+    <div class="ct-toolbar-actions">
+      <a href="?export=pdf&course={{ course_filter|urlencode }}&batch={{ batch_filter|urlencode }}&subject={{ subject_filter|urlencode }}&teacher={{ teacher_filter|urlencode }}&status={{ status_filter|urlencode }}&search={{ search_query|urlencode }}" class="ct-toolbar-btn ct-toolbar-btn-glass ct-toolbar-btn-pdf">
+        <i class="bi bi-file-earmark-pdf"></i><span>Export PDF (A4)</span>
+      </a>
+      <a href="?export=excel&course={{ course_filter|urlencode }}&batch={{ batch_filter|urlencode }}&subject={{ subject_filter|urlencode }}&teacher={{ teacher_filter|urlencode }}&status={{ status_filter|urlencode }}&search={{ search_query|urlencode }}" class="ct-toolbar-btn ct-toolbar-btn-glass ct-toolbar-btn-excel">
+        <i class="bi bi-file-earmark-excel"></i><span>Export Excel</span>
+      </a>
+      <a href="{% url create_url_name %}" class="ct-toolbar-btn ct-toolbar-btn-primary">
+        <i class="bi bi-plus-circle-fill"></i><span>New Class Test</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="ct-stat-grid">
+    <div class="ct-stat-card">
+      <div class="ct-stat-value">{{ total_tests }}</div>
+      <div class="ct-stat-label">Total Class Tests</div>
+    </div>
+    <div class="ct-stat-card">
+      <div class="ct-stat-value text-success">{{ completed_tests }}</div>
+      <div class="ct-stat-label">Marks Completed</div>
+    </div>
+    <div class="ct-stat-card">
+      <div class="ct-stat-value text-warning">{{ pending_tests }}</div>
+      <div class="ct-stat-label">Pending Marks</div>
+    </div>
+    <div class="ct-stat-card">
+      <div class="ct-stat-value text-primary">{{ total_marks_entered }}</div>
+      <div class="ct-stat-label">Student Marks Saved</div>
+    </div>
+  </div>
+
+  <div class="ct-card">
+    <form method="get" class="ct-filter-grid" id="classTestFilterForm">
+      <div class="ct-filter-col">
+        <label class="form-label fw-semibold small">Class</label>
+        <select name="course" id="filterCourseSelect" class="form-select">
+          <option value="">All Classes</option>
+          {% for course in courses %}
+            <option value="{{ course.pk }}" {% if course_filter == course.pk|stringformat:"s" %}selected{% endif %}>{{ course.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="ct-filter-col">
+        <label class="form-label fw-semibold small">Division</label>
+        <select name="batch" id="filterBatchSelect" class="form-select">
+          <option value="">All Divisions</option>
+          {% for batch in batches %}
+            <option value="{{ batch.pk }}" data-course-ids="{% for c in batch.courses.all %}{{ c.pk }}{% if not forloop.last %},{% endif %}{% endfor %}" {% if batch_filter == batch.pk|stringformat:"s" %}selected{% endif %}>{{ batch.label_with_class }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="ct-filter-col">
+        <label class="form-label fw-semibold small">Subject</label>
+        <select name="subject" class="form-select">
+          <option value="">All Subjects</option>
+          {% for subject in subjects %}
+            <option value="{{ subject.pk }}" {% if subject_filter == subject.pk|stringformat:"s" %}selected{% endif %}>{{ subject.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="ct-filter-col">
+        <label class="form-label fw-semibold small">Teacher</label>
+        <select name="teacher" id="filterTeacherSelect" class="form-select">
+          <option value="">All Teachers</option>
+          {% for teacher_user in teachers %}
+            <option value="{{ teacher_user.pk }}" {% if teacher_filter == teacher_user.pk|stringformat:"s" %}selected{% endif %}>{{ teacher_user.get_full_name|default:teacher_user.username }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="ct-filter-col">
+        <label class="form-label fw-semibold small">Status</label>
+        <select name="status" class="form-select">
+          <option value="">All Status</option>
+          <option value="completed" {% if status_filter == "completed" %}selected{% endif %}>Completed</option>
+          <option value="pending" {% if status_filter == "pending" %}selected{% endif %}>Pending Marks</option>
+        </select>
+      </div>
+      <div class="ct-filter-col">
+        <label class="form-label fw-semibold small">Search</label>
+        <input type="text" name="search" class="form-control" placeholder="Test name, class..." value="{{ search_query }}">
+      </div>
+      <div class="ct-filter-actions-col">
+        <div class="ct-filter-actions">
+          <button type="submit" class="ct-filter-submit"><i class="bi bi-funnel-fill"></i><span>Filter</span></button>
+          <a href="{% url list_url_name %}" class="ct-filter-reset" title="Reset Filters" aria-label="Reset Filters"><i class="bi bi-x-lg"></i></a>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="ct-card p-0 overflow-hidden">
+    <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h5 class="mb-0 fw-bold"><i class="bi bi-clipboard2-check me-2 text-primary"></i>Class Test Records</h5>
+      <span class="text-muted small">{{ page_obj.paginator.count }} record{{ page_obj.paginator.count|pluralize }}</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Test Name</th>
+            <th>Class &rarr; Division</th>
+            <th>Subject</th>
+            <th>Date</th>
+            <th>Out Of</th>
+            <th>Marks Progress</th>
+            <th>Average</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in test_rows %}
+            {% with test=row.test stats=row.stats %}
+            <tr>
+              <td>
+                <div class="fw-bold">{{ test.title }}</div>
+                {% if test.teacher_display_name %}
+                  <small class="text-primary fw-semibold d-block"><i class="bi bi-person-badge me-1"></i>{{ test.teacher_display_name }}</small>
+                {% endif %}
+                {% if test.description %}
+                  <div class="text-muted small text-truncate" style="max-width:240px;">{{ test.description }}</div>
+                {% endif %}
+              </td>
+              <td>
+                <span class="fw-semibold">{{ test.course.name }}</span>
+                <span class="text-muted">&rarr;</span>
+                <span class="badge text-bg-light border">{{ test.batch.name }}</span>
+              </td>
+              <td>{{ test.subject.name|default:"-" }}</td>
+              <td>{{ test.test_date|date:"d M Y" }}</td>
+              <td><span class="ct-badge ct-badge-info">{{ test.max_marks_display }} Marks</span></td>
+              <td>
+                {% if stats.is_completed %}
+                  <span class="ct-badge ct-badge-done"><i class="bi bi-check-circle-fill"></i> {{ stats.marked_count }}/{{ stats.total_students }}</span>
+                {% else %}
+                  <span class="ct-badge ct-badge-pending"><i class="bi bi-clock"></i> {{ stats.marked_count }}/{{ stats.total_students }}</span>
+                {% endif %}
+                {% if stats.absent_count %}
+                  <small class="text-danger d-block fw-semibold mt-1">{{ stats.absent_count }} Absent (NA)</small>
+                {% endif %}
+              </td>
+              <td>
+                {% if stats.average_mark_display %}
+                  <strong>{{ stats.average_mark_display }}</strong> <small class="text-muted">({{ stats.average_percentage }}%)</small>
+                {% else %}
+                  <span class="text-muted">-</span>
+                {% endif %}
+              </td>
+              <td class="text-end ct-actions-cell">
+                <div class="ct-row-actions">
+                  <a href="{% url marks_url_name test.pk %}" class="ct-btn-marks">
+                    <i class="bi bi-pencil-square"></i><span>Enter Marks</span>
+                  </a>
+                  <span class="ct-action-divider" aria-hidden="true"></span>
+                  <a href="{% url export_url_name test.pk %}?format=pdf" class="ct-action-icon ct-action-pdf" title="Export PDF (A4 Landscape)" aria-label="Export PDF (A4 Landscape)">
+                    <i class="bi bi-file-earmark-pdf"></i>
+                  </a>
+                  <a href="{% url export_url_name test.pk %}?format=excel" class="ct-action-icon ct-action-excel" title="Export Excel (A4 Landscape)" aria-label="Export Excel (A4 Landscape)">
+                    <i class="bi bi-file-earmark-excel"></i>
+                  </a>
+                  <span class="ct-action-divider" aria-hidden="true"></span>
+                  <a href="{% url update_url_name test.pk %}" class="ct-action-icon ct-action-edit" title="Edit Test" aria-label="Edit Test">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <form method="post" action="{% url delete_url_name test.pk %}" class="ct-inline-form" onsubmit="return confirm('Delete class test {{ test.title|escapejs }} and all its entered marks?');">
+                    {% csrf_token %}
+                    <button type="submit" class="ct-action-icon ct-action-delete" title="Delete Test" aria-label="Delete Test">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endwith %}
+          {% empty %}
+            <tr>
+              <td colspan="8" class="text-center py-5 text-muted">
+                <i class="bi bi-clipboard2-x fs-2 d-block mb-2"></i>
+                No class tests found for the selected filters.
+                <div class="mt-3">
+                  <a href="{% url create_url_name %}" class="ct-btn-marks">
+                    <i class="bi bi-plus-circle"></i><span>Create First Class Test</span>
+                  </a>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page_obj.has_other_pages %}
+      <div class="p-3 border-top d-flex justify-content-between align-items-center">
+        <span class="small text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        <div class="btn-group btn-group-sm">
+          {% if page_obj.has_previous %}
+            <a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}&course={{ course_filter|urlencode }}&batch={{ batch_filter|urlencode }}&subject={{ subject_filter|urlencode }}&teacher={{ teacher_filter|urlencode }}&status={{ status_filter|urlencode }}&search={{ search_query|urlencode }}">Previous</a>
+          {% endif %}
+          {% if page_obj.has_next %}
+            <a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}&course={{ course_filter|urlencode }}&batch={{ batch_filter|urlencode }}&subject={{ subject_filter|urlencode }}&teacher={{ teacher_filter|urlencode }}&status={{ status_filter|urlencode }}&search={{ search_query|urlencode }}">Next</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</main>
+
+<script>
+(function () {
+  var courseSelect = document.getElementById("filterCourseSelect");
+  var batchSelect = document.getElementById("filterBatchSelect");
+  if (!courseSelect || !batchSelect) return;
+
+  var allDivisionOptions = Array.from(batchSelect.options)
+    .filter(function (opt) { return Boolean(opt.value); })
+    .map(function (opt) {
+      return {
+        value: opt.value,
+        label: opt.textContent,
+        courseIds: (opt.dataset.courseIds || "").split(",").filter(Boolean)
+      };
+    });
+
+  function syncDivisions() {
+    var selectedCourse = courseSelect.value;
+    var previousBatch = batchSelect.value;
+    batchSelect.innerHTML = "";
+
+    var placeholder = document.createElement("option");
+    placeholder.value = "";
+    if (!selectedCourse) {
+      placeholder.textContent = "--- Select Class First ---";
+      batchSelect.appendChild(placeholder);
+      batchSelect.value = "";
+      batchSelect.disabled = true;
+      if (typeof window.syncSearchableDropdown === "function") {
+        window.syncSearchableDropdown(batchSelect);
+      }
+      return;
+    }
+
+    placeholder.textContent = "All Divisions";
+    batchSelect.appendChild(placeholder);
+
+    var matching = allDivisionOptions.filter(function (item) {
+      return item.courseIds.indexOf(selectedCourse) !== -1;
+    });
+    var restored = false;
+    matching.forEach(function (item) {
+      var opt = document.createElement("option");
+      opt.value = item.value;
+      opt.textContent = item.label;
+      opt.dataset.courseIds = item.courseIds.join(",");
+      if (String(item.value) === String(previousBatch)) {
+        opt.selected = true;
+        restored = true;
+      }
+      batchSelect.appendChild(opt);
+    });
+    if (!restored) {
+      batchSelect.value = "";
+    }
+    batchSelect.disabled = matching.length === 0;
+    if (typeof window.syncSearchableDropdown === "function") {
+      window.syncSearchableDropdown(batchSelect);
+    }
+  }
+
+  courseSelect.addEventListener("change", syncDivisions);
+  syncDivisions();
+})();
+</script>
+{% endblock content %}

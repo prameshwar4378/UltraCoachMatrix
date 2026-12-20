@@ -13,6 +13,7 @@ from PIL import Image
 from .models import ReportCardComponentMarkEntry, ReportCardMarkEntry, ReportCardStudentResult
 from .selectors import (
     get_active_student_sessions_for_assessment,
+    get_assessment_analytics,
     get_assessment_subjects,
     get_generated_results,
     get_marks_grid,
@@ -247,11 +248,17 @@ def consolidated_results_response(assessment):
         "Student Name",
         "Total Obtained",
         "Total Max Marks",
+        "Weighted Total",
+        "Total Weightage",
         "Percentage",
         "Grade",
         "Result",
         "Remark",
-    ] + [f"{subject.subject_name_snapshot} ({subject.max_marks})" for subject in subjects] + [
+    ] + [
+        f"{subject.subject_name_snapshot} ({subject.max_marks})"
+        + (f" [Wt {subject.weightage}]" if subject.weightage != subject.max_marks else "")
+        for subject in subjects
+    ] + [
         f"{subject.subject_name_snapshot} Grade" for subject in subjects
     ]
     sheet.append(headers)
@@ -278,6 +285,8 @@ def consolidated_results_response(assessment):
                 result.student_name_snapshot,
                 result.total_obtained,
                 result.total_max_marks,
+                result.weighted_total,
+                result.total_weightage,
                 result.percentage,
                 result.grade,
                 result.get_result_status_display(),
@@ -287,6 +296,46 @@ def consolidated_results_response(assessment):
             ]
         )
     _style_header(sheet)
+
+    analytics = get_assessment_analytics(assessment)
+    analytics_sheet = workbook.create_sheet("Subject Analytics")
+    analytics_sheet.append(
+        [
+            "Subject",
+            "Max Marks",
+            "Passing Marks",
+            "Weightage",
+            "Weightage Share %",
+            "In Total",
+            "Appeared",
+            "Absent",
+            "Passed",
+            "Failed",
+            "Pass Rate %",
+            "Average Marks",
+            "Highest Marks",
+        ]
+    )
+    for row in analytics.get("subject_analytics", []):
+        analytics_sheet.append(
+            [
+                row["subject_name"],
+                row["max_marks"],
+                row["passing_marks"],
+                row["weightage"],
+                row["weight_share_pct"],
+                "Yes" if row["include_in_total"] else "No",
+                row["appeared_count"],
+                row["absent_count"],
+                row["passed_count"],
+                row["failed_count"],
+                row["pass_rate"],
+                row["avg_marks"],
+                row["highest_marks"],
+            ]
+        )
+    _style_header(analytics_sheet)
+
     filename = f"report-card-results-{_safe_filename(assessment.title)}.xlsx"
     return _workbook_response(workbook, filename)
 
@@ -439,7 +488,7 @@ def _institute_initials(name):
     return initials or "RC"
 
 
-def report_card_pdf_response(result, *, download=True):
+def _build_report_card_pages(result, *, logo_image=None):
     subject_rows = get_result_subject_rows(result)
     assessment = result.assessment
     institute = assessment.institute
@@ -451,8 +500,8 @@ def report_card_pdf_response(result, *, download=True):
     if getattr(institute, "email", ""):
         contact_parts.append(f"Email: {institute.email}")
     contact_line = " | ".join(contact_parts) or "Contact details not configured"
-    logo_image = _prepare_pdf_logo(institute)
-    pdf_images = {"Im1": logo_image} if logo_image else {}
+    if logo_image is None:
+        logo_image = _prepare_pdf_logo(institute)
 
     width = 595
     height = 842
@@ -570,6 +619,10 @@ def report_card_pdf_response(result, *, download=True):
             component_marks = "Absent" if component_entry.is_absent else component_entry.marks_obtained
             component_bits.append(f"{component_entry.component.name_snapshot}: {component_marks}/{component_entry.component.max_marks}")
         component_text = "; ".join(component_bits) if component_bits else "Single marks column"
+        if subject.weightage != subject.max_marks:
+            component_text = f"{component_text} | Weightage: {subject.weightage}"
+        elif not subject.include_in_total:
+            component_text = f"{component_text} | Not counted in overall %"
         marks = "Absent" if subject_result and subject_result.is_absent else (
             subject_result.obtained_marks if subject_result else (entry.marks_obtained if entry else "-")
         )
@@ -615,8 +668,14 @@ def report_card_pdf_response(result, *, download=True):
 
     y -= 18
     box_width = (width - (margin * 2) - 20) / 3
+    marks_box_label = "Weighted Total" if result.total_weightage != result.total_max_marks else "Total Marks"
+    marks_box_value = (
+        f"{result.weighted_total} / {result.total_weightage}"
+        if result.total_weightage != result.total_max_marks
+        else f"{result.total_obtained} / {result.total_max_marks}"
+    )
     summary_boxes = [
-        ("Total Marks", f"{result.total_obtained} / {result.total_max_marks}", "6042C8"),
+        (marks_box_label, marks_box_value, "6042C8"),
         ("Percentage", _display(result.percentage), "15803D"),
         ("Grade / Rank", f"{_display(result.grade)} / {_display(result.rank)}", "D97706"),
     ]
@@ -640,9 +699,34 @@ def report_card_pdf_response(result, *, download=True):
         stream += _pdf_text(margin + 28, y - 15, "Class Teacher", size=8, color="475569")
         stream += _pdf_text(width - margin - 112, y - 15, "Principal / Director", size=8, color="475569")
     pages.append(stream)
+    return pages
+
+
+def report_card_pdf_response(result, *, download=True):
+    assessment = result.assessment
+    logo_image = _prepare_pdf_logo(assessment.institute)
+    pdf_images = {"Im1": logo_image} if logo_image else {}
+    pages = _build_report_card_pages(result, logo_image=logo_image)
 
     response = HttpResponse(_build_pdf_stream(pages, images=pdf_images), content_type="application/pdf")
     disposition = "attachment" if download else "inline"
     filename = f"report-card-{_safe_filename(result.admission_number_snapshot)}-{_safe_filename(assessment.title)}.pdf"
+    response["Content-Disposition"] = f'{disposition}; filename="{filename}"'
+    return response
+
+
+def assessment_results_bulk_pdf_response(assessment, results, *, download=True):
+    """Render all student report cards in an assessment into one printable A4 multi-page PDF."""
+    logo_image = _prepare_pdf_logo(assessment.institute)
+    pdf_images = {"Im1": logo_image} if logo_image else {}
+    all_pages = []
+    for result in results:
+        all_pages.extend(_build_report_card_pages(result, logo_image=logo_image))
+    if not all_pages:
+        raise ValueError("No generated results to export.")
+
+    response = HttpResponse(_build_pdf_stream(all_pages, images=pdf_images), content_type="application/pdf")
+    disposition = "attachment" if download else "inline"
+    filename = f"report-cards-{_safe_filename(assessment.batch_name_snapshot or assessment.batch.name)}-{_safe_filename(assessment.title)}.pdf"
     response["Content-Disposition"] = f'{disposition}; filename="{filename}"'
     return response

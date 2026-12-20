@@ -44,7 +44,7 @@
         <tbody>
             <tr>
                 <td>
-                    <strong>{{ invoice.title }}</strong><br>
+                    <strong>{{ receipt_invoice_title|default:invoice.title }}</strong><br>
                     <span>Invoice Due Date: {{ invoice.due_date }}</span>
                 </td>
                 <td>{{ receipt_category_label }}</td>

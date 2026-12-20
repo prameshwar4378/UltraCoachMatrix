@@ -4,57 +4,34 @@
 
 {% block content %}
 <style>
-    .homework-page { --primary:#6042c8; --dark:#442c9f; --success:#16a34a; --surface:#fff; --border:#e5e7eb; --muted:#6b7280; --text:#111827; --soft:#f8fafc; }
-    .page-toolbar, .table-card, .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; box-shadow:0 12px 30px rgba(16,24,40,.06); }
-    .page-toolbar { padding:22px 24px; margin-bottom:20px; }
-    .rc-structure-toolbar { border-left:4px solid var(--primary); }
-    .rc-title-stack { display:flex; flex-direction:column; gap:7px; min-width:260px; }
-    .page-title { margin:0; font-size:1.7rem; font-weight:900; color:var(--text); }
-    .page-subtitle { color:var(--muted); font-weight:750; margin:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-    .rc-status-pill { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; background:#eef2ff; color:#4338ca; font-size:.78rem; font-weight:900; line-height:1; }
-    .rc-toolbar-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
-    .rc-toolbar-actions form { margin:0; }
-    .rc-top-action { min-width:150px; height:46px; border-radius:9px; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:0 16px; font-weight:900; line-height:1; white-space:nowrap; box-shadow:0 10px 20px rgba(15,23,42,.08); transition:transform .15s ease, box-shadow .15s ease; text-decoration:none; }
-    .rc-top-action:hover { transform:translateY(-1px); box-shadow:0 14px 26px rgba(15,23,42,.12); text-decoration:none; }
-    .rc-top-primary { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:1px solid var(--dark); }
-    .rc-top-primary:hover { color:#fff; }
-    .rc-top-success { background:#15803d; color:#fff; border:1px solid #166534; }
-    .rc-top-success:hover { color:#fff; background:#166534; }
-    .rc-top-danger { background:#dc2626; color:#fff; border:1px solid #b91c1c; }
-    .rc-top-danger:hover { color:#fff; background:#b91c1c; }
-    .stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:20px; }
-    .stat-card { padding:18px; border-top:4px solid var(--stat-color); }
-    .stat-icon { width:42px; height:42px; border-radius:8px; background:var(--stat-soft); color:var(--stat-color); display:flex; align-items:center; justify-content:center; font-size:1.2rem; margin-bottom:12px; }
-    .stat-number { color:var(--text); font-size:1.7rem; line-height:1; font-weight:950; }
-    .stat-label { color:var(--muted); font-size:.85rem; font-weight:750; margin-top:8px; }
-    .table-card { overflow:hidden; }
-    .table-header { padding:18px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:12px; }
-    .table-header h5 { margin:0; font-weight:900; }
-    .table-modern { margin:0; }
-    .table-modern thead th { background:#f8fafc; color:#475467; border-bottom:1px solid var(--border); padding:14px 16px; font-size:.76rem; text-transform:uppercase; letter-spacing:.06em; font-weight:900; white-space:nowrap; }
-    .table-modern tbody td { padding:16px; vertical-align:middle; border-bottom:1px solid #f1f5f9; color:var(--text); }
-    .rc-btn { border-radius:8px; font-weight:800; }
-    .btn-gradient { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-weight:800; }
-    .btn-gradient:hover { color:#fff; transform:translateY(-1px); }
-    .rc-component-list { display:flex; flex-direction:column; gap:7px; min-width:220px; }
-    .rc-component { display:flex; justify-content:space-between; gap:12px; border:1px solid #ddd6fe; border-radius:8px; background:#fff; padding:8px 10px; }
+    .rc-component-list { display:flex; flex-direction:column; gap:6px; min-width:200px; }
+    .rc-component { display:flex; justify-content:space-between; gap:10px; border:1px solid #ddd6fe; border-radius:8px; background:#fff; padding:6px 10px; font-size:12.5px; }
     .rc-component strong { color:#111827; }
-    .rc-component span { color:#475569; font-weight:800; white-space:nowrap; }
-    .rc-badge { display:inline-flex; align-items:center; padding:6px 10px; border-radius:999px; font-size:.76rem; font-weight:850; white-space:nowrap; }
+    .rc-component span { color:#475569; font-weight:700; white-space:nowrap; }
+    .rc-badge { display:inline-flex; align-items:center; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:800; white-space:nowrap; }
     .rc-badge-yes { background:#dcfce7; color:#15803d; }
     .rc-badge-no { background:#f1f5f9; color:#475569; }
-    .rc-open-blocked { display:inline-flex; align-items:center; gap:7px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:9px 12px; font-weight:800; }
-    .rc-warning-list { display:grid; gap:10px; margin-bottom:18px; }
-    .rc-warning-item { border:1px solid #fde68a; background:#fffbeb; color:#92400e; border-radius:8px; padding:11px 13px; font-weight:800; }
-    .empty-state { padding:50px 20px; text-align:center; color:var(--muted); font-weight:750; }
-    .rc-empty-icon { width:54px; height:54px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; background:#f1edff; color:var(--primary); font-size:1.45rem; margin-bottom:14px; }
-    .rc-action-btn { width:36px; height:34px; display:inline-flex; align-items:center; justify-content:center; }
-    @media(max-width: 992px) { .stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-    @media(max-width: 576px) { .stat-grid { grid-template-columns:1fr; } .page-toolbar, .table-header { flex-direction:column; align-items:flex-start !important; } .rc-toolbar-actions, .rc-toolbar-actions form, .rc-top-action { width:100%; } }
+    .rc-open-blocked { display:inline-flex; align-items:center; gap:7px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:7px 12px; font-weight:700; font-size:12.5px; }
+    .rc-warning-list { display:grid; gap:10px; margin-bottom:16px; }
+    .rc-warning-item { border:1px solid #fde68a; background:#fffbeb; color:#92400e; border-radius:12px; padding:11px 14px; font-weight:700; font-size:13px; }
+    .empty-state { padding:46px 20px; text-align:center; color:#64748b; font-weight:700; }
+    .rc-empty-icon { width:52px; height:52px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; background:#eef2ff; color:#4f46e5; font-size:1.4rem; margin-bottom:12px; }
+    .rc-action-btn { width:34px; height:32px; display:inline-flex; align-items:center; justify-content:center; }
+    @media (max-width: 767.98px) {
+        .rc-component-list { min-width: 0; width: 100%; }
+        .str-bp-form { width: 100%; flex-direction: column; align-items: stretch !important; }
+        .str-bp-form .form-select, .str-bp-form .form-control { max-width: 100% !important; width: 100%; }
+        .str-bp-form .btn { width: 100%; }
+    }
 </style>
-<main id="main" class="main homework-page">
-    <div class="pagetitle"><h1>Report Cards</h1><nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% if admin_mode %}{% url 'report_card_admin:assessment_detail' assessment.pk %}{% else %}{% url 'report_card:assessment_detail' assessment.pk %}{% endif %}">{{ assessment.title }}</a></li><li class="breadcrumb-item active">Structure</li></ol></nav></div>
-    {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}{% endif %}
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <div class="pagetitle mb-2">
+        <nav aria-label="breadcrumb"><ol class="breadcrumb mb-0 small"><li class="breadcrumb-item"><a href="{% if admin_mode %}{% url 'report_card_admin:assessment_detail' assessment.pk %}{% else %}{% url 'report_card:assessment_detail' assessment.pk %}{% endif %}">{{ assessment.title }}</a></li><li class="breadcrumb-item active">Structure</li></ol></nav>
+    </div>
+
+    {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}{% endif %}
+
     {% if admin_warnings %}
         <div class="rc-warning-list">
             {% for warning in admin_warnings %}
@@ -62,14 +39,24 @@
             {% endfor %}
         </div>
     {% endif %}
-    <div class="page-toolbar rc-structure-toolbar d-flex justify-content-between align-items-center gap-3 flex-wrap">
-        <div class="rc-title-stack"><h2 class="page-title">Assessment Structure</h2><p class="page-subtitle"><span>{{ assessment.title }}</span><span class="rc-status-pill"><i class="bi bi-circle-fill"></i>{{ assessment.get_status_display }}</span></p></div>
-        <div class="rc-toolbar-actions">
-            {% if can_edit %}<a class="rc-top-action rc-top-primary" href="{% if admin_mode %}{% url 'report_card_admin:assessment_subject_create' assessment.pk %}{% else %}{% url 'report_card:assessment_subject_create' assessment.pk %}{% endif %}"><i class="bi bi-plus-circle"></i> Add Subject</a>{% endif %}
+
+    <div class="rc-hero-banner">
+        <div>
+            <div class="rc-hero-eyebrow">
+                <i class="bi bi-list-task"></i> Subject Structure &amp; Marks Breakdown
+                <span class="rc-session-pill ms-1">{{ assessment.get_status_display }}</span>
+            </div>
+            <h1 class="rc-hero-title">Assessment Structure</h1>
+            <p class="rc-hero-subtitle">{{ assessment.title }}{% if assessment.batch_name_snapshot %} &middot; {{ assessment.batch_name_snapshot }}{% endif %}</p>
+        </div>
+        <div class="rc-hero-actions">
+            <a class="btn btn-light btn-sm rc-btn" href="{% if admin_mode %}{% url 'report_card_admin:assessment_detail' assessment.pk %}{% else %}{% url 'report_card:assessment_detail' assessment.pk %}{% endif %}"><i class="bi bi-arrow-left"></i> Back</a>
+            {% if admin_mode and can_edit %}<a class="btn btn-warning btn-sm rc-btn" href="{% url 'report_card_admin:assessment_bulk_setup' assessment.pk %}"><i class="bi bi-sliders"></i> Bulk Setup &amp; Teachers</a>{% endif %}
+            {% if can_edit %}<a class="btn btn-outline-light btn-sm rc-btn" href="{% if admin_mode %}{% url 'report_card_admin:assessment_subject_create' assessment.pk %}{% else %}{% url 'report_card:assessment_subject_create' assessment.pk %}{% endif %}"><i class="bi bi-plus-circle"></i> Add Subject</a>{% endif %}
             {% if can_open_marks and subjects %}
-                <form method="post" action="{% if admin_mode %}{% url 'report_card_admin:open_marks_entry' assessment.pk %}{% else %}{% url 'report_card:open_marks_entry' assessment.pk %}{% endif %}">{% csrf_token %}<button class="rc-top-action rc-top-success" type="submit" title="Open marks entry for configured subjects"><i class="bi bi-unlock"></i> Open Marks Entry</button></form>
+                <form method="post" action="{% if admin_mode %}{% url 'report_card_admin:open_marks_entry' assessment.pk %}{% else %}{% url 'report_card:open_marks_entry' assessment.pk %}{% endif %}" class="d-inline">{% csrf_token %}<button class="btn btn-success btn-sm rc-btn" type="submit" title="Open marks entry for configured subjects"><i class="bi bi-unlock"></i> Open Marks Entry</button></form>
             {% elif admin_mode and can_close_marks_entry %}
-                <form method="post" action="{% url 'report_card_admin:close_marks_entry' assessment.pk %}" onsubmit="const reason = prompt('Reason for closing marks entry and editing structure? Teachers will be blocked until marks entry is opened again.'); if (reason === null) return false; this.querySelector('[name=reason]').value = reason; return true;">{% csrf_token %}<input type="hidden" name="reason" value=""><button class="rc-top-action rc-top-danger" type="submit" title="Close marks entry so admin can edit structure"><i class="bi bi-lock"></i> Close Marks Entry</button></form>
+                <form method="post" action="{% url 'report_card_admin:close_marks_entry' assessment.pk %}" class="d-inline" data-rc-reason-form data-reason-title="Close Marks Entry" data-reason-help="Reason for closing marks entry and editing structure? Teachers will be blocked until marks entry is opened again." data-reason-btn="Close Marks Entry">{% csrf_token %}<input type="hidden" name="reason" value=""><button class="btn btn-danger btn-sm rc-btn" type="button" data-rc-reason-trigger title="Close marks entry so admin can edit structure"><i class="bi bi-lock"></i> Close Marks Entry</button></form>
             {% elif not subjects %}
                 <span class="rc-open-blocked" title="Add at least one subject before opening marks entry"><i class="bi bi-info-circle"></i> Add subjects first</span>
             {% elif admin_mode and assessment.status == 'STRUCTURE_READY' %}
@@ -79,70 +66,251 @@
             {% endif %}
         </div>
     </div>
-    <div class="stat-grid">
-        <div class="stat-card" style="--stat-color:#6042c8; --stat-soft:#f1edff;"><div class="stat-icon"><i class="bi bi-book"></i></div><div class="stat-number">{{ summary.subject_count }}</div><div class="stat-label">Subjects</div></div>
-        <div class="stat-card" style="--stat-color:#2563eb; --stat-soft:#dbeafe;"><div class="stat-icon"><i class="bi bi-calculator"></i></div><div class="stat-number">{{ summary.total_marks }}</div><div class="stat-label">Total Marks</div></div>
-        <div class="stat-card" style="--stat-color:#16a34a; --stat-soft:#dcfce7;"><div class="stat-icon"><i class="bi bi-check-circle"></i></div><div class="stat-number">{{ summary.included_subject_count }}</div><div class="stat-label">Included Subjects</div></div>
-        <div class="stat-card" style="--stat-color:#d97706; --stat-soft:#ffedd5;"><div class="stat-icon"><i class="bi bi-star"></i></div><div class="stat-number">{{ summary.optional_subject_count }}</div><div class="stat-label">Optional Subjects</div></div>
+
+    <div class="rc-stepper rc-stepper-6" aria-label="Assessment workflow status">
+        <div class="rc-step-item {% if assessment.status == 'DRAFT' %}is-current{% else %}is-done{% endif %}"><span class="rc-step-num">1</span><span class="rc-step-copy"><strong>Draft</strong><small>Exam created</small></span></div>
+        <div class="rc-step-item {% if assessment.status == 'STRUCTURE_READY' %}is-current{% elif assessment.status != 'DRAFT' %}is-done{% endif %}"><span class="rc-step-num">2</span><span class="rc-step-copy"><strong>Structure Ready</strong><small>Subjects set</small></span></div>
+        <div class="rc-step-item {% if assessment.status == 'MARKS_ENTRY_OPEN' %}is-current{% elif assessment.status == 'MARKS_ENTRY_COMPLETED' or assessment.status == 'GENERATED' or assessment.status == 'PUBLISHED' or assessment.status == 'LOCKED' %}is-done{% endif %}"><span class="rc-step-num">3</span><span class="rc-step-copy"><strong>Marks Entry</strong><small>Open for marks</small></span></div>
+        <div class="rc-step-item {% if assessment.status == 'MARKS_ENTRY_COMPLETED' %}is-current{% elif assessment.status == 'GENERATED' or assessment.status == 'PUBLISHED' or assessment.status == 'LOCKED' %}is-done{% endif %}"><span class="rc-step-num">4</span><span class="rc-step-copy"><strong>Completed</strong><small>Ready to compute</small></span></div>
+        <div class="rc-step-item {% if assessment.status == 'GENERATED' %}is-current{% elif assessment.status == 'PUBLISHED' or assessment.status == 'LOCKED' %}is-done{% endif %}"><span class="rc-step-num">5</span><span class="rc-step-copy"><strong>Generated</strong><small>Grades calculated</small></span></div>
+        <div class="rc-step-item {% if assessment.status == 'PUBLISHED' or assessment.status == 'LOCKED' %}is-current{% endif %}"><span class="rc-step-num">6</span><span class="rc-step-copy"><strong>{% if assessment.status == 'LOCKED' %}Locked{% else %}Published{% endif %}</strong><small>Shared report card</small></span></div>
     </div>
-    <div class="table-card">
-        <div class="table-header">
-            <h5><i class="bi bi-list-task me-1"></i> Subject Structure</h5>
+
+    {% if admin_mode %}
+    <div class="rc-filter-box">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            {% if can_edit and available_blueprints %}
+                <form method="post" action="{% url 'report_card_admin:assessment_apply_blueprint' assessment.pk %}" class="d-flex flex-wrap align-items-center gap-2 str-bp-form">
+                    {% csrf_token %}
+                    <span class="fw-bold small text-success d-inline-flex align-items-center gap-1"><i class="bi bi-layers-half"></i>Apply Class Blueprint:</span>
+                    <select name="blueprint_id" class="form-select form-select-sm" style="max-width:250px;" required>
+                        <option value="">--- Choose Class Blueprint ---</option>
+                        {% for bp in available_blueprints %}
+                            <option value="{{ bp.pk }}" {% if default_blueprint and default_blueprint.pk == bp.pk %}selected{% endif %}>{{ bp.name }}{% if bp.course %} ({{ bp.course.name }}){% endif %}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-success rc-btn">Apply Scheme</button>
+                </form>
+            {% else %}
+                <div class="small text-muted"><i class="bi bi-layers me-1"></i>Need a reusable scheme? Create one under <a href="{% url 'report_card_admin:blueprint_list' %}">Class Blueprints</a> or save this setup.</div>
+            {% endif %}
+            {% if subjects %}
+                <form method="post" action="{% url 'report_card_admin:assessment_save_blueprint' assessment.pk %}" class="d-flex flex-wrap align-items-center gap-2 str-bp-form">
+                    {% csrf_token %}
+                    <input type="text" name="blueprint_name" class="form-control form-control-sm" style="max-width:210px;" placeholder="Save as Class Blueprint name..." required>
+                    <label class="form-check form-check-inline mb-0 small"><input class="form-check-input" type="checkbox" name="is_default_for_class" value="1"> Default</label>
+                    <button type="submit" class="btn btn-sm btn-outline-success rc-btn"><i class="bi bi-bookmark-plus"></i> Save as Blueprint</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="rc-kpi-row">
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">Subjects</div><div class="rc-kpi-val">{{ summary.subject_count }}</div></div><div class="rc-kpi-icon" style="background:#eef2ff; color:#4f46e5;"><i class="bi bi-book"></i></div></div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">Total Marks{% if admin_mode %} (Wt {{ summary.total_weightage }}){% endif %}</div><div class="rc-kpi-val text-primary">{{ summary.total_marks }}</div></div><div class="rc-kpi-icon" style="background:#dbeafe; color:#2563eb;"><i class="bi bi-calculator"></i></div></div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">Included Subjects</div><div class="rc-kpi-val text-success">{{ summary.included_subject_count }}</div></div><div class="rc-kpi-icon" style="background:#dcfce7; color:#16a34a;"><i class="bi bi-check-circle"></i></div></div>
+        </div>
+        <div class="rc-kpi-tile">
+            <div class="rc-kpi-tile-head"><div><div class="rc-kpi-label">Optional Subjects</div><div class="rc-kpi-val text-warning">{{ summary.optional_subject_count }}</div></div><div class="rc-kpi-icon" style="background:#ffedd5; color:#d97706;"><i class="bi bi-star"></i></div></div>
+        </div>
+    </div>
+
+    <div class="rc-surface-card is-overflow-hidden">
+        <div class="rc-card-head-bar d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-list-task text-primary me-2"></i>Subject Structure</h6>
             <span class="text-muted small">Subject-wise marks columns and result settings</span>
         </div>
         <div class="table-responsive">
-        <table class="table table-modern mb-0">
-            <thead><tr><th>Order</th><th>Subject</th><th>Marks Columns</th><th>Subject Total</th><th>Passing</th><th>Optional</th><th>Count In Result</th><th class="text-end">Actions</th></tr></thead>
-            <tbody>
-                {% for subject in subjects %}
-                    <tr>
-                        <td>{{ subject.display_order }}</td>
-                        <td><strong>{{ subject.subject_name_snapshot }}</strong></td>
-                        <td>
-                            <div class="rc-component-list">
-                            {% for component in subject.components.all %}
-                                <div class="rc-component">
-                                    <strong>{{ component.name_snapshot }}</strong>
-                                    <span>{{ component.max_marks }}</span>
-                                </div>
-                            {% empty %}
-                                <div class="rc-component">
-                                    <strong>Theory Exam</strong>
-                                    <span>{{ subject.max_marks }}</span>
-                                </div>
-                            {% endfor %}
-                            </div>
-                        </td>
-                        <td><strong>{{ subject.max_marks }}</strong></td>
-                        <td>{{ subject.passing_marks }}</td>
-                        <td><span class="rc-badge {% if subject.is_optional %}rc-badge-yes{% else %}rc-badge-no{% endif %}">{{ subject.is_optional|yesno:"Yes,No" }}</span></td>
-                        <td><span class="rc-badge {% if subject.include_in_total %}rc-badge-yes{% else %}rc-badge-no{% endif %}">{{ subject.include_in_total|yesno:"Yes,No" }}</span></td>
-                        <td class="text-end">
-                            {% if can_edit %}
-                                <div class="d-inline-flex gap-1">
-                                    <a class="btn btn-sm btn-outline-secondary rc-btn rc-action-btn" href="{% if admin_mode %}{% url 'report_card_admin:assessment_subject_update' assessment.pk subject.pk %}{% else %}{% url 'report_card:assessment_subject_update' assessment.pk subject.pk %}{% endif %}" title="Edit subject structure" aria-label="Edit subject structure"><i class="bi bi-pencil"></i></a>
-                                    <form method="post" action="{% if admin_mode %}{% url 'report_card_admin:assessment_subject_delete' assessment.pk subject.pk %}{% else %}{% url 'report_card:assessment_subject_delete' assessment.pk subject.pk %}{% endif %}" class="d-inline" onsubmit="return confirm('Remove this subject from the assessment?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger rc-btn rc-action-btn" type="submit" title="Remove subject" aria-label="Remove subject"><i class="bi bi-trash"></i></button></form>
-                                </div>
-                            {% else %}-{% endif %}
-                        </td>
-                    </tr>
-                {% empty %}
-                    <tr>
-                        <td colspan="8">
-                            <div class="empty-state">
-                                <div class="rc-empty-icon"><i class="bi bi-list-check"></i></div>
-                                <h3 class="h5 fw-bold text-dark mb-2">No subjects configured yet</h3>
-                                <p class="mb-3">Add subjects first, then configure theory and additional marks columns inside each subject.</p>
-                                {% if can_edit %}
-                                    <a class="btn btn-gradient" href="{% if admin_mode %}{% url 'report_card_admin:assessment_subject_create' assessment.pk %}{% else %}{% url 'report_card:assessment_subject_create' assessment.pk %}{% endif %}"><i class="bi bi-plus-circle me-1"></i> Add Subject</a>
-                                {% endif %}
-                            </div>
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+            <table class="table rc-data-table rc-table-mobile-cards align-middle mb-0">
+                <thead><tr><th>Order</th><th>Subject</th><th>Marks Columns</th><th>Subject Total</th><th>Weightage</th><th>Passing</th>{% if admin_mode %}<th>Assigned Teacher(s)</th>{% endif %}<th>Optional</th><th>Count In Result</th><th class="text-end">Actions</th></tr></thead>
+                <tbody>
+                    {% if admin_mode %}
+                        {% for item in subject_rows %}
+                            {% with subject=item.subject %}
+                            <tr>
+                                <td data-label="Order">{{ subject.display_order }}</td>
+                                <td data-label="Subject"><strong>{{ subject.subject_name_snapshot }}</strong></td>
+                                <td data-label="Marks Columns">
+                                    <div class="rc-component-list">
+                                    {% for component in subject.components.all %}
+                                        <div class="rc-component">
+                                            <strong>{{ component.name_snapshot }}</strong>
+                                            <span>{{ component.max_marks }}</span>
+                                        </div>
+                                    {% empty %}
+                                        <div class="rc-component">
+                                            <strong>Theory Exam</strong>
+                                            <span>{{ subject.max_marks }}</span>
+                                        </div>
+                                    {% endfor %}
+                                    </div>
+                                </td>
+                                <td data-label="Subject Total"><strong>{{ subject.max_marks }}</strong></td>
+                                <td data-label="Weightage">
+                                    <span class="fw-bold">{{ subject.weightage }}</span>
+                                    {% if subject.weightage != subject.max_marks %}<span class="badge bg-warning-subtle text-warning ms-1">Custom</span>{% endif %}
+                                </td>
+                                <td data-label="Passing">{{ subject.passing_marks }}</td>
+                                <td data-label="Assigned Teacher(s)">
+                                    {% if item.teachers %}
+                                        <div class="d-flex flex-wrap gap-1 justify-content-end justify-content-md-start">
+                                            {% for tname in item.teachers %}<span class="badge bg-primary-subtle text-primary">{{ tname }}</span>{% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <a href="{% url 'report_card_admin:assessment_bulk_setup' assessment.pk %}" class="text-danger small fw-semibold"><i class="bi bi-exclamation-circle"></i> Missing</a>
+                                    {% endif %}
+                                </td>
+                                <td data-label="Optional"><span class="rc-badge {% if subject.is_optional %}rc-badge-yes{% else %}rc-badge-no{% endif %}">{{ subject.is_optional|yesno:"Yes,No" }}</span></td>
+                                <td data-label="Count In Result"><span class="rc-badge {% if subject.include_in_total %}rc-badge-yes{% else %}rc-badge-no{% endif %}">{{ subject.include_in_total|yesno:"Yes,No" }}</span></td>
+                                <td data-label="Actions" class="text-end">
+                                    {% if can_edit %}
+                                        <div class="d-inline-flex gap-1">
+                                            <a class="btn btn-sm btn-outline-secondary rc-btn rc-action-btn" href="{% url 'report_card_admin:assessment_subject_update' assessment.pk subject.pk %}" title="Edit subject structure" aria-label="Edit subject structure"><i class="bi bi-pencil"></i></a>
+                                            <button class="btn btn-sm btn-outline-danger rc-btn rc-action-btn" type="button" data-bs-toggle="modal" data-bs-target="#rcSubjectDeleteModal" data-delete-url="{% url 'report_card_admin:assessment_subject_delete' assessment.pk subject.pk %}" data-subj-name="{{ subject.subject_name_snapshot }}" title="Remove subject" aria-label="Remove subject"><i class="bi bi-trash"></i></button>
+                                        </div>
+                                    {% else %}-{% endif %}
+                                </td>
+                            </tr>
+                            {% endwith %}
+                        {% empty %}
+                            <tr>
+                                <td colspan="10"><div class="empty-state"><div class="rc-empty-icon"><i class="bi bi-journal-x"></i></div><div>No subjects added yet. Use Bulk Setup, Apply a Class Blueprint, or Add Subject.</div></div></td>
+                            </tr>
+                        {% endfor %}
+                    {% else %}
+                        {% for subject in subjects %}
+                            <tr>
+                                <td data-label="Order">{{ subject.display_order }}</td>
+                                <td data-label="Subject"><strong>{{ subject.subject_name_snapshot }}</strong></td>
+                                <td data-label="Marks Columns">
+                                    <div class="rc-component-list">
+                                    {% for component in subject.components.all %}
+                                        <div class="rc-component">
+                                            <strong>{{ component.name_snapshot }}</strong>
+                                            <span>{{ component.max_marks }}</span>
+                                        </div>
+                                    {% empty %}
+                                        <div class="rc-component">
+                                            <strong>Theory Exam</strong>
+                                            <span>{{ subject.max_marks }}</span>
+                                        </div>
+                                    {% endfor %}
+                                    </div>
+                                </td>
+                                <td data-label="Subject Total"><strong>{{ subject.max_marks }}</strong></td>
+                                <td data-label="Weightage">{{ subject.weightage }}</td>
+                                <td data-label="Passing">{{ subject.passing_marks }}</td>
+                                <td data-label="Optional"><span class="rc-badge {% if subject.is_optional %}rc-badge-yes{% else %}rc-badge-no{% endif %}">{{ subject.is_optional|yesno:"Yes,No" }}</span></td>
+                                <td data-label="Count In Result"><span class="rc-badge {% if subject.include_in_total %}rc-badge-yes{% else %}rc-badge-no{% endif %}">{{ subject.include_in_total|yesno:"Yes,No" }}</span></td>
+                                <td data-label="Actions" class="text-end">
+                                    {% if can_edit %}
+                                        <div class="d-inline-flex gap-1">
+                                            <a class="btn btn-sm btn-outline-secondary rc-btn rc-action-btn" href="{% url 'report_card:assessment_subject_update' assessment.pk subject.pk %}" title="Edit subject structure" aria-label="Edit subject structure"><i class="bi bi-pencil"></i></a>
+                                            <button class="btn btn-sm btn-outline-danger rc-btn rc-action-btn" type="button" data-bs-toggle="modal" data-bs-target="#rcSubjectDeleteModal" data-delete-url="{% url 'report_card:assessment_subject_delete' assessment.pk subject.pk %}" data-subj-name="{{ subject.subject_name_snapshot }}" title="Remove subject" aria-label="Remove subject"><i class="bi bi-trash"></i></button>
+                                        </div>
+                                    {% else %}-{% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="9"><div class="empty-state"><div class="rc-empty-icon"><i class="bi bi-list-check"></i></div><div>No subjects added yet.</div></div></td>
+                            </tr>
+                        {% endfor %}
+                    {% endif %}
+                </tbody>
+            </table>
         </div>
     </div>
+</div>
+
+<div class="modal fade" id="rcReasonModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-0 text-white" style="background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%);">
+                <h5 class="modal-title fw-bold" id="rcReasonModalTitle">Close Marks Entry</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="small text-muted mb-3" id="rcReasonModalHelp"></p>
+                <label for="rcReasonModalInput" class="form-label fw-semibold small text-dark">Reason / Note (Optional)</label>
+                <input type="text" class="form-control" id="rcReasonModalInput" placeholder="Enter reason for closing marks entry...">
+            </div>
+            <div class="modal-footer border-0 bg-light px-4 py-3 d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger fw-bold px-4" id="rcReasonModalSubmit">Close Marks Entry</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="rcSubjectDeleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-0 text-white" style="background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%);">
+                <h5 class="modal-title fw-bold"><i class="bi bi-trash3-fill me-2"></i>Remove Subject</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="rcSubjectDeleteForm" action="">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <p class="mb-0 text-dark">Remove <strong id="rcDeleteSubjectName">this subject</strong> from the assessment structure?</p>
+                </div>
+                <div class="modal-footer border-0 bg-light px-4 py-3 d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger fw-bold px-4">Remove Subject</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 </main>
+<script>
+    (function () {
+        const reasonModalEl = document.getElementById("rcReasonModal");
+        if (reasonModalEl && typeof bootstrap !== "undefined") {
+            const bsModal = new bootstrap.Modal(reasonModalEl);
+            const titleEl = document.getElementById("rcReasonModalTitle");
+            const helpEl = document.getElementById("rcReasonModalHelp");
+            const inputEl = document.getElementById("rcReasonModalInput");
+            const submitEl = document.getElementById("rcReasonModalSubmit");
+            let activeForm = null;
+            document.querySelectorAll("[data-rc-reason-trigger]").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    activeForm = btn.closest("[data-rc-reason-form]");
+                    if (!activeForm) return;
+                    titleEl.textContent = activeForm.getAttribute("data-reason-title") || "Confirm Action";
+                    helpEl.textContent = activeForm.getAttribute("data-reason-help") || "";
+                    submitEl.textContent = activeForm.getAttribute("data-reason-btn") || "Confirm";
+                    inputEl.value = "";
+                    bsModal.show();
+                    setTimeout(() => inputEl.focus(), 180);
+                });
+            });
+            submitEl.addEventListener("click", () => {
+                if (!activeForm) return;
+                const hidden = activeForm.querySelector('[name="reason"]');
+                if (hidden) hidden.value = inputEl.value.trim();
+                bsModal.hide();
+                activeForm.submit();
+            });
+        }
+        const delModalEl = document.getElementById("rcSubjectDeleteModal");
+        if (delModalEl) {
+            delModalEl.addEventListener("show.bs.modal", (event) => {
+                const trigger = event.relatedTarget;
+                if (!trigger) return;
+                const form = document.getElementById("rcSubjectDeleteForm");
+                const nameEl = document.getElementById("rcDeleteSubjectName");
+                if (form) form.action = trigger.getAttribute("data-delete-url") || "";
+                if (nameEl) nameEl.textContent = trigger.getAttribute("data-subj-name") || "this subject";
+            });
+        }
+    })();
+</script>
 {% endblock content %}

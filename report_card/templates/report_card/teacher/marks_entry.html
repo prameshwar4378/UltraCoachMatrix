@@ -4,105 +4,144 @@
 
 {% block content %}
 <style>
-    .homework-page { --primary:#6042c8; --dark:#442c9f; --surface:#fff; --border:#e5e7eb; --text:#111827; --muted:#6b7280; }
-    .page-toolbar, .table-card, .upload-panel { background:var(--surface); border:1px solid var(--border); border-radius:8px; box-shadow:0 12px 30px rgba(16,24,40,.06); }
-    .page-toolbar { padding:22px; margin-bottom:20px; }
-    .page-title { margin:0; font-size:1.7rem; font-weight:900; color:var(--text); }
-    .page-subtitle { color:var(--muted); font-weight:700; margin:6px 0 0; }
-    .upload-panel { padding:20px; margin-bottom:20px; }
-    .table-card { overflow:hidden; }
-    .table-header { padding:18px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:12px; }
-    .table-header h5 { margin:0; font-weight:900; }
-    .table-modern { margin:0; }
-    .table-modern thead th { background:#f8fafc; color:#475467; border-bottom:1px solid var(--border); padding:14px 16px; font-size:.76rem; text-transform:uppercase; letter-spacing:.06em; font-weight:900; white-space:nowrap; }
-    .table-modern tbody td { padding:14px 16px; vertical-align:middle; border-bottom:1px solid #f1f5f9; color:var(--text); }
-    .rc-table-wrap { max-height:70vh; overflow:auto; }
-    .rc-table thead th { position:sticky; top:0; z-index:4; }
-    .rc-sticky-admission { position:sticky; left:0; z-index:3; min-width:160px; background:#fff; box-shadow:6px 0 12px rgba(15,23,42,.04); }
-    .rc-sticky-student { position:sticky; left:160px; z-index:3; min-width:240px; background:#fff; box-shadow:6px 0 12px rgba(15,23,42,.04); }
+    .homework-page { --primary:#4f46e5; --dark:#4338ca; }
+    .upload-panel { background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:16px 20px; margin-bottom:18px; box-shadow:0 4px 14px rgba(15,23,42,.04); }
+    .rc-import-icon { width:42px; height:42px; border-radius:12px; display:inline-flex; align-items:center; justify-content:center; background:#ecfdf5; color:#059669; font-size:1.25rem; flex-shrink:0; }
+    .rc-import-help { color:#64748b; font-size:12px; font-weight:600; margin:4px 0 0; }
+    .rc-table-wrap { max-height:68vh; overflow:auto; }
+    .rc-table thead th { position:sticky; top:0; z-index:4; background:#f8fafc; color:#475569; border-bottom:1px solid #e2e8f0; padding:12px 14px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; font-weight:800; white-space:nowrap; }
+    .rc-table tbody td { padding:12px 14px; vertical-align:middle; border-bottom:1px solid #f1f5f9; }
+    .rc-sticky-admission { position:sticky; left:0; z-index:3; min-width:140px; background:#ffffff; box-shadow:4px 0 10px rgba(15,23,42,.04); }
+    .rc-sticky-student { position:sticky; left:140px; z-index:3; min-width:210px; background:#ffffff; box-shadow:6px 0 12px rgba(15,23,42,.04); }
     .rc-table thead .rc-sticky-admission, .rc-table thead .rc-sticky-student { z-index:5; background:#f8fafc; }
-    .marks-input { max-width:130px; }
-    .marks-input input { min-height:42px; }
-    .marks-input input[readonly] { background:#e9ecef; cursor:not-allowed; color:#6c757d; }
+    .marks-input { max-width:128px; }
+    .marks-input input { min-height:40px; border-radius:9px; font-weight:700; }
+    .marks-input input[readonly] { background:#f1f5f9; cursor:not-allowed; color:#64748b; }
     .marks-input input.is-invalid { border-color:#dc3545; background:#fff5f5; }
-    .rc-row-total { font-weight:900; color:#111827; white-space:nowrap; }
-    .rc-status { display:inline-flex; align-items:center; justify-content:center; min-width:86px; padding:6px 10px; border-radius:999px; font-size:.76rem; font-weight:850; white-space:nowrap; }
+    .rc-row-total { font-weight:900; color:#0f172a; white-space:nowrap; }
+    .rc-status { display:inline-flex; align-items:center; justify-content:center; min-width:82px; padding:5px 10px; border-radius:999px; font-size:11.5px; font-weight:800; white-space:nowrap; }
     .rc-status-complete { background:#dcfce7; color:#15803d; }
     .rc-status-missing { background:#ffedd5; color:#c2410c; }
     .rc-status-absent { background:#e5e7eb; color:#374151; }
-    .rc-import-icon { width:46px; height:46px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; background:#f1edff; color:var(--primary); font-size:1.35rem; }
-    .rc-import-help { color:#6b7280; font-weight:700; margin:4px 0 0; }
-    .rc-save-bar { position:sticky; bottom:0; z-index:6; background:#fff; border-top:1px solid #e5e7eb; box-shadow:0 -10px 22px rgba(15,23,42,.06); }
-    .rc-save-note { color:#6b7280; font-weight:750; }
+    .rc-grid-toolbar { padding:14px 18px; border-bottom:1px solid #e2e8f0; background:#f8fafc; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+    .rc-save-bar { position:sticky; bottom:0; z-index:6; background:#ffffff; border-top:1px solid #e2e8f0; box-shadow:0 -10px 24px rgba(15,23,42,.06); }
+    .rc-save-note { color:#475569; font-weight:700; font-size:13px; }
     #partialMarksModal .modal-dialog { margin-top:12px; margin-bottom:12px; }
     #partialMarksModal .modal-content { max-height:calc(100vh - 24px); display:flex; flex-direction:column; overflow:hidden; }
     #partialMarksModal .modal-body { overflow-y:auto; flex:1 1 auto; }
-    .rc-partial-list { max-height:170px; overflow:auto; border:1px solid #e5e7eb; border-radius:8px; }
+    .rc-partial-list { max-height:170px; overflow:auto; border:1px solid #e5e7eb; border-radius:10px; }
     .rc-partial-list li { padding:10px 12px; border-bottom:1px solid #eef2f7; }
     .rc-partial-list li:last-child { border-bottom:0; }
     .rc-partial-actions { flex:0 0 auto; display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:14px 16px; background:#fff; border-top:1px solid #e5e7eb; }
-    .rc-partial-actions .btn { min-height:44px; border-radius:8px; font-weight:850; display:inline-flex; align-items:center; justify-content:center; gap:6px; width:100%; }
-    .rc-partial-save-btn { background:linear-gradient(135deg,#6042c8,#442c9f) !important; color:#fff !important; border:1px solid #442c9f !important; box-shadow:0 8px 18px rgba(68,44,159,.2); }
-    .rc-partial-save-btn:hover { color:#fff !important; transform:translateY(-1px); }
-    .rc-loader-overlay { position:fixed; inset:0; z-index:20000; display:none; align-items:center; justify-content:center; background:rgba(15,23,42,.62); backdrop-filter:blur(2px); }
+    .rc-partial-actions .btn { min-height:44px; border-radius:10px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:6px; width:100%; }
+    .rc-partial-save-btn { background:linear-gradient(135deg,#4f46e5,#6d28d9) !important; color:#fff !important; border:0 !important; box-shadow:0 8px 18px rgba(79,70,229,.22); }
+    .rc-loader-overlay { position:fixed; inset:0; z-index:20000; display:none; align-items:center; justify-content:center; background:rgba(15,23,42,.62); backdrop-filter:blur(3px); }
     .rc-loader-overlay.is-visible { display:flex; }
-    .rc-loader-card { width:min(92vw,520px); background:#fff; border-radius:12px; box-shadow:0 24px 70px rgba(15,23,42,.32); padding:24px; border:1px solid #e5e7eb; }
-    .rc-loader-title { font-size:1.15rem; font-weight:900; color:#111827; margin:0; }
-    .rc-loader-text { color:#6b7280; font-weight:700; margin:6px 0 18px; }
-    .rc-loader-track { height:14px; background:#eef2ff; border-radius:999px; overflow:hidden; }
-    .rc-loader-bar { height:100%; width:0%; border-radius:999px; background:linear-gradient(135deg,var(--primary),var(--dark)); transition:width .25s ease; }
-    .rc-loader-meta { display:flex; justify-content:space-between; gap:12px; margin-top:10px; color:#475467; font-weight:800; }
-    .rc-btn { border-radius:8px; font-weight:800; }
-    .btn-gradient { background:linear-gradient(135deg,var(--primary),var(--dark)); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-weight:800; }
-    .btn-gradient:hover { color:#fff; transform:translateY(-1px); }
-    @media(max-width: 768px) {
-        .rc-sticky-admission, .rc-sticky-student { position:static; min-width:auto; box-shadow:none; }
-        .rc-table thead th { position:static; }
-        .page-toolbar, .table-header { flex-direction:column; align-items:flex-start !important; }
+    .rc-loader-card { width:min(92vw,520px); background:#fff; border-radius:16px; box-shadow:0 24px 70px rgba(15,23,42,.32); padding:24px; border:1px solid #e2e8f0; }
+    .rc-loader-title { font-size:1.15rem; font-weight:900; color:#0f172a; margin:0; }
+    .rc-loader-text { color:#64748b; font-weight:600; font-size:13px; margin:6px 0 18px; }
+    .rc-loader-track { height:12px; background:#eef2ff; border-radius:999px; overflow:hidden; }
+    .rc-loader-bar { height:100%; width:0%; border-radius:999px; background:linear-gradient(135deg,#4f46e5,#10b981); transition:width .25s ease; }
+    .rc-loader-meta { display:flex; justify-content:space-between; gap:12px; margin-top:10px; color:#475467; font-weight:800; font-size:12.5px; }
+    @media(max-width: 767.98px) {
+        .rc-sticky-admission, .rc-sticky-student { position:static; min-width:auto; box-shadow:none; background:transparent; }
+        .rc-table-wrap { max-height:none; }
+        .rc-table thead { display:none; }
+        .rc-table tbody tr {
+            display:block; background:#ffffff; border:1px solid #e2e8f0; border-radius:14px;
+            margin:10px; padding:10px 12px; box-shadow:0 2px 8px rgba(15,23,42,.04);
+        }
+        .rc-table tbody tr.d-none { display:none !important; }
+        .rc-table tbody td {
+            display:flex; align-items:center; justify-content:space-between; gap:12px;
+            padding:7px 2px; border-bottom:1px solid #f1f5f9;
+        }
+        .rc-table tbody td:last-child { border-bottom:0; }
+        .rc-table tbody td::before {
+            content:attr(data-label); font-size:11px; font-weight:800; text-transform:uppercase;
+            color:#64748b; flex-shrink:0;
+        }
+        .marks-input { max-width:155px; width:155px; }
         .rc-partial-actions { grid-template-columns:1fr; }
+        .rc-save-bar-actions { width:100%; flex-direction:column-reverse; }
+        .rc-save-bar-actions .btn { width:100%; }
     }
 </style>
-<main id="main" class="main homework-page">
-    <div class="pagetitle"><h1>Marks Entry</h1><nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'report_card:assessment_detail' assessment.pk %}">{{ assessment.title }}</a></li><li class="breadcrumb-item active">{{ assessment_subject.subject_name_snapshot }}</li></ol></nav></div>
-    {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}{% endif %}
-    <div class="page-toolbar d-flex justify-content-between align-items-center gap-3 flex-wrap">
-        <div><h2 class="page-title">{{ assessment_subject.subject_name_snapshot }}</h2><p class="page-subtitle">Max {{ assessment_subject.max_marks }} | Weightage {{ assessment_subject.weightage }} | Students {{ student_count }}{% if components %} | Custom columns {{ components|length }}{% else %} | Single marks column{% endif %}</p></div>
-        <div class="d-flex gap-2 flex-wrap">
-            <a class="btn btn-outline-success rc-btn" href="{% url 'report_card:marks_entry_template' assessment.pk assessment_subject.pk %}"><i class="bi bi-file-earmark-excel me-1"></i> Template</a>
-            <a class="btn btn-light border rc-btn" href="{% url 'report_card:assessment_detail' assessment.pk %}">Back</a>
+<main id="main" class="main rc-main-bg">
+<div class="rc-shell">
+    <div class="pagetitle mb-2">
+        <nav aria-label="breadcrumb"><ol class="breadcrumb mb-0 small"><li class="breadcrumb-item"><a href="{% url 'report_card:assessment_detail' assessment.pk %}">{{ assessment.title }}</a></li><li class="breadcrumb-item active">{{ assessment_subject.subject_name_snapshot }}</li></ol></nav>
+    </div>
+
+    {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}{% endif %}
+
+    <div class="rc-hero-banner">
+        <div>
+            <div class="rc-hero-eyebrow">
+                <i class="bi bi-pencil-square"></i> Marks Entry
+                <span class="rc-session-pill ms-1">{{ assessment.title }}</span>
+            </div>
+            <h1 class="rc-hero-title">{{ assessment_subject.subject_name_snapshot }}</h1>
+            <p class="rc-hero-subtitle">Max {{ assessment_subject.max_marks }} &middot; Weightage {{ assessment_subject.weightage }} &middot; Students {{ student_count }}{% if components %} &middot; Custom columns {{ components|length }}{% else %} &middot; Single marks column{% endif %}</p>
+        </div>
+        <div class="rc-hero-actions">
+            <a class="btn btn-light btn-sm rc-btn" href="{% url 'report_card:assessment_detail' assessment.pk %}"><i class="bi bi-arrow-left"></i> Back</a>
+            <a class="btn btn-warning btn-sm rc-btn" href="{% url 'report_card:marks_entry_template' assessment.pk assessment_subject.pk %}"><i class="bi bi-file-earmark-excel"></i> Excel Template</a>
         </div>
     </div>
+
     <form method="post" enctype="multipart/form-data" action="{% url 'report_card:marks_entry_import' assessment.pk assessment_subject.pk %}" class="upload-panel">
         {% csrf_token %}
         <div class="row g-2 align-items-end">
-            <div class="col-md-8 d-flex gap-3 align-items-start">
+            <div class="col-md-9 d-flex gap-3 align-items-start">
                 <span class="rc-import-icon"><i class="bi bi-file-earmark-excel"></i></span>
                 <div class="flex-grow-1">
-                <label class="form-label fw-bold" for="marks_file">Import marks from Excel</label>
-                <input class="form-control" id="marks_file" name="marks_file" type="file" accept=".xlsx">
-                <p class="rc-import-help">Use the downloaded template so admission numbers and custom columns match safely.</p>
+                    <label class="form-label fw-bold small text-dark mb-1" for="marks_file">Import marks from Excel</label>
+                    <input class="form-control form-control-sm" id="marks_file" name="marks_file" type="file" accept=".xlsx">
+                    <p class="rc-import-help">Use the downloaded template so admission numbers and custom columns match safely.</p>
                 </div>
             </div>
-            <div class="col-md-4 text-md-end">
-            <button class="btn btn-gradient" type="submit"><i class="bi bi-upload me-1"></i> Import</button>
+            <div class="col-md-3 text-md-end">
+                <button class="btn rc-btn-gradient btn-sm w-100 w-md-auto" type="submit"><i class="bi bi-upload me-1"></i> Import Excel</button>
             </div>
         </div>
     </form>
-    <form method="post" class="table-card" id="marks-entry-form">
+
+    <form method="post" class="rc-surface-card is-overflow-hidden" id="marks-entry-form">
         {% csrf_token %}
-        <div class="table-header">
-            <h5><i class="bi bi-list-task me-1"></i> Marks Entry Grid</h5>
-            <span class="text-muted small">Bulk entry with absent, total, and validation status</span>
+        <div class="rc-card-head-bar d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-list-task text-primary me-2"></i>Marks Entry Grid</h6>
+                <small class="text-muted">Bulk entry with absent toggle, auto-totals, and validation status</small>
+            </div>
+            <div class="d-flex align-items-center gap-2" style="min-width:190px;">
+                <div class="rc-mini-progress flex-grow-1"><span id="rcLiveProgressBar" style="width:0%;"></span></div>
+                <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1" id="rcLiveProgressBadge">0%</span>
+            </div>
         </div>
+
+        <div class="rc-grid-toolbar">
+            <div class="position-relative flex-grow-1" style="min-width:210px; max-width:340px;">
+                <i class="bi bi-search position-absolute top-50 translate-middle-y text-muted" style="left:12px; font-size:13px;"></i>
+                <input type="search" id="rcMarksSearch" class="form-control form-control-sm ps-5" placeholder="Find student, admission no, roll..." aria-label="Search students">
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="rc-filter-chip-btn is-active" data-marks-filter="all">All</button>
+                <button type="button" class="rc-filter-chip-btn" data-marks-filter="missing">Missing</button>
+                <button type="button" class="rc-filter-chip-btn" data-marks-filter="complete">Complete</button>
+                <button type="button" class="rc-filter-chip-btn" data-marks-filter="absent">Absent</button>
+            </div>
+        </div>
+
         <div class="table-responsive rc-table-wrap">
-            <table class="table table-modern rc-table mb-0">
+            <table class="table rc-table mb-0">
                 <thead>
                     <tr>
                         <th class="rc-sticky-admission">Admission No.</th>
                         <th class="rc-sticky-student">Student</th>
                         {% if components %}
                             {% for component in components %}
-                                <th>{{ component.name_snapshot }}<br><small class="text-muted">Max {{ component.max_marks }}</small></th>
+                                <th>{{ component.name_snapshot }}<br><small class="text-muted text-lowercase fw-normal">Max {{ component.max_marks }}</small></th>
                             {% endfor %}
                         {% else %}
                             <th>Marks</th>
@@ -115,15 +154,18 @@
                 </thead>
                 <tbody>
                     {% for item in form_rows %}
-                        <tr data-student-name="{{ item.row.student_name }}" data-admission-number="{{ item.row.admission_number }}">
-                            <td class="rc-sticky-admission">
-                                {{ item.row.admission_number }}
+                        <tr data-student-name="{{ item.row.student_name }}" data-admission-number="{{ item.row.admission_number }}" data-roll-number="{{ item.row.roll_number|default:'' }}">
+                            <td class="rc-sticky-admission" data-label="Admission No.">
+                                <span class="text-muted small fw-semibold">{{ item.row.admission_number }}</span>
                                 <input type="hidden" name="{{ item.academic_session_field_name }}" value="{{ item.row.academic_session.pk }}">
                             </td>
-                            <td class="rc-sticky-student"><strong>{{ item.row.student_name }}</strong><br><small class="text-muted">Roll {{ item.row.roll_number|default:"-" }}</small></td>
+                            <td class="rc-sticky-student" data-label="Student">
+                                <strong class="d-block text-dark">{{ item.row.student_name }}</strong>
+                                <small class="text-muted">Roll {{ item.row.roll_number|default:"-" }}</small>
+                            </td>
                             {% if components %}
                                 {% for component_field in item.component_fields %}
-                                    <td data-max-marks="{{ component_field.component.max_marks }}" data-mark-label="{{ component_field.component.name_snapshot }}">
+                                    <td data-max-marks="{{ component_field.component.max_marks }}" data-mark-label="{{ component_field.component.name_snapshot }}" data-label="{{ component_field.component.name_snapshot }} ({{ component_field.component.max_marks }})">
                                         <div class="marks-input">
                                             <input type="number" name="{{ component_field.field_name }}" value="{{ component_field.value|default_if_none:'' }}" step="0.01" min="0" max="{{ component_field.component.max_marks }}" class="form-control">
                                         </div>
@@ -132,7 +174,7 @@
                                     </td>
                                 {% endfor %}
                             {% else %}
-                                <td data-max-marks="{{ assessment_subject.max_marks }}" data-mark-label="Marks">
+                                <td data-max-marks="{{ assessment_subject.max_marks }}" data-mark-label="Marks" data-label="Marks ({{ assessment_subject.max_marks }})">
                                     <div class="marks-input">
                                         <input type="number" name="{{ item.marks_field_name }}" value="{{ item.marks_value|default_if_none:'' }}" step="0.01" min="0" max="{{ assessment_subject.max_marks }}" class="form-control">
                                     </div>
@@ -140,11 +182,11 @@
                                     {% if item.marks_errors %}<div class="text-danger small">{{ item.marks_errors|striptags }}</div>{% endif %}
                                 </td>
                             {% endif %}
-                            <td><span class="rc-row-total">0</span></td>
-                            <td><input type="checkbox" name="{{ item.is_absent_field_name }}" class="form-check-input" {% if item.is_absent %}checked{% endif %}></td>
-                            <td><span class="rc-status rc-status-missing">Missing</span></td>
-                            <td>
-                                <input type="text" name="{{ item.remark_field_name }}" value="{{ item.remark_value|default_if_none:'' }}" maxlength="255" class="form-control">
+                            <td data-label="Total"><span class="rc-row-total">0</span></td>
+                            <td data-label="Absent"><input type="checkbox" name="{{ item.is_absent_field_name }}" class="form-check-input" {% if item.is_absent %}checked{% endif %}></td>
+                            <td data-label="Status"><span class="rc-status rc-status-missing">Missing</span></td>
+                            <td data-label="Remark">
+                                <input type="text" name="{{ item.remark_field_name }}" value="{{ item.remark_value|default_if_none:'' }}" maxlength="255" class="form-control form-control-sm" placeholder="Optional note">
                                 {% if item.non_field_errors %}<div class="text-danger small">{{ item.non_field_errors|striptags }}</div>{% endif %}
                             </td>
                         </tr>
@@ -156,17 +198,18 @@
         </div>
         <div class="rc-save-bar d-flex justify-content-between align-items-center gap-2 flex-wrap p-3">
             <div class="rc-save-note"><span id="entry-summary">Review marks before saving.</span></div>
-            <div class="d-flex justify-content-end gap-2">
+            <div class="d-flex justify-content-end gap-2 rc-save-bar-actions">
                 <a class="btn btn-light border rc-btn" href="{% url 'report_card:assessment_detail' assessment.pk %}">Cancel</a>
-                <button class="btn btn-gradient" type="submit" id="save-marks-button"><i class="bi bi-save me-1"></i> Save Marks</button>
+                <button class="btn rc-btn-gradient" type="submit" id="save-marks-button"><i class="bi bi-save me-1"></i> Save Marks</button>
             </div>
         </div>
     </form>
+</div>
 </main>
 <div class="modal fade" id="partialMarksModal" tabindex="-1" aria-labelledby="partialMarksModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg" style="border-radius:14px; overflow:hidden;">
-            <div class="modal-header" style="background:linear-gradient(135deg,#6042c8,#442c9f); color:#ffffff; border:0; padding:16px 22px;">
+            <div class="modal-header" style="background:linear-gradient(135deg,#4f46e5,#6d28d9); color:#ffffff; border:0; padding:16px 22px;">
                 <div>
                     <h5 class="modal-title fw-bold mb-1" id="partialMarksModalLabel" style="color:#ffffff;">Save incomplete marks?</h5>
                     <p class="mb-0 small" style="color:#ede9fe;">You can save now and complete the remaining marks later.</p>
@@ -203,6 +246,10 @@
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const summaryElement = document.getElementById("entry-summary");
+    const liveProgressBar = document.getElementById("rcLiveProgressBar");
+    const liveProgressBadge = document.getElementById("rcLiveProgressBadge");
+    const marksSearchInput = document.getElementById("rcMarksSearch");
+    const marksFilterButtons = Array.from(document.querySelectorAll("[data-marks-filter]"));
     const marksForm = document.getElementById("marks-entry-form");
     const partialModalElement = document.getElementById("partialMarksModal");
     const partialSummaryElement = document.getElementById("partialMarksSummary");
@@ -214,6 +261,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const savingPercent = document.getElementById("marksSavingPercent");
     const savingRemaining = document.getElementById("marksSavingRemaining");
     const savingText = document.getElementById("marksSavingText");
+    let activeMarksFilter = "all";
     let partialSaveConfirmed = false;
     let manualModalBackdrop = null;
     let savingTimer = null;
@@ -226,6 +274,8 @@ document.addEventListener("DOMContentLoaded", function () {
     function setStatus(statusElement, status) {
         if (!statusElement) return;
         statusElement.classList.remove("rc-status-complete", "rc-status-missing", "rc-status-absent");
+        const row = statusElement.closest("tr");
+        if (row) row.dataset.rowStatus = status;
         if (status === "absent") {
             statusElement.textContent = "Absent";
             statusElement.classList.add("rc-status-absent");
@@ -238,14 +288,44 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
+    function applyRowVisibilityFilters() {
+        const q = (marksSearchInput ? marksSearchInput.value : "").trim().toLowerCase();
+        document.querySelectorAll(".rc-table tbody tr[data-student-name]").forEach(function (row) {
+            const hay = (
+                (row.dataset.studentName || "") + " " +
+                (row.dataset.admissionNumber || "") + " " +
+                (row.dataset.rollNumber || "")
+            ).toLowerCase();
+            const status = row.dataset.rowStatus || "missing";
+            const matchQ = !q || hay.includes(q);
+            const matchF = activeMarksFilter === "all" || activeMarksFilter === status;
+            row.classList.toggle("d-none", !(matchQ && matchF));
+        });
+    }
+
     function updateSummary() {
-        if (!summaryElement) return;
         const statuses = Array.from(document.querySelectorAll(".rc-status"));
         const complete = statuses.filter(function (item) { return item.textContent === "Complete"; }).length;
         const absent = statuses.filter(function (item) { return item.textContent === "Absent"; }).length;
         const missing = statuses.filter(function (item) { return item.textContent === "Missing"; }).length;
-        summaryElement.textContent = `${complete} complete, ${missing} missing, ${absent} absent`;
+        const total = statuses.length;
+        const pct = total ? Math.round(((complete + absent) / total) * 100) : 0;
+        if (summaryElement) {
+            summaryElement.textContent = `${complete} complete, ${missing} missing, ${absent} absent`;
+        }
+        if (liveProgressBar) liveProgressBar.style.width = `${pct}%`;
+        if (liveProgressBadge) liveProgressBadge.textContent = `${pct}% Ready`;
+        applyRowVisibilityFilters();
     }
+
+    if (marksSearchInput) marksSearchInput.addEventListener("input", applyRowVisibilityFilters);
+    marksFilterButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            activeMarksFilter = btn.dataset.marksFilter || "all";
+            marksFilterButtons.forEach(function (b) { b.classList.toggle("is-active", b === btn); });
+            applyRowVisibilityFilters();
+        });
+    });
 
     function getMissingMarksDetails() {
         const details = [];

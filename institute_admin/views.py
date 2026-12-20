@@ -52,6 +52,17 @@ from student_parent.notifications import (
 )
 from student_parent.full_name import get_student_full_name
 from super_admin.models import Institute, SubscriptionPayment, UserProfile
+from permissions import (
+    access_denied_response,
+    feature_required,
+    get_teaching_faculty_user_ids,
+    user_active_feature_set,
+    user_has_features,
+    user_has_institute_panel_access,
+    user_is_full_admin,
+    user_is_teaching_faculty,
+)
+from permissions.service import can_actor_manage_target_user
 from super_admin.decorators import institute_admin_required
 from super_admin.session_security import user_web_sessions
 from teacher.models import (
@@ -67,6 +78,13 @@ from teacher.models import (
     TeacherProfile,
 )
 from teacher.forms import ExamQuestionForm, ExamQuestionOptionFormSet, TeacherExamForm
+
+from .fee_labels import (
+    format_division_with_class,
+    format_enrollment_division_with_class,
+    format_enrollment_fee_title,
+    format_invoice_title_with_class,
+)
 
 
 from .forms import (
@@ -86,6 +104,7 @@ from .forms import (
     get_last_student_admission_sequence,
     get_or_create_academic_year,
     get_student_admission_prefix,
+    resolve_default_academic_year,
     HomeworkForm,
     InstituteProfileForm,
     InstitutePrintTemplateForm,
@@ -117,10 +136,12 @@ from .dashboard_cache import (
 from .attendance_service import bulk_save_attendance
 from .background_jobs import enqueue_background_job
 from .lookup_cache import (
+    get_cached_academic_years,
     get_cached_batch_course_data,
     get_cached_course_batch_data,
     invalidate_academic_years_cache,
 )
+from .student_search import search_students
 from .models import (
     AcademicYear,
     BackgroundJob,
@@ -236,7 +257,7 @@ def paginate_queryset(request, queryset, per_page=20):
     return page_obj, paginator, query_params.urlencode()
 
 
-@institute_admin_required
+@feature_required("admin.settings")
 def print_template_list(request):
     institute = get_current_institute(request)
     if not institute:
@@ -272,7 +293,7 @@ def print_template_list(request):
     )
 
 
-@institute_admin_required
+@feature_required("admin.settings")
 def print_template_create(request):
     institute = get_current_institute(request)
     if not institute:
@@ -315,7 +336,7 @@ def print_template_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("admin.settings")
 def print_template_update(request, pk):
     institute = get_current_institute(request)
     template = get_object_or_404(InstitutePrintTemplate, pk=pk, institute=institute)
@@ -344,7 +365,7 @@ def print_template_update(request, pk):
 
 
 @require_POST
-@institute_admin_required
+@feature_required("admin.settings")
 def print_template_delete(request, pk):
     institute = get_current_institute(request)
     template = get_object_or_404(InstitutePrintTemplate, pk=pk, institute=institute)
@@ -372,7 +393,7 @@ def _global_template_for_request(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("admin.settings")
 def print_template_library_view(request, pk):
     template = _global_template_for_request(request, pk)
     try:
@@ -383,7 +404,7 @@ def print_template_library_view(request, pk):
     return HttpResponse(html)
 
 
-@institute_admin_required
+@feature_required("admin.settings")
 def print_template_library_download(request, pk):
     template = _global_template_for_request(request, pk)
     try:
@@ -398,7 +419,7 @@ def print_template_library_download(request, pk):
 
 
 @require_POST
-@institute_admin_required
+@feature_required("admin.settings")
 def print_template_set_library(request, pk):
     institute = get_current_institute(request)
     if not institute:
@@ -425,28 +446,23 @@ def print_template_set_library(request, pk):
 
 def get_current_institute(request):
     profile = getattr(request.user, "profile", None)
-    allowed_roles = {
-        UserProfile.Role.INSTITUTE_ADMIN,
-        UserProfile.Role.ACCOUNTANT,
-    }
     if (
         not profile
-        or profile.role not in allowed_roles
         or not profile.institute_id
+        or not (user_is_full_admin(request.user) or user_has_institute_panel_access(request.user))
     ):
-        raise PermissionDenied("Only institute admins and accountants can access this page.")
+        raise PermissionDenied("Only authorized institute users can access this page.")
     return profile.institute
 
 
 @login_required
 def student_autocomplete(request):
     profile = getattr(request.user, "profile", None)
-    allowed_roles = {
-        UserProfile.Role.INSTITUTE_ADMIN,
-        UserProfile.Role.TEACHER,
-        UserProfile.Role.ACCOUNTANT,
-    }
-    if not profile or profile.role not in allowed_roles or not profile.institute_id:
+    has_directory_perm = user_has_features(
+        request.user, ("students.view", "students.manage", "fees.view", "fees.collect", "operations.notices_manage")
+    )
+    is_teacher_scope = bool(profile and profile.role == UserProfile.Role.TEACHER) or user_is_teaching_faculty(request.user)
+    if not profile or not profile.institute_id or (not has_directory_perm and not is_teacher_scope):
         return JsonResponse({"detail": "You are not allowed to search students."}, status=403)
 
     query = request.GET.get("q", "").strip()
@@ -457,93 +473,147 @@ def student_autocomplete(request):
     if not academic_year_id:
         academic_year_id = request.session.get("academic_year_id")
 
-    sessions = StudentAcademicSession.objects.filter(
-        institute=profile.institute,
-    ).select_related("student", "student__user", "student__user__profile")
-    if academic_year_id:
-        sessions = sessions.filter(academic_year_id=academic_year_id)
-
     batch_id = request.GET.get("batch", "").strip()
     course_id = request.GET.get("course", "").strip()
     status_filter = request.GET.get("status", "").strip()
-    if batch_id:
-        sessions = sessions.filter(enrollments__batch_id=batch_id)
-    if course_id:
-        sessions = sessions.filter(enrollments__courses__id=course_id)
-    if status_filter == "active":
-        sessions = sessions.filter(status=StudentAcademicSession.Status.ACTIVE, student__is_active=True)
-    elif status_filter == "inactive":
-        sessions = sessions.exclude(status=StudentAcademicSession.Status.ACTIVE, student__is_active=True)
-    if profile.role == UserProfile.Role.TEACHER:
-        sessions = sessions.filter(enrollments__batch__teachers=request.user)
 
-    sessions = sessions.annotate(
-        student_full_name=Concat(
-            "student__user__first_name",
-            Value(" "),
-            "student__user__last_name",
-        ),
-        student_full_name_with_middle=Concat(
-            "student__user__first_name",
-            Value(" "),
-            "student__middle_name",
-            Value(" "),
-            "student__user__last_name",
-        )
+    allowed_batch_ids = None
+    if not has_directory_perm:
+        teacher_batches = Batch.objects.filter(institute_id=profile.institute_id, teachers=request.user)
+        if academic_year_id:
+            teacher_batches = teacher_batches.filter(academic_year_id=academic_year_id)
+        allowed_batch_ids = list(teacher_batches.values_list("pk", flat=True))
+
+    search_data = search_students(
+        profile.institute_id,
+        query=query,
+        academic_year_id=academic_year_id,
+        batch_id=batch_id,
+        course_id=course_id,
+        status_filter=status_filter,
+        allowed_batch_ids=allowed_batch_ids,
+        limit=20,
+        min_length=2,
     )
-    search_filter = (
-        Q(admission_number__icontains=query)
-        | Q(student__user__first_name__icontains=query)
-        | Q(student__middle_name__icontains=query)
-        | Q(student__user__last_name__icontains=query)
-        | Q(student_full_name__icontains=query)
-        | Q(student_full_name_with_middle__icontains=query)
-        | Q(student__user__username__icontains=query)
-        | Q(student__user__email__icontains=query)
-        | Q(student__user__profile__phone__icontains=query)
-        | Q(student__guardians__name__icontains=query)
-        | Q(student__guardians__phone__icontains=query)
+    results = [
+        {
+            "id": item["id"],
+            "text": item["text"],
+            "name": item["name"],
+            "admission_number": item["admission_number"],
+            "meta": item["meta"],
+        }
+        for item in search_data["items"]
+    ]
+    response = JsonResponse({"results": results, "pagination": {"more": search_data["has_more"]}})
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+def student_quick_search(request):
+    from urllib.parse import quote_plus
+
+    profile = getattr(request.user, "profile", None)
+    can_search = user_has_features(
+        request.user,
+        ("students.view", "students.manage", "students.documents", "students.promotion", "fees.view", "fees.collect"),
     )
-    name_tokens = [token for token in re.split(r"\s+", query) if token]
-    if len(name_tokens) > 1:
-        token_filter = Q()
-        for token in name_tokens:
-            token_filter &= (
-                Q(admission_number__icontains=token)
-                | Q(student__user__first_name__icontains=token)
-                | Q(student__middle_name__icontains=token)
-                | Q(student__user__last_name__icontains=token)
-                | Q(student__user__username__icontains=token)
-                | Q(student__user__email__icontains=token)
-                | Q(student__user__profile__phone__icontains=token)
-                | Q(student__guardians__name__icontains=token)
-                | Q(student__guardians__phone__icontains=token)
-            )
-        search_filter |= token_filter
-    sessions = sessions.filter(search_filter).distinct().order_by(
-        "admission_number",
-        "student__user__first_name",
-        "student__user__username",
-    )
-    matches = list(sessions[:21])
-    results = []
-    for session in matches[:20]:
-        user = session.student.user
-        name = user.get_full_name() or user.username
-        phone = getattr(getattr(user, "profile", None), "phone", "")
-        meta_parts = [f"Admission: {session.admission_number}", f"Username: {user.username}"]
-        if phone:
-            meta_parts.append(f"Phone: {phone}")
-        results.append(
+    if (
+        not profile
+        or not profile.institute_id
+        or not can_search
+        or not (user_is_full_admin(request.user) or user_has_institute_panel_access(request.user))
+    ):
+        return JsonResponse({"detail": "You are not allowed to search students."}, status=403)
+
+    query = request.GET.get("q", "").strip()
+    if len(query) < 2:
+        response = JsonResponse(
             {
-                "id": session.student_id,
-                "text": f"{session.admission_number} - {name}",
-                "name": name,
-                "admission_number": session.admission_number,
-                "meta": " | ".join(meta_parts),
+                "results": [],
+                "total_matches": 0,
+                "has_more": False,
+                "min_length_required": 2,
+                "view_all_url": "",
             }
         )
-    return JsonResponse({"results": results, "pagination": {"more": len(matches) > 20}})
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    academic_year_id = request.GET.get("academic_year", "").strip()
+    if not academic_year_id:
+        academic_year_id = request.session.get("academic_year_id")
+    if not academic_year_id:
+        active_year = get_current_academic_year(request, profile.institute)
+        academic_year_id = active_year.pk if active_year else None
+
+    search_data = search_students(
+        profile.institute_id,
+        query=query,
+        academic_year_id=academic_year_id,
+        limit=12,
+        min_length=2,
+    )
+
+    can_view_dashboard = user_has_features(
+        request.user, ("students.view", "students.manage", "students.documents", "students.promotion")
+    )
+    can_collect_fee = user_has_features(request.user, ("fees.collect",))
+
+    results = []
+    for item in search_data["items"]:
+        parts = [p for p in item["name"].split() if p]
+        if len(parts) >= 2:
+            initials = (parts[0][0] + parts[-1][0]).upper()
+        elif parts:
+            initials = parts[0][:2].upper()
+        else:
+            initials = "ST"
+
+        profile_url = (
+            reverse("institute_admin:student_dashboard", args=[item["student_id"]])
+            if can_view_dashboard
+            else ""
+        )
+        collect_fee_url = (
+            reverse("institute_admin:student_receive_fee", args=[item["student_id"]])
+            if can_collect_fee
+            else ""
+        )
+        results.append(
+            {
+                "id": item["student_id"],
+                "name": item["name"],
+                "initials": initials,
+                "admission_number": item["admission_number"],
+                "roll_number": item["roll_number"],
+                "class_division": item["class_division"],
+                "guardian_name": item["guardian_name"],
+                "phone": item["phone"],
+                "status_label": item["status_label"],
+                "is_active": item["is_active"],
+                "profile_url": profile_url,
+                "collect_fee_url": collect_fee_url,
+                "primary_url": profile_url or collect_fee_url,
+            }
+        )
+
+    view_all_url = (
+        f"{reverse('institute_admin:student_list')}?search={quote_plus(query)}"
+        if can_view_dashboard
+        else ""
+    )
+    response = JsonResponse(
+        {
+            "results": results,
+            "total_matches": search_data["total_matches"],
+            "has_more": search_data["has_more"],
+            "view_all_url": view_all_url,
+        }
+    )
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @institute_admin_required
@@ -570,7 +640,7 @@ def software_tour(request):
     )
 
 
-@institute_admin_required
+@feature_required("admin.settings")
 def institute_profile(request):
     institute = get_current_institute(request)
     form = InstituteProfileForm(request.POST or None, request.FILES or None, instance=institute)
@@ -590,7 +660,7 @@ def institute_profile(request):
     )
 
 
-@institute_admin_required
+@feature_required("admin.settings", "academics.classes")
 def academic_session_settings(request):
     institute = get_current_institute(request)
     edit_id = request.GET.get("edit", "").strip()
@@ -678,7 +748,7 @@ def academic_session_settings(request):
     )
 
 
-@institute_admin_required
+@feature_required("admin.settings")
 def subscription_billing(request):
     institute = get_current_institute(request)
     subscription = getattr(institute, "subscription", None)
@@ -710,7 +780,7 @@ def subscription_billing(request):
     )
 
 
-@institute_admin_required
+@feature_required("admin.settings")
 def subscription_payment_bill(request, pk):
     institute = get_current_institute(request)
     payment = get_object_or_404(
@@ -795,11 +865,27 @@ def security_settings(request):
 
     institute_users = (
         UserProfile.objects.filter(institute=institute)
-        .select_related("user")
+        .select_related(
+            "user",
+            "user__student_profile",
+            "user__access_profile",
+            "user__access_profile__custom_role",
+        )
         .order_by("role", "user__username")
     )
-    active_user_count = institute_users.filter(user__is_active=True).count()
-    inactive_user_count = institute_users.filter(user__is_active=False).count()
+    if not user_is_full_admin(request.user):
+        institute_users = institute_users.exclude(user__is_superuser=True).exclude(
+            user__access_profile__is_master_admin=True
+        ).exclude(
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+            user__access_profile__isnull=True,
+        )
+    user_counts = institute_users.aggregate(
+        active_user_count=Count("pk", filter=Q(user__is_active=True)),
+        inactive_user_count=Count("pk", filter=Q(user__is_active=False)),
+    )
+    active_user_count = user_counts["active_user_count"] or 0
+    inactive_user_count = user_counts["inactive_user_count"] or 0
     web_sessions = user_web_sessions(request.user, request.session)
     for web_session in web_sessions:
         web_session["is_current"] = web_session["session_key"] == request.session.session_key
@@ -863,12 +949,32 @@ def get_current_academic_year(request, institute=None):
         return cached_year
 
     year_id = request.session.get("academic_year_id")
+    cached_years = get_cached_academic_years(institute.pk)
     if year_id:
+        academic_year = next((year for year in cached_years if str(year.pk) == str(year_id)), None)
+        if academic_year:
+            request._selected_academic_year = academic_year
+            return academic_year
         academic_year = AcademicYear.objects.filter(pk=year_id, institute=institute).first()
         if academic_year:
             request._selected_academic_year = academic_year
             return academic_year
-    academic_year = get_or_create_academic_year(institute)
+    academic_year = None
+    if cached_years:
+        today = timezone.localdate()
+        date_matches = [
+            year
+            for year in cached_years
+            if year.start_date and year.end_date and year.start_date <= today <= year.end_date
+        ]
+        if date_matches:
+            date_matches.sort(
+                key=lambda year: (1 if year.is_active else 0, year.start_date, year.pk),
+                reverse=True,
+            )
+            academic_year = date_matches[0]
+    if not academic_year:
+        academic_year = resolve_default_academic_year(institute)
     request.session["academic_year_id"] = academic_year.pk
     request._selected_academic_year = academic_year
     return academic_year
@@ -917,11 +1023,8 @@ def filter_user_profiles_for_academic_year(queryset, academic_year):
         )
         | Q(role=UserProfile.Role.TEACHER, user__assigned_batches__isnull=True)
     )
-    always_visible_staff = Q(
-        role__in=[
-            UserProfile.Role.INSTITUTE_ADMIN,
-            UserProfile.Role.ACCOUNTANT,
-        ]
+    always_visible_staff = (
+        ~Q(role__in=[UserProfile.Role.STUDENT_PARENT, UserProfile.Role.TEACHER, UserProfile.Role.SUPER_ADMIN])
     )
     return queryset.filter(always_visible_staff | session_bound_users).distinct()
 
@@ -1014,7 +1117,7 @@ def get_lead_export_value(lead, field):
     return ""
 
 
-@institute_admin_required
+@feature_required("operations.front_office_view", "operations.front_office_manage")
 def lead_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1067,7 +1170,7 @@ def lead_list(request):
     )
 
 
-@institute_admin_required
+@feature_required("operations.front_office_view", "operations.front_office_manage")
 def lead_export(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1110,7 +1213,7 @@ def lead_export(request):
     return response
 
 
-@institute_admin_required
+@feature_required("operations.front_office_manage")
 def lead_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1143,7 +1246,7 @@ def lead_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("operations.front_office_manage")
 def lead_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1182,7 +1285,7 @@ def lead_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("operations.front_office_manage")
 @require_POST
 def lead_delete(request, pk):
     institute = get_current_institute(request)
@@ -1310,7 +1413,7 @@ def filter_payments_for_academic_year(queryset, academic_year):
     return queryset.filter(invoice__academic_session__academic_year=academic_year)
 
 
-@institute_admin_required
+@feature_required("fees.view", "fees.collect")
 def expense_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1371,7 +1474,7 @@ def expense_list(request):
     )
 
 
-@institute_admin_required
+@feature_required("fees.view", "fees.cancel_refund")
 def expense_bin_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1408,16 +1511,12 @@ def expense_bin_list(request):
             "pagination_query": pagination_query,
             "pagination_label": "deleted expenses",
             "search_query": search_query,
-            "can_delete_bin_records": bool(
-                profile
-                and profile.role == UserProfile.Role.INSTITUTE_ADMIN
-                and profile.institute_id == institute.pk
-            ),
+            "can_delete_bin_records": bool(user_has_features(request.user, ("fees.cancel_refund",))),
         },
     )
 
 
-@institute_admin_required
+@feature_required("fees.view", "fees.collect")
 def expense_export(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1460,7 +1559,7 @@ def expense_export(request):
     return response
 
 
-@institute_admin_required
+@feature_required("fees.collect")
 def expense_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1491,7 +1590,7 @@ def expense_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("fees.collect")
 def expense_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1537,7 +1636,7 @@ def expense_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("fees.cancel_refund")
 @require_POST
 def expense_delete(request, pk):
     institute = get_current_institute(request)
@@ -1558,7 +1657,7 @@ def expense_delete(request, pk):
     return redirect("institute_admin:expense_list")
 
 
-@institute_admin_required
+@feature_required("fees.cancel_refund")
 @require_POST
 def expense_bin_delete(request, pk):
     institute = get_current_institute(request)
@@ -1573,7 +1672,7 @@ def expense_bin_delete(request, pk):
     return redirect("institute_admin:expense_bin_list")
 
 
-@institute_admin_required
+@feature_required("fees.cancel_refund")
 @require_POST
 def expense_document_delete(request, pk):
     institute = get_current_institute(request)
@@ -1681,6 +1780,10 @@ def build_profit_loss_report(request, institute):
         "invoice__course",
         "invoice__enrollment",
         "invoice__enrollment__batch",
+    ).prefetch_related(
+        "invoice__batch__courses",
+        "invoice__enrollment__courses",
+        "invoice__enrollment__batch__courses",
     ).filter(
         status=Payment.Status.ACTIVE,
         invoice__institute=institute,
@@ -1992,7 +2095,7 @@ def export_finance_report_excel(report, institute):
             payment.paid_on.strftime("%d-%m-%Y") if payment.paid_on else "",
             payment.receipt_number,
             str(payment.invoice.student),
-            payment.invoice.title,
+            format_invoice_title_with_class(payment.invoice),
             payment.get_method_display(),
             float(payment.amount),
         ]
@@ -2033,7 +2136,7 @@ def export_finance_report_excel(report, institute):
     return response
 
 
-@institute_admin_required
+@feature_required("reports.view")
 def profit_loss_report(request):
     institute = get_current_institute(request)
     if not institute:
@@ -2315,7 +2418,11 @@ def build_fee_collection_report(request, institute):
         ).exclude(fee_invoices__status=FeeInvoice.Status.CANCELLED)
     student_sessions = student_sessions.distinct().order_by("enrollments__batch__name", "admission_number", "student__user__first_name")
     session_ids = list(student_sessions.values_list("pk", flat=True))
-    fee_summaries = get_student_session_fee_summaries(session_ids, category=filters["category"])
+    fee_summaries = get_student_session_fee_summaries(
+        session_ids,
+        display_session_ids=(),
+        category=filters["category"],
+    )
 
     payments = Payment.objects.select_related(
         "invoice",
@@ -2599,13 +2706,25 @@ def build_fee_collection_report(request, institute):
     if selected_ledger:
         ledger_invoices = (
             FeeInvoice.objects.filter(academic_session=selected_ledger["session"])
-            .select_related("category", "batch", "course")
+            .select_related("category", "batch", "course", "enrollment", "enrollment__batch")
+            .prefetch_related("batch__courses", "enrollment__courses", "enrollment__batch__courses")
             .exclude(status=FeeInvoice.Status.CANCELLED)
         )
         ledger_payments = Payment.objects.filter(
             invoice__academic_session=selected_ledger["session"],
             status=Payment.Status.ACTIVE,
-        ).select_related("invoice", "received_by")
+        ).select_related(
+            "invoice",
+            "invoice__batch",
+            "invoice__course",
+            "invoice__enrollment",
+            "invoice__enrollment__batch",
+            "received_by",
+        ).prefetch_related(
+            "invoice__batch__courses",
+            "invoice__enrollment__courses",
+            "invoice__enrollment__batch__courses",
+        )
         if filters["category"]:
             ledger_invoices = ledger_invoices.filter(category=filters["category"])
             ledger_payments = ledger_payments.filter(invoice__category=filters["category"])
@@ -2732,7 +2851,7 @@ def export_fee_report_excel(report, institute):
             str(payment.invoice.student),
             get_payment_course_label(payment),
             get_payment_batch_label(payment),
-            payment.invoice.title,
+            format_invoice_title_with_class(payment.invoice),
             payment.invoice.get_status_display(),
             payment.get_method_display(),
             float(payment.amount),
@@ -2802,7 +2921,7 @@ def export_fee_report_excel(report, institute):
                     cell.border = border
 
         invoice_rows = [
-            [invoice.due_date.strftime("%d-%m-%Y") if invoice.due_date else "", invoice.title, invoice.category.name if invoice.category_id else "General", float(invoice.amount), invoice.get_status_display()]
+            [invoice.due_date.strftime("%d-%m-%Y") if invoice.due_date else "", format_invoice_title_with_class(invoice), invoice.category.name if invoice.category_id else "General", float(invoice.amount), invoice.get_status_display()]
             for invoice in report["ledger_invoice_rows"]
         ]
         invoice_last_row = write_finance_table(ledger, 13, ["Due Date", "Invoice", "Category", "Amount", "Status"], invoice_rows, amount_columns={4})
@@ -2827,7 +2946,7 @@ def export_fee_report_excel(report, institute):
             [
                 payment.paid_on.strftime("%d-%m-%Y") if payment.paid_on else "",
                 payment.receipt_number or "-",
-                payment.invoice.title,
+                format_invoice_title_with_class(payment.invoice),
                 payment.get_method_display(),
                 payment.received_by.get_full_name() or payment.received_by.username if payment.received_by else "",
                 float(payment.amount),
@@ -2890,7 +3009,7 @@ def export_fee_collections_excel(report, institute):
             str(payment.invoice.student),
             get_payment_course_label(payment),
             get_payment_batch_label(payment),
-            payment.invoice.title,
+            format_invoice_title_with_class(payment.invoice),
             payment.invoice.get_status_display(),
             payment.get_method_display(),
             float(payment.amount),
@@ -3155,7 +3274,7 @@ def export_fee_student_ledger_excel(report, institute):
         invoice_rows = [
             [
                 invoice.due_date.strftime("%d-%m-%Y") if invoice.due_date else "",
-                invoice.title,
+                format_invoice_title_with_class(invoice),
                 invoice.category.name if invoice.category_id else "General",
                 float(invoice.amount),
                 invoice.get_status_display(),
@@ -3192,7 +3311,7 @@ def export_fee_student_ledger_excel(report, institute):
             [
                 payment.paid_on.strftime("%d-%m-%Y") if payment.paid_on else "",
                 payment.receipt_number or "-",
-                payment.invoice.title,
+                format_invoice_title_with_class(payment.invoice),
                 payment.get_method_display(),
                 payment.received_by.get_full_name() or payment.received_by.username if payment.received_by else "",
                 float(payment.amount),
@@ -3241,7 +3360,7 @@ def export_fee_student_ledger_excel(report, institute):
     return response
 
 
-@institute_admin_required
+@feature_required("reports.view")
 def fee_collection_report(request):
     institute = get_current_institute(request)
     if not institute:
@@ -3395,7 +3514,7 @@ def build_generated_report_item(generated_report):
     }
 
 
-@institute_admin_required
+@feature_required("reports.view")
 def reports_dashboard(request):
     institute = get_current_institute(request)
     report_sections = [
@@ -3638,20 +3757,22 @@ def get_student_admission_filter_state(request, institute):
     }
 
 
-def get_admission_session_queryset(institute, filters):
-    sessions = StudentAcademicSession.objects.select_related(
-        "student",
-        "student__user",
-        "student__user__profile",
-        "academic_year",
-    ).prefetch_related(
-        Prefetch(
-            "enrollments",
-            queryset=StudentEnrollment.objects.exclude(
-                status=StudentEnrollment.Status.CANCELLED,
-            ).select_related("batch").prefetch_related("courses", "batch__courses"),
+def get_admission_session_queryset(institute, filters, *, with_prefetches=True):
+    sessions = StudentAcademicSession.objects.filter(institute=institute)
+    if with_prefetches:
+        sessions = sessions.select_related(
+            "student",
+            "student__user",
+            "student__user__profile",
+            "academic_year",
+        ).prefetch_related(
+            Prefetch(
+                "enrollments",
+                queryset=StudentEnrollment.objects.exclude(
+                    status=StudentEnrollment.Status.CANCELLED,
+                ).select_related("batch").prefetch_related("courses", "batch__courses"),
+            )
         )
-    ).filter(institute=institute)
     if filters["academic_year"]:
         sessions = sessions.filter(academic_year=filters["academic_year"])
     if filters["start_date"]:
@@ -3757,53 +3878,266 @@ def build_admission_insight_messages(top_class, top_batch, top_month, review_cou
     return messages
 
 
-def build_student_admission_report(request, institute):
+def build_student_admission_report(request, institute, *, include_all_rows=True):
     filters = get_student_admission_filter_state(request, institute)
-    sessions = list(get_admission_session_queryset(institute, filters))
     class_groups = defaultdict(lambda: {"count": 0})
     batch_groups = defaultdict(lambda: {"count": 0})
     month_groups = defaultdict(lambda: {"count": 0})
     gender_groups = defaultdict(lambda: {"count": 0})
     status_groups = defaultdict(lambda: {"count": 0})
     student_status_groups = defaultdict(lambda: {"count": 0})
-    rows = []
     status_labels = dict(StudentAcademicSession.Status.choices)
     student_status_labels = dict(StudentProfile.StudentStatus.choices)
     gender_labels = dict(StudentProfile.Gender.choices)
-
-    for session in sessions:
-        labels = admission_session_labels(session)
-        student = session.student
-        joined_on = session.joined_on or student.joined_on
-        month_label = joined_on.strftime("%b %Y") if joined_on else "No Date"
-        gender_label = gender_labels.get(student.gender, "Not Set")
-        status_label = status_labels.get(session.status, session.status)
-        student_status_label = student_status_labels.get(student.student_status, student.student_status)
-        profile = getattr(student.user, "profile", None)
-        row = {
-            "session": session,
-            "student": student,
-            "joined_on": joined_on,
-            "class_label": labels["class_label"],
-            "batch_label": labels["batch_label"],
-            "gender_label": gender_label,
-            "status_label": status_label,
-            "student_status_label": student_status_label,
-            "phone": getattr(profile, "phone", ""),
-        }
-        row["review_reasons"] = admission_review_reasons(row)
-        row["needs_review"] = bool(row["review_reasons"])
-        rows.append(row)
-        class_groups[labels["class_label"]]["count"] += 1
-        batch_groups[labels["batch_label"]]["count"] += 1
-        month_groups[month_label]["count"] += 1
-        gender_groups[gender_label]["count"] += 1
-        status_groups[status_label]["count"] += 1
-        student_status_groups[student_status_label]["count"] += 1
-
     report_queries = report_query_sets(request)
-    page_obj = paginate_report_rows(request, rows, filters["page_size"])
-    review_rows = [row for row in rows if row["needs_review"]]
+
+    if include_all_rows:
+        sessions = list(get_admission_session_queryset(institute, filters, with_prefetches=True))
+        rows = []
+        for session in sessions:
+            labels = admission_session_labels(session)
+            student = session.student
+            joined_on = session.joined_on or student.joined_on
+            month_label = joined_on.strftime("%b %Y") if joined_on else "No Date"
+            gender_label = gender_labels.get(student.gender, "Not Set")
+            status_label = status_labels.get(session.status, session.status)
+            student_status_label = student_status_labels.get(student.student_status, student.student_status)
+            profile = getattr(student.user, "profile", None)
+            row = {
+                "session": session,
+                "student": student,
+                "joined_on": joined_on,
+                "class_label": labels["class_label"],
+                "batch_label": labels["batch_label"],
+                "gender_label": gender_label,
+                "status_label": status_label,
+                "student_status_label": student_status_label,
+                "phone": getattr(profile, "phone", ""),
+            }
+            row["review_reasons"] = admission_review_reasons(row)
+            row["needs_review"] = bool(row["review_reasons"])
+            rows.append(row)
+            class_groups[labels["class_label"]]["count"] += 1
+            batch_groups[labels["batch_label"]]["count"] += 1
+            month_groups[month_label]["count"] += 1
+            gender_groups[gender_label]["count"] += 1
+            status_groups[status_label]["count"] += 1
+            student_status_groups[student_status_label]["count"] += 1
+
+        page_obj = paginate_report_rows(request, rows, filters["page_size"])
+        review_rows = [row for row in rows if row["needs_review"]]
+        admission_count = len(rows)
+        active_count = sum(1 for row in rows if row["session"].status == StudentAcademicSession.Status.ACTIVE)
+        missing_phone_count = sum(1 for row in rows if not (row["phone"] or "").strip())
+        unassigned_class_batch_count = sum(
+            1 for row in rows if row["class_label"] == "Unassigned" or row["batch_label"] == "Unassigned"
+        )
+        inactive_profile_or_session_count = sum(
+            1
+            for row in rows
+            if row["session"].status != StudentAcademicSession.Status.ACTIVE
+            or row["student"].student_status != StudentProfile.StudentStatus.ACTIVE
+            or not row["student"].is_active
+            or not row["student"].user.is_active
+        )
+        review_count = len(review_rows)
+        top_review_rows = review_rows[:8]
+    else:
+        base_qs = get_admission_session_queryset(institute, filters, with_prefetches=False)
+        session_rows = list(
+            base_qs.values_list(
+                "pk",
+                "institute_id",
+                "academic_year_id",
+                "status",
+                "joined_on",
+                "student__joined_on",
+                "student__gender",
+                "student__student_status",
+                "student__is_active",
+                "student__user__is_active",
+                "student__current_class",
+                "student__admission_class",
+                "student__user__profile__phone",
+            )
+        )
+        # Load enrollments + course names cleanly via subqueries (no IN parameter limit).
+        enr_by_session = defaultdict(list)
+        enr_courses = defaultdict(list)
+        batch_courses = defaultdict(list)
+        if session_rows:
+            session_id_subquery = base_qs.order_by().values("pk")
+            enr_qs = (
+                StudentEnrollment.objects.filter(academic_session_id__in=session_id_subquery)
+                .exclude(status=StudentEnrollment.Status.CANCELLED)
+            )
+            enr_tuples = list(
+                enr_qs.values_list(
+                    "pk",
+                    "academic_session_id",
+                    "batch_id",
+                    "batch__name",
+                    "batch__institute_id",
+                ).order_by("pk")
+            )
+            if enr_tuples:
+                enr_id_subquery = enr_qs.values("pk")
+                for eid, cname, cinst, cyear in (
+                    StudentEnrollment.courses.through.objects.filter(studentenrollment_id__in=enr_id_subquery)
+                    .order_by("course__name", "course_id")
+                    .values_list("studentenrollment_id", "course__name", "course__institute_id", "course__academic_year_id")
+                ):
+                    enr_courses[eid].append((cname, cinst, cyear))
+                batch_ids = list({row[2] for row in enr_tuples if row[2]})
+                for bid, cname, cinst, cyear in (
+                    Batch.courses.through.objects.filter(batch_id__in=batch_ids)
+                    .order_by("course__name", "course_id")
+                    .values_list("batch_id", "course__name", "course__institute_id", "course__academic_year_id")
+                ):
+                    batch_courses[bid].append((cname, cinst, cyear))
+                for eid, sid, bid, bname, binst in enr_tuples:
+                    enr_by_session[sid].append((eid, bid, bname, binst))
+
+        light_rows = []
+        active_count = 0
+        missing_phone_count = 0
+        unassigned_class_batch_count = 0
+        inactive_profile_or_session_count = 0
+        review_count = 0
+        top_review_stubs = []
+
+        for (
+            sid,
+            inst_id,
+            ay_id,
+            sess_status,
+            sess_joined_on,
+            stu_joined_on,
+            gender,
+            stu_status,
+            stu_is_active,
+            user_is_active,
+            current_class,
+            admission_class,
+            phone,
+        ) in session_rows:
+            class_names = []
+            batch_names = []
+            for eid, bid, bname, binst in enr_by_session.get(sid, ()):
+                if bid and binst == inst_id:
+                    batch_names.append(bname)
+                    matched_courses = [
+                        cname for cname, cinst, cyear in enr_courses.get(eid, ())
+                        if cinst == inst_id and cyear == ay_id
+                    ]
+                    if matched_courses:
+                        class_names.extend(matched_courses)
+                    else:
+                        class_names.extend(
+                            cname for cname, cinst, cyear in batch_courses.get(bid, ())
+                            if cinst == inst_id and cyear == ay_id
+                        )
+            if not class_names:
+                class_names = [current_class or admission_class or "Unassigned"]
+            class_label = ", ".join(dict.fromkeys(class_names)) or "Unassigned"
+            batch_label = ", ".join(dict.fromkeys(batch_names)) or "Unassigned"
+
+            joined_on = sess_joined_on or stu_joined_on
+            month_label = joined_on.strftime("%b %Y") if joined_on else "No Date"
+            gender_label = gender_labels.get(gender, "Not Set")
+            status_label = status_labels.get(sess_status, sess_status)
+            student_status_label = student_status_labels.get(stu_status, stu_status)
+            phone_val = phone or ""
+
+            reasons = []
+            if not phone_val.strip():
+                reasons.append("Missing phone number")
+                missing_phone_count += 1
+            if class_label == "Unassigned" or batch_label == "Unassigned":
+                reasons.append("Class or division not assigned")
+                unassigned_class_batch_count += 1
+            if sess_status != StudentAcademicSession.Status.ACTIVE:
+                reasons.append("Academic session is not active")
+            else:
+                active_count += 1
+            stu_inactive = (
+                stu_status != StudentProfile.StudentStatus.ACTIVE
+                or not stu_is_active
+                or not user_is_active
+            )
+            if stu_inactive:
+                reasons.append("Student profile is not active")
+            if sess_status != StudentAcademicSession.Status.ACTIVE or stu_inactive:
+                inactive_profile_or_session_count += 1
+
+            stub = {
+                "session_id": sid,
+                "joined_on": joined_on,
+                "class_label": class_label,
+                "batch_label": batch_label,
+                "gender_label": gender_label,
+                "status_label": status_label,
+                "student_status_label": student_status_label,
+                "phone": phone_val,
+                "review_reasons": reasons,
+                "needs_review": bool(reasons),
+            }
+            light_rows.append(stub)
+            if reasons:
+                review_count += 1
+                if len(top_review_stubs) < 8:
+                    top_review_stubs.append(stub)
+
+            class_groups[class_label]["count"] += 1
+            batch_groups[batch_label]["count"] += 1
+            month_groups[month_label]["count"] += 1
+            gender_groups[gender_label]["count"] += 1
+            status_groups[status_label]["count"] += 1
+            student_status_groups[student_status_label]["count"] += 1
+
+        admission_count = len(light_rows)
+        page_obj = paginate_report_rows(request, light_rows, filters["page_size"])
+
+        needed_ids = {s["session_id"] for s in page_obj.object_list} | {s["session_id"] for s in top_review_stubs}
+        hydrated_map = {}
+        if needed_ids:
+            hydrated_qs = (
+                StudentAcademicSession.objects.filter(pk__in=needed_ids)
+                .select_related("student", "student__user", "student__user__profile", "academic_year")
+                .prefetch_related(
+                    Prefetch(
+                        "enrollments",
+                        queryset=StudentEnrollment.objects.exclude(
+                            status=StudentEnrollment.Status.CANCELLED,
+                        ).select_related("batch").prefetch_related("courses", "batch__courses"),
+                    )
+                )
+            )
+            hydrated_map = {obj.pk: obj for obj in hydrated_qs}
+
+        def _hydrate(stub):
+            session = hydrated_map.get(stub["session_id"])
+            if not session:
+                return None
+            return {
+                "session": session,
+                "student": session.student,
+                "joined_on": stub["joined_on"],
+                "class_label": stub["class_label"],
+                "batch_label": stub["batch_label"],
+                "gender_label": stub["gender_label"],
+                "status_label": stub["status_label"],
+                "student_status_label": stub["student_status_label"],
+                "phone": stub["phone"],
+                "review_reasons": stub["review_reasons"],
+                "needs_review": stub["needs_review"],
+            }
+
+        hydrated_page_rows = [r for r in (_hydrate(s) for s in page_obj.object_list) if r is not None]
+        page_obj.object_list = hydrated_page_rows
+        top_review_rows = [r for r in (_hydrate(s) for s in top_review_stubs) if r is not None]
+        rows = hydrated_page_rows
+
     class_summary = summarize_count_groups(class_groups)
     batch_summary = summarize_count_groups(batch_groups)
     month_summary = summarize_count_groups(month_groups)
@@ -3817,22 +4151,13 @@ def build_student_admission_report(request, institute):
         "filters": filters,
         "rows": rows,
         "page_obj": page_obj,
-        "admission_count": len(rows),
-        "active_count": sum(1 for row in rows if row["session"].status == StudentAcademicSession.Status.ACTIVE),
-        "missing_phone_count": sum(1 for row in rows if not (row["phone"] or "").strip()),
-        "unassigned_class_batch_count": sum(
-            1 for row in rows if row["class_label"] == "Unassigned" or row["batch_label"] == "Unassigned"
-        ),
-        "inactive_profile_or_session_count": sum(
-            1
-            for row in rows
-            if row["session"].status != StudentAcademicSession.Status.ACTIVE
-            or row["student"].student_status != StudentProfile.StudentStatus.ACTIVE
-            or not row["student"].is_active
-            or not row["student"].user.is_active
-        ),
-        "review_count": len(review_rows),
-        "review_rows": review_rows[:8],
+        "admission_count": admission_count,
+        "active_count": active_count,
+        "missing_phone_count": missing_phone_count,
+        "unassigned_class_batch_count": unassigned_class_batch_count,
+        "inactive_profile_or_session_count": inactive_profile_or_session_count,
+        "review_count": review_count,
+        "review_rows": top_review_rows,
         "class_groups": class_summary,
         "batch_groups": batch_summary,
         "month_groups": month_summary,
@@ -3842,7 +4167,7 @@ def build_student_admission_report(request, institute):
         "top_class": top_class,
         "top_batch": top_batch,
         "top_month": top_month,
-        "insight_messages": build_admission_insight_messages(top_class, top_batch, top_month, len(review_rows)),
+        "insight_messages": build_admission_insight_messages(top_class, top_batch, top_month, review_count),
         "csv_export_query": report_queries["csv_export_query"],
         "excel_export_query": report_queries["excel_export_query"],
         "page_query": report_queries["page_query"],
@@ -4061,15 +4386,19 @@ def export_student_admission_excel(report, institute):
     )
 
 
-@institute_admin_required
+@feature_required("reports.view")
 def student_admission_report(request):
     institute = get_current_institute(request)
     if not institute:
         messages.error(request, "Select an institute before opening reports.")
         return redirect("school_dashboard")
 
-    report = build_student_admission_report(request, institute)
     export_format = (request.GET.get("export") or "").strip().lower()
+    report = build_student_admission_report(
+        request,
+        institute,
+        include_all_rows=export_format in {"csv", "excel", "xlsx"},
+    )
     if export_format == "csv":
         return export_student_admission_csv(report, institute)
     if export_format in {"excel", "xlsx"}:
@@ -4083,7 +4412,7 @@ def student_admission_report(request):
     )
 
     filters = report["filters"]
-    academic_years = AcademicYear.objects.filter(institute=institute).order_by("-start_date", "-pk")
+    academic_years = get_cached_academic_years(institute.pk)
     courses, batches = get_report_filter_options(institute, filters["academic_year"])
     context = {
         **report,
@@ -4642,7 +4971,7 @@ def export_inactive_students_excel(report, institute):
     )
 
 
-@institute_admin_required
+@feature_required("reports.view")
 def inactive_students_report(request):
     institute = get_current_institute(request)
     if not institute:
@@ -4750,7 +5079,7 @@ def get_visitor_export_value(visitor, field, request=None):
     return ""
 
 
-@institute_admin_required
+@feature_required("operations.front_office_view", "operations.front_office_manage")
 def visitor_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -4789,7 +5118,7 @@ def visitor_list(request):
     )
 
 
-@institute_admin_required
+@feature_required("operations.front_office_view", "operations.front_office_manage")
 def visitor_export(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -4834,7 +5163,7 @@ def visitor_export(request):
     return response
 
 
-@institute_admin_required
+@feature_required("operations.front_office_manage")
 def visitor_create(request):
     institute = get_current_institute(request)
 
@@ -4867,7 +5196,7 @@ def visitor_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("operations.front_office_manage")
 def visitor_update(request, pk):
     institute = get_current_institute(request)
     visitor = get_object_or_404(Visitor, pk=pk, institute=institute)
@@ -4897,7 +5226,7 @@ def visitor_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("operations.front_office_manage")
 @require_POST
 def visitor_delete(request, pk):
     institute = get_current_institute(request)
@@ -4907,7 +5236,7 @@ def visitor_delete(request, pk):
     return redirect("institute_admin:visitor_list")
 
 
-@institute_admin_required
+@feature_required("operations.front_office_manage")
 @require_POST
 def lead_convert(request, pk):
     institute = get_current_institute(request)
@@ -5032,13 +5361,13 @@ def get_student_enrollment_due_data(student_or_session):
         student = student_session.student
         enrollments = student_session.enrollments.exclude(status=StudentEnrollment.Status.CANCELLED).select_related(
             "batch"
-        ).prefetch_related("courses")
+        ).prefetch_related("courses", "batch__courses")
     else:
         student_session = None
         student = student_or_session
         enrollments = student.enrollments.exclude(status=StudentEnrollment.Status.CANCELLED).select_related(
             "batch"
-        ).prefetch_related("courses")
+        ).prefetch_related("courses", "batch__courses")
     data = {}
     for enrollment in enrollments:
         payment_filter = {
@@ -5066,7 +5395,8 @@ def get_student_enrollment_due_data(student_or_session):
             FeeInvoice.objects.filter(
                 **pending_filter,
             )
-            .prefetch_related("payments")
+            .select_related("batch", "course", "enrollment", "enrollment__batch")
+            .prefetch_related("payments", "batch__courses", "enrollment__courses", "enrollment__batch__courses")
             .order_by("-created_at", "-pk")
         )
         for invoice in pending_invoices:
@@ -5077,14 +5407,14 @@ def get_student_enrollment_due_data(student_or_session):
             collectable_due = min(invoice_due, due_amount)
             first_due_invoice = {
                 "id": str(invoice.pk),
-                "title": invoice.title,
+                "title": format_invoice_title_with_class(invoice),
                 "amount": str(invoice.amount),
                 "paid": str(invoice_paid),
                 "due": str(collectable_due),
             }
             break
         data[str(enrollment.pk)] = {
-            "title": f"{enrollment.batch.name} Fee",
+            "title": format_enrollment_fee_title(enrollment),
             "total_fee": str(enrollment.total_course_fee),
             "paid": str(paid_amount),
             "due": str(due_amount),
@@ -5176,7 +5506,10 @@ def get_student_category_due_data(student_or_session):
 @login_required
 def academic_year_switch(request):
     profile = getattr(request.user, "profile", None)
-    if not profile or profile.role not in {UserProfile.Role.INSTITUTE_ADMIN, UserProfile.Role.TEACHER} or not profile.institute_id:
+    if not profile or not profile.institute_id or (
+        profile.role not in {UserProfile.Role.INSTITUTE_ADMIN, UserProfile.Role.TEACHER, UserProfile.Role.ACCOUNTANT}
+        and not user_has_institute_panel_access(request.user)
+    ):
         return redirect(reverse("school_dashboard"))
     institute = profile.institute
     if request.method == "POST":
@@ -5386,15 +5719,29 @@ def build_dashboard_summary(institute, academic_year, today):
     due_sessions = StudentAcademicSession.objects.select_related(
         "student",
         "student__user",
+    ).prefetch_related(
+        "enrollments__batch",
+        "enrollments__courses",
+        "enrollments__batch__courses",
     ).in_bulk(row["session_id"] for row in top_due_rows)
     due_invoice_rows = []
     for row in top_due_rows:
         student_session = due_sessions[row["session_id"]]
         user = student_session.student.user
+        active_enrollments = [
+            enrollment
+            for enrollment in student_session.enrollments.all()
+            if enrollment.status != StudentEnrollment.Status.CANCELLED
+        ]
+        division_labels = [
+            label
+            for label in (format_enrollment_division_with_class(enrollment) for enrollment in active_enrollments)
+            if label
+        ]
         due_invoice_rows.append(
             {
                 "student_name": user.get_full_name() or user.username,
-                "title": row["batch_name"] or "Pending fees",
+                "title": ", ".join(dict.fromkeys(division_labels)) or row["batch_name"] or "Pending fees",
                 "due_date": row["due_date"],
                 "due_amount": row["due_amount"],
             }
@@ -5448,8 +5795,16 @@ def dashboard(request):
         invoice__academic_session__academic_year=academic_year,
     ).select_related(
         "invoice",
+        "invoice__course",
+        "invoice__batch",
+        "invoice__enrollment",
+        "invoice__enrollment__batch",
         "invoice__student",
         "invoice__student__user",
+    ).prefetch_related(
+        "invoice__batch__courses",
+        "invoice__enrollment__courses",
+        "invoice__enrollment__batch__courses",
     )
 
     latest_students = students.select_related("student", "student__user").order_by("-id")[:5]
@@ -5481,7 +5836,7 @@ def dashboard(request):
     return render(request, "institute_admin/dashboard.html", context)
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def course_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5527,7 +5882,7 @@ def course_list(request):
     return render(request, "institute_admin/course_list.html", context)
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def course_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5560,7 +5915,7 @@ def course_create(request):
 
 
 @require_POST
-@institute_admin_required
+@feature_required("academics.classes")
 def course_bulk_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5632,7 +5987,7 @@ def course_bulk_create(request):
     return redirect("institute_admin:course_list")
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def course_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5662,7 +6017,7 @@ def course_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def course_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5681,7 +6036,7 @@ def course_delete(request, pk):
     return redirect("institute_admin:course_list")
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def subject_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5717,7 +6072,7 @@ def subject_list(request):
     return render(request, "institute_admin/subject_list.html", context)
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def subject_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5749,7 +6104,7 @@ def subject_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def subject_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5779,7 +6134,7 @@ def subject_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def subject_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5798,7 +6153,7 @@ def subject_delete(request, pk):
     return redirect("institute_admin:subject_list")
 
 
-@institute_admin_required
+@feature_required("fees.view", "fees.collect")
 def fee_category_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5834,7 +6189,7 @@ def fee_category_list(request):
     return render(request, "institute_admin/fee_category_list.html", context)
 
 
-@institute_admin_required
+@feature_required("fees.collect")
 def fee_category_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5866,7 +6221,7 @@ def fee_category_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("fees.collect")
 def fee_category_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5899,7 +6254,7 @@ def fee_category_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("fees.collect")
 def fee_category_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5916,7 +6271,7 @@ def fee_category_delete(request, pk):
     return redirect("institute_admin:fee_category_list")
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def batch_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6090,7 +6445,7 @@ def _build_batch_copy_preview(source_batches, target_courses_by_name, existing_t
     return rows, stats
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def batch_copy_from_session(request):
     institute = get_current_institute(request)
     target_year = get_current_academic_year(request, institute)
@@ -6207,13 +6562,12 @@ def batch_copy_from_session(request):
                         existing_target_keys.add((None, name_key))
 
                     if copy_teachers:
-                        valid_teacher_ids = list(
-                            UserProfile.objects.filter(
-                                institute=institute,
-                                role=UserProfile.Role.TEACHER,
-                                user_id__in=source_batch.teachers.values_list("pk", flat=True),
-                            ).values_list("user_id", flat=True)
-                        )
+                        faculty_ids = set(get_teaching_faculty_user_ids(institute))
+                        valid_teacher_ids = [
+                            tid
+                            for tid in source_batch.teachers.values_list("pk", flat=True)
+                            if tid in faculty_ids
+                        ]
                         if valid_teacher_ids:
                             new_batch.teachers.set(valid_teacher_ids)
 
@@ -6258,7 +6612,7 @@ def batch_copy_from_session(request):
     )
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def batch_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6290,12 +6644,12 @@ def batch_create(request):
             "title": "Create Division",
             "subtitle": "Add a division for a class and assign teachers.",
             "button_text": "Save Division",
-            "show_timetable_builder": True,
+            "show_timetable_builder": user_has_features(request.user, ("academics.timetable",)),
         },
     )
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def batch_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6327,12 +6681,12 @@ def batch_update(request, pk):
             "title": "Edit Division",
             "subtitle": "Update division details, timing, timetable and assigned teachers.",
             "button_text": "Update Division",
-            "show_timetable_builder": True,
+            "show_timetable_builder": user_has_features(request.user, ("academics.timetable",)),
         },
     )
 
 
-@institute_admin_required
+@feature_required("academics.classes")
 def batch_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6351,7 +6705,7 @@ def batch_delete(request, pk):
     return redirect("institute_admin:batch_list")
 
 
-@institute_admin_required
+@feature_required("admin.users", "admin.roles", "admin.audit_logs")
 def user_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6408,7 +6762,7 @@ def user_list(request):
     return render(request, "institute_admin/user_list.html", context)
 
 
-@institute_admin_required
+@feature_required("admin.users")
 def user_create(request):
     institute = get_current_institute(request)
     if not institute:
@@ -6448,7 +6802,7 @@ def user_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("admin.users")
 def user_update(request, pk):
     institute = get_current_institute(request)
     queryset = UserProfile.objects.select_related("user").exclude(role=UserProfile.Role.SUPER_ADMIN)
@@ -6477,7 +6831,7 @@ def user_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("admin.users")
 def user_delete(request, pk):
     institute = get_current_institute(request)
     queryset = UserProfile.objects.select_related("user").exclude(role=UserProfile.Role.SUPER_ADMIN)
@@ -6522,70 +6876,84 @@ def get_student_session_fee_summaries(session_ids, display_session_ids=None, cat
     display_enrollments_by_session = defaultdict(list)
     display_enrollment_count_by_session = defaultdict(int)
 
-    active_enrollments = StudentEnrollment.objects.filter(
-        academic_session_id__in=session_ids,
-    ).exclude(status=StudentEnrollment.Status.CANCELLED)
+    display_session_id_list = [sid for sid in session_ids if sid in display_session_ids]
+    chunk_size = 800
 
-    if category is None:
-        custom_fee_rows = (
-            active_enrollments.filter(custom_fee_amount__isnull=False)
-            .values("academic_session_id")
-            .annotate(total=Sum("custom_fee_amount"))
-        )
-        for row in custom_fee_rows:
-            enrollment_fee_by_session[row["academic_session_id"]] += row["total"] or Decimal("0.00")
+    for start in range(0, len(session_ids), chunk_size):
+        chunk = session_ids[start:start + chunk_size]
+        active_enrollments = StudentEnrollment.objects.filter(
+            academic_session_id__in=chunk,
+        ).exclude(status=StudentEnrollment.Status.CANCELLED)
 
-        course_fee_rows = (
-            Course.objects.filter(
-                student_enrollments__academic_session_id__in=session_ids,
-                student_enrollments__custom_fee_amount__isnull=True,
+        if category is None:
+            custom_fee_rows = (
+                active_enrollments.filter(custom_fee_amount__isnull=False)
+                .values("academic_session_id")
+                .annotate(total=Sum("custom_fee_amount"))
             )
-            .exclude(student_enrollments__status=StudentEnrollment.Status.CANCELLED)
-            .values("student_enrollments__academic_session_id")
-            .annotate(total=Sum("fee_amount"))
+            for row in custom_fee_rows:
+                enrollment_fee_by_session[row["academic_session_id"]] += row["total"] or Decimal("0.00")
+
+            course_fee_rows = (
+                Course.objects.filter(
+                    student_enrollments__academic_session_id__in=chunk,
+                    student_enrollments__custom_fee_amount__isnull=True,
+                )
+                .exclude(student_enrollments__status=StudentEnrollment.Status.CANCELLED)
+                .values("student_enrollments__academic_session_id")
+                .annotate(total=Sum("fee_amount"))
+            )
+            for row in course_fee_rows:
+                enrollment_fee_by_session[row["student_enrollments__academic_session_id"]] += row["total"] or Decimal("0.00")
+
+        invoice_queryset = FeeInvoice.objects.filter(
+            academic_session_id__in=chunk,
+        ).exclude(status=FeeInvoice.Status.CANCELLED)
+        if category is not None:
+            invoice_queryset = invoice_queryset.filter(category=category)
+        invoice_amount_rows = invoice_queryset.values("academic_session_id").annotate(total=Sum("amount"))
+        for row in invoice_amount_rows:
+            invoiced_amount_by_session[row["academic_session_id"]] += row["total"] or Decimal("0.00")
+
+        additional_fee_rows = (
+            invoice_queryset.filter(enrollment__isnull=True)
+            .values("academic_session_id")
+            .annotate(total=Sum("amount"))
         )
-        for row in course_fee_rows:
-            enrollment_fee_by_session[row["student_enrollments__academic_session_id"]] += row["total"] or Decimal("0.00")
+        for row in additional_fee_rows:
+            additional_fee_by_session[row["academic_session_id"]] += row["total"] or Decimal("0.00")
 
-    enrollment_rows = active_enrollments.filter(academic_session_id__in=display_session_ids).select_related("batch").order_by(
-        "academic_session__admission_number",
-        "batch__name",
-    )
-    for enrollment in enrollment_rows:
-        session_id = enrollment.academic_session_id
-        display_enrollment_count_by_session[session_id] += 1
-        if len(display_enrollments_by_session[session_id]) < 2:
-            display_enrollments_by_session[session_id].append(enrollment)
-
-    invoice_queryset = FeeInvoice.objects.filter(
-        academic_session_id__in=session_ids,
-    ).exclude(status=FeeInvoice.Status.CANCELLED)
-    if category is not None:
-        invoice_queryset = invoice_queryset.filter(category=category)
-    invoice_amount_rows = invoice_queryset.values("academic_session_id").annotate(total=Sum("amount"))
-    for row in invoice_amount_rows:
-        invoiced_amount_by_session[row["academic_session_id"]] = row["total"] or Decimal("0.00")
-
-    additional_fee_rows = (
-        invoice_queryset.filter(enrollment__isnull=True)
-        .values("academic_session_id")
-        .annotate(total=Sum("amount"))
-    )
-    for row in additional_fee_rows:
-        additional_fee_by_session[row["academic_session_id"]] = row["total"] or Decimal("0.00")
-
-    payment_rows = (
-        Payment.objects.filter(
-            invoice__academic_session_id__in=session_ids,
-            status=Payment.Status.ACTIVE,
+        payment_rows = (
+            Payment.objects.filter(
+                invoice__academic_session_id__in=chunk,
+                status=Payment.Status.ACTIVE,
+            )
+            .exclude(invoice__status=FeeInvoice.Status.CANCELLED)
         )
-        .exclude(invoice__status=FeeInvoice.Status.CANCELLED)
-    )
-    if category is not None:
-        payment_rows = payment_rows.filter(invoice__category=category)
-    payment_rows = payment_rows.values("invoice__academic_session_id").annotate(total=Sum("amount"))
-    for row in payment_rows:
-        paid_amount_by_session[row["invoice__academic_session_id"]] = row["total"] or Decimal("0.00")
+        if category is not None:
+            payment_rows = payment_rows.filter(invoice__category=category)
+        payment_rows = payment_rows.values("invoice__academic_session_id").annotate(total=Sum("amount"))
+        for row in payment_rows:
+            paid_amount_by_session[row["invoice__academic_session_id"]] += row["total"] or Decimal("0.00")
+
+    if display_session_id_list:
+        for start in range(0, len(display_session_id_list), chunk_size):
+            chunk = display_session_id_list[start:start + chunk_size]
+            enrollment_rows = (
+                StudentEnrollment.objects.filter(academic_session_id__in=chunk)
+                .exclude(status=StudentEnrollment.Status.CANCELLED)
+                .select_related("batch")
+                .prefetch_related("courses", "batch__courses")
+                .order_by(
+                    "academic_session__admission_number",
+                    "batch__name",
+                )
+            )
+            for enrollment in enrollment_rows:
+                session_id = enrollment.academic_session_id
+                display_enrollment_count_by_session[session_id] += 1
+                if len(display_enrollments_by_session[session_id]) < 2:
+                    display_enrollments_by_session[session_id].append(enrollment)
 
     summaries = {}
     for session_id in session_ids:
@@ -6699,7 +7067,7 @@ def get_student_list_financial_totals(sessions):
     }
 
 
-@institute_admin_required
+@feature_required("students.view", "students.manage", "students.documents", "students.promotion")
 def student_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6923,7 +7291,7 @@ def student_list(request):
     return render(request, "institute_admin/student_list.html", context)
 
 
-@institute_admin_required
+@feature_required("students.promotion")
 def student_promote(request):
     institute = get_current_institute(request)
     current_year = get_current_academic_year(request, institute)
@@ -7917,7 +8285,7 @@ def validate_student_import_file(upload, institute, academic_year=None):
     }
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def student_import_template(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -8041,7 +8409,146 @@ def student_import_template(request):
     return response
 
 
-@institute_admin_required
+def _truncate_pdf_cell(value, max_chars):
+    text = str(value if value is not None else "").replace("\r", " ").replace("\n", " ").strip()
+    if len(text) <= max_chars:
+        return text
+    if max_chars <= 3:
+        return text[:max_chars]
+    return text[: max_chars - 3] + "..."
+
+
+def build_student_export_pdf(
+    sessions,
+    columns,
+    selected_fields,
+    fee_summaries,
+    guardian_summaries,
+    batch_summaries,
+    institute=None,
+    academic_year=None,
+    search_query="",
+    status_filter="",
+    selected_batch=None,
+):
+    width, height = 842, 595
+    margin_x = 28
+    usable_width = width - (margin_x * 2)
+
+    pdf_pairs = list(zip(columns, selected_fields))[:10]
+    if not pdf_pairs:
+        pdf_pairs = [("Admission Number", "admission_number"), ("Name", "name")]
+    pdf_columns = [col for col, _ in pdf_pairs]
+    pdf_fields = [field for _, field in pdf_pairs]
+
+    weight_map = {
+        "admission_number": 1.35,
+        "student_full_name": 1.9,
+        "name": 1.75,
+        "guardian_name": 1.45,
+        "guardian_phone": 1.15,
+        "mobile": 1.15,
+        "batch": 1.25,
+        "email": 1.6,
+        "address": 1.9,
+        "total_fees": 0.95,
+        "paid_amount": 0.95,
+        "due_amount": 0.95,
+        "status": 0.85,
+        "student_id": 0.8,
+        "roll_number": 0.8,
+    }
+    weights = [weight_map.get(field, 1.0) for field in pdf_fields]
+    total_weight = sum(weights) or 1.0
+    col_widths = [(w / total_weight) * usable_width for w in weights]
+
+    rows_data = [
+        student_export_row(
+            session,
+            pdf_fields,
+            fee_summaries,
+            guardian_summaries,
+            batch_summaries,
+        )
+        for session in sessions.iterator(chunk_size=500)
+    ]
+
+    rows_per_page = 18
+    chunks = [rows_data[i:i + rows_per_page] for i in range(0, len(rows_data), rows_per_page)] or [[]]
+    institute_name = institute.name if institute else "UltraCoachMatrix"
+    session_label = academic_year.name if academic_year else "All Sessions"
+    now_dt = timezone.now()
+    if timezone.is_aware(now_dt):
+        now_dt = timezone.localtime(now_dt)
+    generated_at = now_dt.strftime("%d-%m-%Y %I:%M %p")
+    filter_parts = [f"Session: {session_label}"]
+    if status_filter:
+        filter_parts.append(f"Status: {status_filter.title()}")
+    if selected_batch:
+        filter_parts.append(f"Division: {selected_batch.label_with_class}")
+    if search_query:
+        filter_parts.append(f"Search: {search_query}")
+    filter_line = " | ".join(filter_parts)
+
+    pages = []
+    for page_num, chunk in enumerate(chunks, start=1):
+        stream = ""
+        stream += pdf_rect(0, 545, width, 50, "0.059 0.463 0.431")
+        stream += pdf_text(margin_x, 570, "Student Admissions Records", 17, "F2", "1 1 1")
+        stream += pdf_text(
+            margin_x,
+            553,
+            f"{_truncate_pdf_cell(institute_name, 48)} | Generated {generated_at}",
+            8,
+            "F1",
+            "0.88 0.98 0.96",
+        )
+        stream += pdf_text(width - 96, 553, f"Page {page_num} of {len(chunks)}", 8, "F1", "1 1 1")
+
+        kpis = [
+            ("TOTAL STUDENTS", str(len(rows_data))),
+            ("COLUMNS SHOWN", str(len(pdf_columns))),
+            ("ACADEMIC SESSION", _truncate_pdf_cell(session_label, 18)),
+        ]
+        kx = margin_x
+        for klabel, kvalue in kpis:
+            stream += pdf_rect(kx, 502, 165, 32, "0.94 0.99 0.98")
+            stream += pdf_text(kx + 8, 521, klabel, 6.5, "F1", "0.35 0.44 0.42")
+            stream += pdf_text(kx + 8, 508, kvalue, 11, "F2", "0.06 0.09 0.16")
+            kx += 177
+
+        stream += pdf_text(margin_x, 484, _truncate_pdf_cell(filter_line, 135), 8, "F1", "0.39 0.45 0.55")
+
+        y = 458
+        stream += pdf_rect(margin_x, y - 6, usable_width, 22, "0.06 0.09 0.16")
+        hx = margin_x
+        for header, col_w in zip(pdf_columns, col_widths):
+            max_chars = max(5, int((col_w - 8) / 4.3))
+            stream += pdf_text(hx + 4, y, _truncate_pdf_cell(header, max_chars), 7.5, "F2", "1 1 1")
+            hx += col_w
+
+        y -= 22
+        if not chunk:
+            stream += pdf_rect(margin_x, y - 5, usable_width, 22, "0.97 0.98 0.99")
+            stream += pdf_text(margin_x + 12, y, "No student records match the selected filters.", 8.5, "F1", "0.39 0.45 0.55")
+        else:
+            for row_idx, row_values in enumerate(chunk):
+                if row_idx % 2 == 1:
+                    stream += pdf_rect(margin_x, y - 5, usable_width, 20, "0.95 0.99 0.98")
+                rx = margin_x
+                for val, col_w in zip(row_values, col_widths):
+                    max_chars = max(5, int((col_w - 8) / 4.0))
+                    stream += pdf_text(rx + 4, y, _truncate_pdf_cell(val, max_chars), 7.2, "F1", "0.06 0.09 0.16")
+                    rx += col_w
+                y -= 20
+
+        stream += pdf_text(margin_x, 24, "UltraCoachMatrix Student Admissions Export", 7.5, "F1", "0.39 0.45 0.55")
+        pages.append(stream)
+
+    return build_pdf_document(pages, width=width, height=height)
+
+
+@feature_required("students.view", "students.manage", "reports.view")
 def student_export(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -8097,6 +8604,24 @@ def student_export(request):
     sessions = sessions.order_by("admission_number")
 
     export_format = request.GET.get("format", "").strip().lower()
+    if export_format == "pdf":
+        pdf_bytes = build_student_export_pdf(
+            sessions=sessions,
+            columns=columns,
+            selected_fields=selected_fields,
+            fee_summaries=fee_summaries,
+            guardian_summaries=guardian_summaries,
+            batch_summaries=batch_summaries,
+            institute=institute,
+            academic_year=academic_year,
+            search_query=search_query,
+            status_filter=status_filter,
+            selected_batch=selected_batch,
+        )
+        response = HttpResponse(pdf_bytes, content_type="application/pdf")
+        response["Content-Disposition"] = 'attachment; filename="student_export.pdf"'
+        return response
+
     stream_threshold = int(getattr(settings, "STUDENT_EXPORT_CSV_THRESHOLD", 2000))
     if export_format == "csv" or session_count >= stream_threshold:
         class CsvEcho:
@@ -8159,7 +8684,7 @@ def student_export(request):
     return response
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def student_bulk_import_validate(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -8175,7 +8700,7 @@ def student_bulk_import_validate(request):
     return JsonResponse(result)
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def student_bulk_import(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -8439,7 +8964,7 @@ def student_bulk_import(request):
     return redirect("institute_admin:student_list")
 
 
-@institute_admin_required
+@feature_required("students.view", "students.manage", "students.documents", "students.promotion")
 def student_dashboard(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -8463,17 +8988,18 @@ def student_dashboard(request, pk):
     student_session = get_object_or_404(session_queryset, student_id=pk)
     student = student_session.student
 
-    enrollments = student_session.enrollments.select_related("batch").prefetch_related("courses").order_by("-enrolled_on", "-pk")
+    enrollments = student_session.enrollments.select_related("batch").prefetch_related("courses", "batch__courses").order_by("-enrolled_on", "-pk")
     fee_enrollments = enrollments.exclude(status=StudentEnrollment.Status.CANCELLED)
     invoices = (
         FeeInvoice.objects.filter(student=student, academic_session=student_session)
-        .select_related("category", "batch", "enrollment")
-        .prefetch_related("payments")
+        .select_related("category", "batch", "course", "enrollment", "enrollment__batch")
+        .prefetch_related("payments", "batch__courses", "enrollment__courses", "enrollment__batch__courses")
         .order_by("-created_at", "-pk")
     )
     payments = (
         Payment.objects.filter(invoice__student=student, invoice__academic_session=student_session)
-        .select_related("invoice", "received_by")
+        .select_related("invoice", "invoice__course", "invoice__batch", "invoice__enrollment", "invoice__enrollment__batch", "received_by")
+        .prefetch_related("invoice__batch__courses", "invoice__enrollment__courses", "invoice__enrollment__batch__courses")
         .order_by("-created_at", "-pk")
     )
     transfer_certificates = (
@@ -8491,7 +9017,16 @@ def student_dashboard(request, pk):
         .select_related(
             "payment",
             "payment__invoice",
+            "payment__invoice__course",
+            "payment__invoice__batch",
+            "payment__invoice__enrollment",
+            "payment__invoice__enrollment__batch",
             "performed_by",
+        )
+        .prefetch_related(
+            "payment__invoice__batch__courses",
+            "payment__invoice__enrollment__courses",
+            "payment__invoice__enrollment__batch__courses",
         )
         .order_by("-performed_at", "-pk")[:20]
     )
@@ -8547,8 +9082,26 @@ def student_dashboard(request, pk):
     enrollment_invoice_ids = set()
     additional_groups = {}
 
+    active_payments_by_enrollment = {
+        row["invoice__enrollment_id"]: row["total"] or Decimal("0.00")
+        for row in (
+            Payment.objects.filter(
+                invoice__student=student,
+                invoice__academic_session=student_session,
+                invoice__enrollment_id__in=fee_enrollments.values("pk"),
+                status=Payment.Status.ACTIVE,
+            )
+            .values("invoice__enrollment_id")
+            .annotate(total=Sum("amount"))
+        )
+    }
+
     for invoice in invoices:
-        paid_amount = sum(payment.amount for payment in invoice.payments.filter(status=Payment.Status.ACTIVE))
+        paid_amount = sum(
+            payment.amount
+            for payment in invoice.payments.all()
+            if payment.status == Payment.Status.ACTIVE
+        )
         due_amount = invoice.amount - paid_amount
         if due_amount < 0:
             due_amount = Decimal("0.00")
@@ -8563,7 +9116,7 @@ def student_dashboard(request, pk):
                 group_key = f"category-{invoice.category_id}" if invoice.category_id else f"invoice-{invoice.pk}"
                 if group_key not in additional_groups:
                     additional_groups[group_key] = {
-                        "title": invoice.category.name if invoice.category_id else invoice.title,
+                        "title": invoice.category.name if invoice.category_id else format_invoice_title_with_class(invoice),
                         "category": invoice.category.name if invoice.category_id else "General",
                         "amount": Decimal("0.00"),
                         "actual_paid": Decimal("0.00"),
@@ -8576,21 +9129,13 @@ def student_dashboard(request, pk):
                     additional_groups[group_key]["due_date"] = invoice.due_date
 
     for enrollment in fee_enrollments:
-        enrollment_paid = (
-            Payment.objects.filter(
-                invoice__student=student,
-                invoice__academic_session=student_session,
-                invoice__enrollment=enrollment,
-                status=Payment.Status.ACTIVE,
-            ).aggregate(total=Sum("amount"))["total"]
-            or Decimal("0.00")
-        )
+        enrollment_paid = active_payments_by_enrollment.get(enrollment.pk, Decimal("0.00"))
         display_paid = min(enrollment_paid, enrollment.total_course_fee)
         if enrollment_paid > enrollment.total_course_fee:
             excess_credit += enrollment_paid - enrollment.total_course_fee
         service_rows.append(
             {
-                "title": f"{enrollment.batch.name} Fee",
+                "title": format_enrollment_fee_title(enrollment),
                 "category": "Enrollment",
                 "amount": enrollment.total_course_fee,
                 "paid_amount": display_paid,
@@ -8676,28 +9221,55 @@ def student_dashboard(request, pk):
             )
 
     attendance_queryset = Attendance.objects.filter(student=student, academic_session=student_session)
-    attendance_total = attendance_queryset.count()
-    present_count = attendance_queryset.filter(status=Attendance.Status.PRESENT).count()
-    absent_count = attendance_queryset.filter(status=Attendance.Status.ABSENT).count()
-    late_count = attendance_queryset.filter(status=Attendance.Status.LATE).count()
+    att_stats = attendance_queryset.aggregate(
+        attendance_total=Count("pk"),
+        present_count=Count("pk", filter=Q(status=Attendance.Status.PRESENT)),
+        absent_count=Count("pk", filter=Q(status=Attendance.Status.ABSENT)),
+        late_count=Count("pk", filter=Q(status=Attendance.Status.LATE)),
+    )
+    attendance_total = att_stats["attendance_total"] or 0
+    present_count = att_stats["present_count"] or 0
+    absent_count = att_stats["absent_count"] or 0
+    late_count = att_stats["late_count"] or 0
     attendance_percentage = round((present_count / attendance_total) * 100, 2) if attendance_total else 0
+    payments_list = list(payments)
+    guardians_list = list(student.guardians.all())
+    primary_guardian = next((g for g in guardians_list if g.is_primary), None) or (guardians_list[0] if guardians_list else None)
+    active_payment_count = sum(1 for p in payments_list if p.status == Payment.Status.ACTIVE)
+    all_payment_count = len(payments_list)
     documents = list(student.documents.all())
     document_rows = build_student_document_rows(documents)
+    can_view_health = user_has_features(
+        request.user, ("students.health_view", "students.health_manage")
+    )
+    if can_view_health:
+        from student_parent.health_service import (
+            build_student_health_summary,
+            get_student_health_history,
+        )
+        health_summary = build_student_health_summary(student_session)
+        health_history = get_student_health_history(student, exclude_session_id=student_session.pk)
+    else:
+        health_summary = None
+        health_history = []
 
     context = {
         "student": student,
         "student_full_name": get_student_full_name(student) or student.user.username,
         "student_session": student_session,
+        "can_view_health": can_view_health,
+        "health_summary": health_summary,
+        "health_history": health_history,
         "is_school_institute": institute.institute_type == Institute.InstituteType.SCHOOL,
-        "primary_guardian": student.guardians.filter(is_primary=True).first() or student.guardians.first(),
+        "primary_guardian": primary_guardian,
         "enrollments": enrollments,
         "invoice_rows": invoice_rows,
         "other_session_fee_sections": other_session_fee_sections,
-        "payments": payments,
+        "payments": payments_list,
         "transfer_certificates": transfer_certificates,
         "bonafide_certificates": bonafide_certificates,
-        "active_payment_count": payments.filter(status=Payment.Status.ACTIVE).count(),
-        "all_payment_count": payments.count(),
+        "active_payment_count": active_payment_count,
+        "all_payment_count": all_payment_count,
         "payment_activities": payment_activities,
         "documents": documents,
         "document_rows": document_rows,
@@ -8705,7 +9277,7 @@ def student_dashboard(request, pk):
         "attendance_status_choices": Attendance.Status.choices,
         "attendance_batch_options": attendance_batch_options,
         "attendance_filter_active": attendance_filter_active,
-        "attendance_filtered_count": attendance_records_queryset.count(),
+        "attendance_filtered_count": len(attendance_records) if attendance_filter_active else attendance_total,
         "attendance_date_from": attendance_date_from,
         "attendance_date_to": attendance_date_to,
         "attendance_status_filter": attendance_status_filter,
@@ -8728,12 +9300,12 @@ def student_dashboard(request, pk):
 
 
 def build_student_dashboard_fee_rows(student, student_session):
-    enrollments = student_session.enrollments.select_related("batch").prefetch_related("courses").order_by("-enrolled_on", "-pk")
+    enrollments = student_session.enrollments.select_related("batch").prefetch_related("courses", "batch__courses").order_by("-enrolled_on", "-pk")
     fee_enrollments = enrollments.exclude(status=StudentEnrollment.Status.CANCELLED)
     invoices = (
         FeeInvoice.objects.filter(student=student, academic_session=student_session)
-        .select_related("category", "batch", "enrollment")
-        .prefetch_related("payments")
+        .select_related("category", "batch", "course", "enrollment", "enrollment__batch")
+        .prefetch_related("payments", "batch__courses", "enrollment__courses", "enrollment__batch__courses")
         .order_by("-created_at", "-pk")
     )
     invoice_rows = []
@@ -8744,8 +9316,26 @@ def build_student_dashboard_fee_rows(student, student_session):
     excess_credit = Decimal("0.00")
     additional_groups = {}
 
+    active_payments_by_enrollment = {
+        row["invoice__enrollment_id"]: row["total"] or Decimal("0.00")
+        for row in (
+            Payment.objects.filter(
+                invoice__student=student,
+                invoice__academic_session=student_session,
+                invoice__enrollment_id__in=fee_enrollments.values("pk"),
+                status=Payment.Status.ACTIVE,
+            )
+            .values("invoice__enrollment_id")
+            .annotate(total=Sum("amount"))
+        )
+    }
+
     for invoice in invoices:
-        paid_amount = sum(payment.amount for payment in invoice.payments.filter(status=Payment.Status.ACTIVE))
+        paid_amount = sum(
+            payment.amount
+            for payment in invoice.payments.all()
+            if payment.status == Payment.Status.ACTIVE
+        )
         if invoice.status != FeeInvoice.Status.CANCELLED:
             invoiced_amount += invoice.amount
             if not invoice.enrollment_id:
@@ -8755,7 +9345,7 @@ def build_student_dashboard_fee_rows(student, student_session):
                 group_key = f"category-{invoice.category_id}" if invoice.category_id else f"invoice-{invoice.pk}"
                 if group_key not in additional_groups:
                     additional_groups[group_key] = {
-                        "title": invoice.category.name if invoice.category_id else invoice.title,
+                        "title": invoice.category.name if invoice.category_id else format_invoice_title_with_class(invoice),
                         "category": invoice.category.name if invoice.category_id else "General",
                         "amount": Decimal("0.00"),
                         "actual_paid": Decimal("0.00"),
@@ -8768,21 +9358,13 @@ def build_student_dashboard_fee_rows(student, student_session):
                     additional_groups[group_key]["due_date"] = invoice.due_date
 
     for enrollment in fee_enrollments:
-        enrollment_paid = (
-            Payment.objects.filter(
-                invoice__student=student,
-                invoice__academic_session=student_session,
-                invoice__enrollment=enrollment,
-                status=Payment.Status.ACTIVE,
-            ).aggregate(total=Sum("amount"))["total"]
-            or Decimal("0.00")
-        )
+        enrollment_paid = active_payments_by_enrollment.get(enrollment.pk, Decimal("0.00"))
         display_paid = min(enrollment_paid, enrollment.total_course_fee)
         if enrollment_paid > enrollment.total_course_fee:
             excess_credit += enrollment_paid - enrollment.total_course_fee
         service_rows.append(
             {
-                "title": f"{enrollment.batch.name} Fee",
+                "title": format_enrollment_fee_title(enrollment),
                 "category": "Enrollment",
                 "amount": enrollment.total_course_fee,
                 "paid_amount": display_paid,
@@ -8893,7 +9475,7 @@ def build_student_document_rows(documents):
     return document_rows
 
 
-@institute_admin_required
+@feature_required("students.view", "students.manage")
 def student_admission_form(request, pk):
     student_session = get_current_session_or_404(request, pk, prefetch_documents=True)
     student = student_session.student
@@ -8921,7 +9503,7 @@ def student_admission_form(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("students.documents")
 def student_tc_generate(request, pk):
     student_session = get_current_session_or_404(request, pk)
     student = student_session.student
@@ -8967,7 +9549,7 @@ def student_tc_generate(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("students.documents")
 def student_tc_print(request, pk):
     institute = get_current_institute(request)
     queryset = StudentTransferCertificate.objects.select_related(
@@ -8998,7 +9580,7 @@ def student_tc_print(request, pk):
 
 
 @require_POST
-@institute_admin_required
+@feature_required("students.documents")
 def student_tc_cancel(request, pk):
     institute = get_current_institute(request)
     queryset = StudentTransferCertificate.objects.select_related("student", "institute")
@@ -9018,7 +9600,7 @@ def student_tc_cancel(request, pk):
     return redirect("institute_admin:student_dashboard", pk=tc_record.student_id)
 
 
-@institute_admin_required
+@feature_required("students.documents")
 def student_bonafide_update(request, pk):
     student_session = get_current_session_or_404(request, pk)
     student = student_session.student
@@ -9056,7 +9638,7 @@ def student_bonafide_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("students.documents")
 def student_bonafide_print(request, pk):
     institute = get_current_institute(request)
     queryset = StudentBonafideCertificate.objects.select_related(
@@ -9101,7 +9683,7 @@ def student_bonafide_print(request, pk):
 
 
 @require_POST
-@institute_admin_required
+@feature_required("students.documents")
 def student_bonafide_cancel(request, pk):
     institute = get_current_institute(request)
     queryset = StudentBonafideCertificate.objects.select_related("student", "institute")
@@ -9121,7 +9703,7 @@ def student_bonafide_cancel(request, pk):
     return redirect("institute_admin:student_dashboard", pk=bonafide_record.student_id)
 
 
-@institute_admin_required
+@feature_required("students.documents")
 def student_id_card_update(request, pk):
     student = get_current_session_student_or_404(request, pk)
     _require_school_institute(student.institute)
@@ -9175,7 +9757,7 @@ def get_current_session_or_404(request, pk, *, prefetch_documents=False):
     return get_object_or_404(queryset, student_id=pk)
 
 
-@institute_admin_required
+@feature_required("fees.collect")
 def student_add_fee(request, pk):
     student_session = get_current_session_or_404(request, pk)
     student = student_session.student
@@ -9249,7 +9831,7 @@ def student_add_fee(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("fees.collect")
 def student_receive_fee(request, pk):
     student_session = get_current_session_or_404(request, pk)
     student = student_session.student
@@ -9312,7 +9894,12 @@ def student_receive_fee(request, pk):
                     return close_popup_response(receipt_url)
     else:
         initial = {}
-        first_enrollment = student_session.enrollments.exclude(status=StudentEnrollment.Status.CANCELLED).select_related("batch").first()
+        first_enrollment = (
+            student_session.enrollments.exclude(status=StudentEnrollment.Status.CANCELLED)
+            .select_related("batch")
+            .prefetch_related("courses", "batch__courses")
+            .first()
+        )
         initial["paid_on"] = date.today()
         if first_enrollment:
             paid_amount = Payment.objects.filter(
@@ -9327,7 +9914,7 @@ def student_receive_fee(request, pk):
             initial.update(
                 {
                     "enrollment": first_enrollment,
-                    "title": f"{first_enrollment.batch.name} Fee",
+                    "title": format_enrollment_fee_title(first_enrollment),
                     "invoice_amount": remaining_amount,
                     "payment_amount": remaining_amount,
                 }
@@ -9349,11 +9936,23 @@ def student_receive_fee(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("fees.cancel_refund")
 def payment_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
-    queryset = Payment.objects.select_related("invoice", "invoice__student", "invoice__student__institute")
+    queryset = Payment.objects.select_related(
+        "invoice",
+        "invoice__course",
+        "invoice__batch",
+        "invoice__enrollment",
+        "invoice__enrollment__batch",
+        "invoice__student",
+        "invoice__student__institute",
+    ).prefetch_related(
+        "invoice__batch__courses",
+        "invoice__enrollment__courses",
+        "invoice__enrollment__batch__courses",
+    )
     if institute:
         queryset = queryset.filter(invoice__student__institute=institute)
     if academic_year:
@@ -9406,7 +10005,7 @@ def payment_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("fees.view", "fees.collect")
 def payment_receipt(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -9417,9 +10016,15 @@ def payment_receipt(request, pk):
         "invoice__student__user",
         "invoice__student__institute",
         "invoice__category",
+        "invoice__course",
         "invoice__enrollment",
+        "invoice__enrollment__batch",
         "invoice__batch",
         "received_by",
+    ).prefetch_related(
+        "invoice__batch__courses",
+        "invoice__enrollment__courses",
+        "invoice__enrollment__batch__courses",
     )
     if institute:
         queryset = queryset.filter(invoice__student__institute=institute)
@@ -9429,11 +10034,23 @@ def payment_receipt(request, pk):
     return HttpResponse(render_payment_receipt_html(payment, request=request))
 
 
-@institute_admin_required
+@feature_required("fees.cancel_refund")
 def payment_void(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
-    queryset = Payment.objects.select_related("invoice", "invoice__student", "invoice__student__institute")
+    queryset = Payment.objects.select_related(
+        "invoice",
+        "invoice__course",
+        "invoice__batch",
+        "invoice__enrollment",
+        "invoice__enrollment__batch",
+        "invoice__student",
+        "invoice__student__institute",
+    ).prefetch_related(
+        "invoice__batch__courses",
+        "invoice__enrollment__courses",
+        "invoice__enrollment__batch__courses",
+    )
     if institute:
         queryset = queryset.filter(invoice__student__institute=institute)
     if academic_year:
@@ -9474,7 +10091,7 @@ def payment_void(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def student_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -9510,7 +10127,7 @@ def student_create(request):
 
 
 @require_POST
-@institute_admin_required
+@feature_required("students.manage")
 def student_dummy_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -9769,7 +10386,7 @@ def student_dummy_create(request):
     return redirect("institute_admin:student_list")
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def student_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -9806,7 +10423,7 @@ def student_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def student_basic_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -9834,7 +10451,7 @@ def student_basic_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def student_education_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -9867,7 +10484,7 @@ def student_education_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def student_guardian_update(request, pk):
     student = get_current_session_student_or_404(request, pk)
 
@@ -9893,7 +10510,7 @@ def student_guardian_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("students.documents")
 def student_document_upload(request, pk):
     student = get_current_session_student_or_404(request, pk)
     initial = {}
@@ -9926,7 +10543,7 @@ def student_document_upload(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("students.documents")
 def student_document_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -9947,7 +10564,7 @@ def student_document_delete(request, pk):
     return redirect("institute_admin:student_dashboard", pk=student.pk)
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def student_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -9987,7 +10604,7 @@ def student_delete(request, pk):
     return redirect("institute_admin:student_list")
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def student_delete_details(request, pk):
     institute = get_current_institute(request)
     current_session_id = request.GET.get("current_session_id", "").strip()
@@ -10008,8 +10625,8 @@ def student_delete_details(request, pk):
             student=student,
             status__in=[FeeInvoice.Status.UNPAID, FeeInvoice.Status.PARTIAL],
         )
-        .select_related("academic_session", "academic_session__academic_year", "batch", "course", "category")
-        .prefetch_related("payments")
+        .select_related("academic_session", "academic_session__academic_year", "batch", "course", "category", "enrollment", "enrollment__batch")
+        .prefetch_related("payments", "batch__courses", "enrollment__courses", "enrollment__batch__courses")
         .order_by("due_date", "pk")
     )
 
@@ -10047,10 +10664,10 @@ def student_delete_details(request, pk):
             {
                 "id": invoice.pk,
                 "academic_year": invoice.academic_session.academic_year.name if invoice.academic_session_id else "-",
-                "title": invoice.title,
+                "title": format_invoice_title_with_class(invoice),
                 "category": invoice.category.name if invoice.category else "-",
                 "course": invoice.course.name if invoice.course else "-",
-                "batch": invoice.batch.name if invoice.batch else "-",
+                "batch": format_division_with_class(invoice.batch, fallback_course=invoice.course) or "-",
                 "amount": str(invoice.amount),
                 "paid": str(paid_amount),
                 "due": str(due_amount),
@@ -10083,7 +10700,7 @@ def student_delete_details(request, pk):
     return JsonResponse(payload)
 
 
-@institute_admin_required
+@feature_required("students.view", "students.manage")
 def enrollment_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10182,7 +10799,7 @@ def enrollment_list(request):
     return render(request, "institute_admin/enrollment_list.html", context)
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def enrollment_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10225,7 +10842,7 @@ def enrollment_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def enrollment_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10281,7 +10898,7 @@ def enrollment_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("students.manage")
 def enrollment_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10323,7 +10940,7 @@ def enrollment_delete(request, pk):
     return redirect("institute_admin:enrollment_list")
 
 
-@institute_admin_required
+@feature_required("academics.homework")
 def homework_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10367,6 +10984,12 @@ def homework_list(request):
         subject_queryset = subject_queryset.filter(academic_year=academic_year)
         course_queryset = course_queryset.filter(academic_year=academic_year)
 
+    today = date.today()
+    hw_counts = base_queryset.aggregate(
+        total_homework=Count("pk"),
+        due_homework=Count("pk", filter=Q(due_date__gte=today)),
+        expired_homework=Count("pk", filter=Q(due_date__lt=today)),
+    )
     page_obj, paginator, pagination_query = paginate_queryset(request, homework)
     context = {
         "homework_list": page_obj.object_list,
@@ -10381,16 +11004,16 @@ def homework_list(request):
         "batch_filter": batch_filter,
         "subject_filter": subject_filter,
         "course_filter": course_filter,
-        "today": date.today(),
-        "total_homework": base_queryset.count(),
-        "due_homework": base_queryset.filter(due_date__gte=date.today()).count(),
-        "expired_homework": base_queryset.filter(due_date__lt=date.today()).count(),
+        "today": today,
+        "total_homework": hw_counts["total_homework"] or 0,
+        "due_homework": hw_counts["due_homework"] or 0,
+        "expired_homework": hw_counts["expired_homework"] or 0,
         "subject_count": subject_queryset.count(),
     }
     return render(request, "institute_admin/homework_list.html", context)
 
 
-@institute_admin_required
+@feature_required("academics.homework")
 def homework_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10424,7 +11047,7 @@ def homework_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("academics.homework")
 def homework_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10465,7 +11088,7 @@ def homework_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("academics.homework")
 def homework_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10483,15 +11106,15 @@ def homework_delete(request, pk):
     return redirect("institute_admin:homework_list")
 
 
-@institute_admin_required
+@feature_required("operations.notices_view", "operations.notices_manage")
 def notice_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
-    notices = Notice.objects.select_related("created_by").prefetch_related(
-        "target_batches",
-        "target_courses",
-        "target_students",
-        "read_receipts",
+    notices = Notice.objects.select_related("created_by").annotate(
+        target_batch_count=Count("target_batches", distinct=True),
+        target_course_count=Count("target_courses", distinct=True),
+        target_student_count=Count("target_students", distinct=True),
+        read_receipt_count=Count("read_receipts", distinct=True),
     )
     if institute:
         notices = notices.filter(institute=institute)
@@ -10526,6 +11149,19 @@ def notice_list(request):
     paginator = Paginator(notices, 20)
     page_obj = paginator.get_page(request.GET.get("page"))
 
+    base_counts = base_queryset.aggregate(
+        total_notices=Count("pk"),
+        active_notices=Count(
+            "pk",
+            filter=(
+                Q(is_published=True)
+                & (Q(publish_at__isnull=True) | Q(publish_at__lte=now))
+                & (Q(expires_at__isnull=True) | Q(expires_at__gte=now))
+            ),
+        ),
+        scheduled_notices=Count("pk", filter=Q(is_published=True, publish_at__gt=now)),
+        app_notices=Count("pk", filter=Q(push_to_app=True)),
+    )
     context = {
         "notice_list": page_obj,
         "page_obj": page_obj,
@@ -10536,15 +11172,15 @@ def notice_list(request):
         "audience_choices": Notice.Audience.choices,
         "category_choices": Notice.Category.choices,
         "now": now,
-        "total_notices": base_queryset.count(),
-        "active_notices": base_queryset.filter(is_published=True).filter(Q(publish_at__isnull=True) | Q(publish_at__lte=now)).filter(Q(expires_at__isnull=True) | Q(expires_at__gte=now)).count(),
-        "scheduled_notices": base_queryset.filter(is_published=True, publish_at__gt=now).count(),
-        "app_notices": base_queryset.filter(push_to_app=True).count(),
+        "total_notices": base_counts["total_notices"] or 0,
+        "active_notices": base_counts["active_notices"] or 0,
+        "scheduled_notices": base_counts["scheduled_notices"] or 0,
+        "app_notices": base_counts["app_notices"] or 0,
     }
     return render(request, "institute_admin/notice_list.html", context)
 
 
-@institute_admin_required
+@feature_required("operations.notices_manage")
 def notice_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10580,7 +11216,7 @@ def notice_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("operations.notices_manage")
 def notice_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10641,7 +11277,7 @@ def notice_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("operations.notices_manage")
 def notice_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10657,7 +11293,7 @@ def notice_delete(request, pk):
     return redirect("institute_admin:notice_list")
 
 
-@institute_admin_required
+@feature_required("academics.attendance_view", "academics.attendance_mark")
 def attendance_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10688,17 +11324,20 @@ def attendance_list(request):
             .distinct()
         )
 
-    if request.method == "POST" and selected_batch:
-        saved_count = bulk_save_attendance(
-            student_sessions=student_sessions,
-            posted_student_ids=request.POST.getlist("student_ids"),
-            form_data=request.POST,
-            batch=selected_batch,
-            attendance_date=selected_date,
-            marked_by=request.user,
-        )
-        messages.success(request, f"Attendance saved for {saved_count} student(s).")
-        return redirect(f"{reverse('institute_admin:attendance_list')}?batch={selected_batch.pk}&date={selected_date.isoformat()}")
+    if request.method == "POST":
+        if not user_has_features(request.user, ("academics.attendance_mark",)):
+            return access_denied_response(request, ("academics.attendance_mark",))
+        if selected_batch:
+            saved_count = bulk_save_attendance(
+                student_sessions=student_sessions,
+                posted_student_ids=request.POST.getlist("student_ids"),
+                form_data=request.POST,
+                batch=selected_batch,
+                attendance_date=selected_date,
+                marked_by=request.user,
+            )
+            messages.success(request, f"Attendance saved for {saved_count} student(s).")
+            return redirect(f"{reverse('institute_admin:attendance_list')}?batch={selected_batch.pk}&date={selected_date.isoformat()}")
 
     if selected_batch:
         attendance_page = Paginator(student_sessions, 100).get_page(request.GET.get("page"))
@@ -10749,6 +11388,7 @@ def attendance_list(request):
         "selected_batch": selected_batch,
         "selected_date": selected_date,
         "attendance_rows": rows,
+        "can_mark_attendance": user_has_features(request.user, ("academics.attendance_mark",)),
         "attendance_page": attendance_page,
         "status_choices": Attendance.Status.choices,
         "present_value": Attendance.Status.PRESENT,
@@ -11020,7 +11660,7 @@ def build_attendance_pdf(records, institute, filters, include_notes=True, title=
     return build_pdf_document(pages, width=width, height=height)
 
 
-@institute_admin_required
+@feature_required("academics.attendance_view", "academics.attendance_mark")
 def attendance_export(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11073,14 +11713,15 @@ def attendance_export(request):
     return response
 
 
-@institute_admin_required
+@feature_required("admin.users")
 def teacher_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
-    teachers = TeacherProfile.objects.select_related("institute", "user", "user__profile")
+    teachers = TeacherProfile.objects.select_related("institute", "user", "user__profile", "user__access_profile")
     if institute:
         teachers = teachers.filter(institute=institute)
-    teachers = teachers.filter(user__profile__role=UserProfile.Role.TEACHER)
+    faculty_ids = get_teaching_faculty_user_ids(institute, include_inactive=True)
+    teachers = teachers.filter(user_id__in=faculty_ids)
     teachers = filter_teachers_for_academic_year(teachers, academic_year)
 
     search_query = request.GET.get("search", "").strip()
@@ -11107,7 +11748,7 @@ def teacher_list(request):
         teachers = teachers.filter(is_active=False)
 
     base_queryset = filter_teachers_for_academic_year(
-        TeacherProfile.objects.filter(institute=institute),
+        TeacherProfile.objects.filter(institute=institute, user_id__in=faculty_ids),
         academic_year,
     )
     page_obj, paginator, pagination_query = paginate_queryset(request, teachers)
@@ -11128,7 +11769,7 @@ def teacher_list(request):
     return render(request, "institute_admin/teacher_list.html", context)
 
 
-@institute_admin_required
+@feature_required("admin.users")
 def teacher_create(request):
     institute = get_current_institute(request)
     if not institute:
@@ -11161,7 +11802,7 @@ def teacher_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("admin.users")
 def teacher_update(request, pk):
     institute = get_current_institute(request)
     queryset = TeacherProfile.objects.select_related("user", "institute")
@@ -11190,7 +11831,7 @@ def teacher_update(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("admin.users")
 def teacher_delete(request, pk):
     institute = get_current_institute(request)
     queryset = TeacherProfile.objects.select_related("user")
@@ -11262,7 +11903,7 @@ def institute_exam_queryset(request):
 
 
 
-@institute_admin_required
+@feature_required("exams.setup", "exams.publish")
 def exams(request):
     batches = institute_exam_batches(request)
     selected_year = get_current_academic_year(request)
@@ -11307,7 +11948,7 @@ def exams(request):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def exam_create(request):
     batches = institute_exam_batches(request)
     form = TeacherExamForm(request.POST or None, batches=batches)
@@ -11331,7 +11972,7 @@ def exam_create(request):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def exam_update(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
     form = TeacherExamForm(request.POST or None, instance=exam, batches=institute_exam_batches(request))
@@ -11427,7 +12068,7 @@ def option_formset_has_one_correct(formset):
     return len(option_rows) == 4 and sum(1 for data in option_rows if data.get("is_correct")) == 1
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def exam_questions(request, pk):
     exam = get_object_or_404(
         institute_exam_queryset(request).prefetch_related("questions", "questions__options"),
@@ -11436,7 +12077,7 @@ def exam_questions(request, pk):
     return render(request, "exam/institute_exam_questions.html", {"exam": exam})
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def exam_question_create(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
     question = ExamQuestion(exam=exam, order=exam.questions.count() + 1)
@@ -11468,7 +12109,7 @@ def exam_question_create(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def exam_question_update(request, exam_pk, question_pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=exam_pk)
     question = get_object_or_404(ExamQuestion.objects.filter(exam=exam), pk=question_pk)
@@ -11502,7 +12143,7 @@ def normalize_bulk_cell(value):
     return str(value).strip()
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def exam_question_import_template(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
     workbook = Workbook()
@@ -11569,7 +12210,7 @@ def exam_question_import_template(request, pk):
     return response
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 def exam_question_bulk_import(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
     if request.method != "POST":
@@ -11664,7 +12305,7 @@ def exam_question_bulk_import(request, pk):
     return redirect("institute_admin:institute_exam_questions", pk=exam.pk)
 
 
-@institute_admin_required
+@feature_required("exams.setup", "exams.publish")
 def exam_submissions(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
     enrollments = (
@@ -11730,7 +12371,7 @@ def exam_submissions(request, pk):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup", "exams.marks_entry")
 def exam_attempt_manage(request, exam_pk, attempt_pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=exam_pk)
     attempt = get_object_or_404(
@@ -11790,7 +12431,7 @@ def exam_attempt_manage(request, exam_pk, attempt_pk):
     )
 
 
-@institute_admin_required
+@feature_required("exams.setup")
 @require_POST
 def exam_attempt_reset(request, exam_pk, attempt_pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=exam_pk)
@@ -11802,7 +12443,7 @@ def exam_attempt_reset(request, exam_pk, attempt_pk):
     return redirect("institute_admin:institute_exam_submissions", pk=exam.pk)
 
 
-@institute_admin_required
+@feature_required("exams.publish")
 @require_POST
 def exam_publish(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
@@ -11815,7 +12456,7 @@ def exam_publish(request, pk):
     return redirect("institute_admin:institute_exam_submissions", pk=exam.pk)
 
 
-@institute_admin_required
+@feature_required("exams.publish")
 @require_POST
 def exam_toggle_result_publish(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
@@ -11839,7 +12480,7 @@ def exam_toggle_result_publish(request, pk):
     return redirect("institute_admin:institute_exam_submissions", pk=exam.pk)
 
 
-@institute_admin_required
+@feature_required("exams.publish")
 def results(request):
     report = get_exam_result_report(request, paginate=True)
     return render(request, "exam/institute_results.html", report)
@@ -12249,7 +12890,7 @@ def build_exam_results_pdf(report):
     return build_pdf_document(pages, width=width, height=height)
 
 
-@institute_admin_required
+@feature_required("exams.publish")
 def results_export(request):
     report = get_exam_result_report(request)
     file_format = request.GET.get("format", "excel").strip().lower()
@@ -12265,3 +12906,182 @@ def results_export(request):
         extension = "xlsx"
     response["Content-Disposition"] = f'attachment; filename="exam_results_report_{stamp}.{extension}"'
     return response
+
+
+@feature_required("exams.setup", "exams.marks_entry")
+def institute_class_tests(request):
+    from teacher.class_test_views import class_test_list_view
+
+    return class_test_list_view(
+        request,
+        batches_fn=institute_exam_batches,
+        selected_year_fn=get_current_academic_year,
+        portal="institute_admin",
+    )
+
+
+@feature_required("exams.setup", "exams.marks_entry")
+def institute_class_test_students_lookup(request):
+    from teacher.class_test_views import class_test_students_lookup_view
+
+    return class_test_students_lookup_view(request, batches_fn=institute_exam_batches)
+
+
+@feature_required("exams.setup", "exams.marks_entry")
+def institute_class_test_create(request):
+    from teacher.class_test_views import class_test_create_view
+
+    return class_test_create_view(
+        request,
+        batches_fn=institute_exam_batches,
+        selected_year_fn=get_current_academic_year,
+        portal="institute_admin",
+    )
+
+
+@feature_required("exams.setup", "exams.marks_entry")
+def institute_class_test_update(request, pk):
+    from teacher.class_test_views import class_test_update_view
+
+    return class_test_update_view(
+        request,
+        pk,
+        batches_fn=institute_exam_batches,
+        portal="institute_admin",
+    )
+
+
+@feature_required("exams.setup", "exams.marks_entry")
+@require_POST
+def institute_class_test_delete(request, pk):
+    from teacher.class_test_views import class_test_delete_view
+
+    return class_test_delete_view(
+        request,
+        pk,
+        batches_fn=institute_exam_batches,
+        portal="institute_admin",
+    )
+
+
+@feature_required("exams.setup", "exams.marks_entry")
+def institute_class_test_marks(request, pk):
+    from teacher.class_test_views import class_test_marks_view
+
+    return class_test_marks_view(
+        request,
+        pk,
+        batches_fn=institute_exam_batches,
+        portal="institute_admin",
+    )
+
+
+@feature_required("exams.setup", "exams.marks_entry")
+def institute_class_test_export(request, pk):
+    from teacher.class_test_views import class_test_export_view
+
+    return class_test_export_view(request, pk, batches_fn=institute_exam_batches)
+
+
+@feature_required("students.health_view", "students.health_manage")
+def student_health_records(request):
+    from permissions import user_has_features
+    from student_parent.health_views import health_record_list_view
+
+    return health_record_list_view(
+        request,
+        batches_fn=institute_exam_batches,
+        selected_year_fn=get_current_academic_year,
+        portal="institute_admin",
+        can_manage=user_has_features(request.user, ("students.health_manage",)),
+    )
+
+
+@feature_required("students.health_manage")
+def student_health_students_lookup(request):
+    from student_parent.health_views import health_students_lookup_view
+
+    return health_students_lookup_view(
+        request,
+        batches_fn=institute_exam_batches,
+        portal="institute_admin",
+    )
+
+
+@feature_required("students.health_manage")
+def student_health_create(request):
+    from student_parent.health_views import health_sheet_create_view
+
+    return health_sheet_create_view(
+        request,
+        batches_fn=institute_exam_batches,
+        selected_year_fn=get_current_academic_year,
+        portal="institute_admin",
+    )
+
+
+@feature_required("students.health_manage")
+def student_health_bulk_entry(request):
+    return redirect("institute_admin:student_health_create")
+
+
+@feature_required("students.health_manage")
+def student_health_edit(request, pk):
+    from student_parent.health_views import health_sheet_update_view
+
+    return health_sheet_update_view(
+        request,
+        pk,
+        batches_fn=institute_exam_batches,
+        selected_year_fn=get_current_academic_year,
+        portal="institute_admin",
+    )
+
+
+@feature_required("students.health_manage")
+@require_POST
+def student_health_delete(request, pk):
+    from student_parent.health_views import health_sheet_delete_view
+
+    return health_sheet_delete_view(
+        request,
+        pk,
+        batches_fn=institute_exam_batches,
+        portal="institute_admin",
+    )
+
+
+@feature_required("students.health_view", "students.health_manage")
+def student_health_sheet_export(request, pk):
+    from student_parent.health_views import health_sheet_export_view
+
+    return health_sheet_export_view(request, pk, batches_fn=institute_exam_batches)
+
+
+@feature_required("students.health_manage")
+def student_health_update(request, pk):
+    from student_parent.health_views import health_record_student_update_view
+
+    return health_record_student_update_view(
+        request,
+        pk,
+        batches_fn=institute_exam_batches,
+        selected_year_fn=get_current_academic_year,
+        portal="institute_admin",
+    )
+
+from .rbac_views import (  # noqa: E402,F401
+    role_audit_log_list,
+    role_create,
+    role_delete,
+    role_list,
+    role_quick_create,
+    role_toggle_status,
+    role_update,
+    user_create,
+    user_delete,
+    user_list,
+    user_permissions_view,
+    user_toggle_status,
+    user_update,
+)

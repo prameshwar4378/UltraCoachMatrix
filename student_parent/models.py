@@ -1,3 +1,5 @@
+from decimal import Decimal, ROUND_HALF_UP
+
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -114,6 +116,7 @@ class StudentProfile(models.Model):
         indexes = [
             models.Index(fields=["institute", "academic_year", "is_active"], name="sp_inst_year_active_idx"),
             models.Index(fields=["institute", "admission_number"], name="sp_inst_adm_idx"),
+            models.Index(fields=["institute", "is_active", "date_of_birth"], name="sp_inst_act_dob_idx"),
         ]
 
     def __str__(self):
@@ -520,3 +523,263 @@ class PushNotification(models.Model):
 
     def __str__(self):
         return f"{self.user} - {self.notification_type} - {self.status}"
+
+
+def format_health_metric(value, unit=""):
+    if value is None:
+        return ""
+    decimal_val = value if isinstance(value, Decimal) else Decimal(str(value))
+    text = f"{decimal_val.normalize():f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return f"{text} {unit}".strip() if unit else text
+
+
+class StudentHealthSheet(models.Model):
+    """Per Class + Division + Term height & weight entry sheet (like ClassTest)."""
+
+    class Term(models.TextChoices):
+        FIRST_TERM = "TERM_1", "First Term"
+        SECOND_TERM = "TERM_2", "Second Term"
+
+    institute = models.ForeignKey(
+        "super_admin.Institute",
+        on_delete=models.CASCADE,
+        related_name="student_health_sheets",
+    )
+    academic_year = models.ForeignKey(
+        "institute_admin.AcademicYear",
+        on_delete=models.PROTECT,
+        related_name="student_health_sheets",
+    )
+    course = models.ForeignKey(
+        "institute_admin.Course",
+        on_delete=models.CASCADE,
+        related_name="health_sheets",
+    )
+    batch = models.ForeignKey(
+        "institute_admin.Batch",
+        on_delete=models.CASCADE,
+        related_name="health_sheets",
+    )
+    term = models.CharField(max_length=16, choices=Term.choices)
+    title = models.CharField(max_length=120, blank=True)
+    record_date = models.DateField()
+    teacher = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="assigned_health_sheets",
+    )
+    created_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="created_health_sheets",
+    )
+    note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-record_date", "-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["course", "batch", "term"],
+                name="shs_course_batch_term_uniq",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["institute", "academic_year", "term"],
+                name="shs_inst_year_term_idx",
+            ),
+            models.Index(
+                fields=["batch", "term"],
+                name="shs_batch_term_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.course.name} - {self.batch.name} ({self.get_term_display()})"
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.batch_id:
+            if self.institute_id and self.institute_id != self.batch.institute_id:
+                errors["institute"] = "Institute must match the selected division."
+            if self.academic_year_id and self.academic_year_id != self.batch.academic_year_id:
+                errors["academic_year"] = "Academic year must match the selected division."
+            if self.course_id:
+                if self.course.institute_id != self.batch.institute_id:
+                    errors["course"] = "Selected class belongs to another institute."
+                elif self.batch.courses.exists() and not self.batch.courses.filter(pk=self.course_id).exists():
+                    errors["batch"] = "Selected division does not belong to the chosen class."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        if self.batch_id:
+            self.institute_id = self.batch.institute_id
+            self.academic_year_id = self.batch.academic_year_id
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    @property
+    def display_title(self):
+        return (self.title or "").strip() or f"{self.get_term_display()} Height & Weight"
+
+    @property
+    def teacher_display_name(self):
+        user = self.teacher or self.created_by
+        if not user:
+            return "-"
+        return user.get_full_name() or user.username
+
+    @property
+    def created_by_display_name(self):
+        if not self.created_by:
+            return "-"
+        return self.created_by.get_full_name() or self.created_by.username
+
+
+class StudentHealthRecord(models.Model):
+    """Per-session, per-term student height & weight record (additive table)."""
+
+    class Term(models.TextChoices):
+        FIRST_TERM = "TERM_1", "First Term"
+        SECOND_TERM = "TERM_2", "Second Term"
+
+    MIN_HEIGHT_CM = Decimal("30.00")
+    MAX_HEIGHT_CM = Decimal("250.00")
+    MIN_WEIGHT_KG = Decimal("2.00")
+    MAX_WEIGHT_KG = Decimal("300.00")
+
+    sheet = models.ForeignKey(
+        StudentHealthSheet,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="records",
+    )
+    institute = models.ForeignKey(
+        "super_admin.Institute",
+        on_delete=models.CASCADE,
+        related_name="student_health_records",
+    )
+    academic_year = models.ForeignKey(
+        "institute_admin.AcademicYear",
+        on_delete=models.PROTECT,
+        related_name="student_health_records",
+    )
+    academic_session = models.ForeignKey(
+        StudentAcademicSession,
+        on_delete=models.CASCADE,
+        related_name="health_records",
+    )
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name="health_records",
+    )
+    term = models.CharField(max_length=16, choices=Term.choices)
+    height_cm = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    weight_kg = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    measured_date = models.DateField(null=True, blank=True)
+    remark = models.CharField(max_length=255, blank=True)
+    recorded_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="recorded_student_health_records",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["academic_session__admission_number", "term"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["academic_session", "term"],
+                name="shr_session_term_uniq",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["institute", "academic_year", "term"],
+                name="shr_inst_year_term_idx",
+            ),
+            models.Index(
+                fields=["student", "academic_year"],
+                name="shr_student_year_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.academic_session.admission_number} - {self.get_term_display()}"
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.academic_session_id:
+            if self.institute_id and self.institute_id != self.academic_session.institute_id:
+                errors["institute"] = "Institute must match the student academic session."
+            if self.academic_year_id and self.academic_year_id != self.academic_session.academic_year_id:
+                errors["academic_year"] = "Academic year must match the student academic session."
+            if self.student_id and self.student_id != self.academic_session.student_id:
+                errors["student"] = "Student must match the academic session student."
+        if self.height_cm is not None:
+            if self.height_cm < self.MIN_HEIGHT_CM or self.height_cm > self.MAX_HEIGHT_CM:
+                errors["height_cm"] = f"Height must be between {format_health_metric(self.MIN_HEIGHT_CM)} and {format_health_metric(self.MAX_HEIGHT_CM)} cm."
+        if self.weight_kg is not None:
+            if self.weight_kg < self.MIN_WEIGHT_KG or self.weight_kg > self.MAX_WEIGHT_KG:
+                errors["weight_kg"] = f"Weight must be between {format_health_metric(self.MIN_WEIGHT_KG)} and {format_health_metric(self.MAX_WEIGHT_KG)} kg."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        if self.academic_session_id:
+            self.institute_id = self.academic_session.institute_id
+            self.academic_year_id = self.academic_session.academic_year_id
+            self.student_id = self.academic_session.student_id
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    @property
+    def height_display(self):
+        return format_health_metric(self.height_cm, "cm")
+
+    @property
+    def height_number_display(self):
+        return format_health_metric(self.height_cm)
+
+    @property
+    def weight_display(self):
+        return format_health_metric(self.weight_kg, "kg")
+
+    @property
+    def weight_number_display(self):
+        return format_health_metric(self.weight_kg)
+
+    @property
+    def bmi(self):
+        if self.height_cm is None or self.weight_kg is None:
+            return None
+        if self.height_cm <= 0 or self.weight_kg <= 0:
+            return None
+        height_m = self.height_cm / Decimal("100")
+        value = self.weight_kg / (height_m * height_m)
+        return value.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+    @property
+    def bmi_display(self):
+        bmi_value = self.bmi
+        return format_health_metric(bmi_value) if bmi_value is not None else ""
+
+    @property
+    def has_measurement(self):
+        return self.height_cm is not None or self.weight_kg is not None
