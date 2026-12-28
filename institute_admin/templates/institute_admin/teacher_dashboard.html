@@ -1,0 +1,476 @@
+{% extends "institute_admin/base.html" %}
+{% load static rbac_tags %}
+
+{% block title %}Teacher Dashboard - UltraCoachMatrix{% endblock title %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/ucm-teacher-dashboard.css' %}?v=20261225-6">
+
+<main id="main" class="main tdeck">
+  <div class="tdeck-wrap">
+    <!-- 1. Crisp Command Header -->
+    <header class="tdk-head">
+      <div>
+        <h1 class="tdk-title">{{ greeting }}, {{ teacher_display_name }}</h1>
+        <div class="tdk-meta">
+          <span class="tdk-tag is-role">{{ teacher_role_label }}{% if teacher_employee_id %} · {{ teacher_employee_id }}{% endif %}</span>
+          <span>{{ institute.name }}</span>
+          <span>·</span>
+          <span>{{ weekday_label }}, {{ today|date:"d M Y" }}</span>
+          {% if selected_academic_year %}
+          <span>·</span>
+          <span class="tdk-tag">Session {{ selected_academic_year.name }}</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="tdk-actions">
+        {% for action in quick_actions %}
+        <a href="{{ action.url }}" class="tdk-btn {% if action.primary %}is-primary{% endif %}">
+          <i class="bi {{ action.icon }}"></i>
+          <span>{{ action.label }}</span>
+        </a>
+        {% endfor %}
+        <a href="{% url 'app_home' %}" class="tdk-btn">
+          <i class="bi bi-house-door"></i>
+          <span>Home</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- 2. Hero Bento Row: Spotlight Classroom + Real Attendance Gauge + Birthday/Work Tiles -->
+    <section class="tdk-top-bento">
+      <!-- Jewel Spotlight Card (adapts cleanly for 1 division OR multiple divisions!) -->
+      <div class="tdk-spotlight">
+        {% if division_count == 1 %}
+          {% with div=division_cards.0 %}
+          <div class="tdk-spot-head">
+            <div>
+              <div class="tdk-spot-eyebrow">{{ div.class_names }} · {{ division_scope_label }}</div>
+              <h2 class="tdk-spot-title">Division {{ div.name }}</h2>
+              <p class="tdk-spot-sub">{{ div.student_count }} active students · {{ div.slot_label }}</p>
+            </div>
+            {% if div.is_marked %}
+              <span class="tdk-spot-pill"><i class="bi bi-check-circle-fill"></i> Marked {{ div.present_pct }}%</span>
+            {% elif div.attendance_url %}
+              <a href="{{ div.attendance_url }}" class="tdk-spot-pill is-action">
+                <i class="bi bi-person-check"></i> Take Roll Call
+              </a>
+            {% else %}
+              <span class="tdk-spot-pill">Pending Today</span>
+            {% endif %}
+          </div>
+
+          <div class="tdk-spot-metrics">
+            <div class="tdk-spot-stat">
+              <span>Overall Attendance</span>
+              <strong>{% if overall_att.total %}{{ overall_rate|floatformat:1 }}%{% else %}–{% endif %}</strong>
+              <small>{{ overall_att.present }}/{{ overall_att.total }} records</small>
+            </div>
+            <div class="tdk-spot-stat">
+              <span>Latest Session</span>
+              <strong>{% if latest_session %}{{ latest_session.date_label }}{% else %}None{% endif %}</strong>
+              <small>{% if latest_session %}{{ latest_session.present }}/{{ latest_session.total }} present ({{ latest_session.rate|floatformat:0 }}%){% else %}No roll call yet{% endif %}</small>
+            </div>
+            <div class="tdk-spot-stat">
+              <span>Recent Tests</span>
+              <strong>{{ class_test_count }}</strong>
+              <small>{% if pending_class_tests %}{{ pending_class_tests }} marks pending{% else %}Up to date{% endif %}</small>
+            </div>
+          </div>
+
+          {% if latest_session %}
+          <div>
+            <div class="tdk-seg-bar" title="Latest session ({{ latest_session.date_label }}): {{ latest_session.present }} Present, {{ latest_session.late }} Late, {{ latest_session.absent }} Absent">
+              <span class="tdk-seg-p" style="width: {{ latest_session.p_pct }}%;"></span>
+              <span class="tdk-seg-l" style="width: {{ latest_session.l_pct }}%;"></span>
+              <span class="tdk-seg-a" style="width: {{ latest_session.a_pct }}%;"></span>
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="tdk-spot-foot">
+            <div class="tdk-spot-links">
+              {% if div.attendance_url %}
+              <a href="{{ div.attendance_url }}" class="tdk-spot-link"><i class="bi bi-person-check"></i> Attendance</a>
+              {% endif %}
+              {% if div.homework_url %}
+              <a href="{{ div.homework_url }}" class="tdk-spot-link"><i class="bi bi-journal-text"></i> Homework</a>
+              {% endif %}
+              {% if div.students_url %}
+              <a href="{{ div.students_url }}" class="tdk-spot-link"><i class="bi bi-people"></i> Students</a>
+              {% endif %}
+            </div>
+            {% if latest_session %}
+            <span style="font-size:.71rem;color:rgba(240,253,250,.78);font-weight:600;">
+              {{ latest_session.date_label }}: {{ latest_session.present }} P · {{ latest_session.absent }} A · {{ latest_session.late }} L
+            </span>
+            {% endif %}
+          </div>
+          {% endwith %}
+        {% elif division_count > 1 %}
+          <div class="tdk-spot-head">
+            <div>
+              <div class="tdk-spot-eyebrow">{{ division_scope_label }} · {{ unique_student_count }} Students</div>
+              <h2 class="tdk-spot-title">{{ division_count }} Active Divisions</h2>
+            </div>
+            {% if can_divisions %}
+            <a href="{% url 'institute_admin:batch_list' %}" class="tdk-spot-pill">Manage <i class="bi bi-arrow-right"></i></a>
+            {% endif %}
+          </div>
+
+          <div class="tdk-div-chips">
+            {% for div in division_cards|slice:":6" %}
+            <a href="{{ div.attendance_url|default:div.homework_url|default:'#' }}" class="tdk-div-mini">
+              <div class="tdk-div-mini-top">
+                <strong>{{ div.name }}</strong>
+                <span style="font-size:.66rem;font-weight:800;opacity:.9;">
+                  {% if div.is_marked %}{{ div.present_pct }}% ✓{% else %}Pending{% endif %}
+                </span>
+              </div>
+              <small>{{ div.class_names }} · {{ div.student_count }} students</small>
+            </a>
+            {% endfor %}
+          </div>
+
+          <div class="tdk-spot-foot">
+            <span style="font-size:.75rem;color:rgba(240,253,250,.85);font-weight:600;">
+              Overall attendance: {{ overall_rate|floatformat:1 }}% ({{ overall_att.present }}/{{ overall_att.total }})
+            </span>
+          </div>
+        {% else %}
+          <div class="tdk-spot-head">
+            <div>
+              <div class="tdk-spot-eyebrow">Teaching Workspace</div>
+              <h2 class="tdk-spot-title">No Divisions Assigned Yet</h2>
+              <p class="tdk-spot-sub">Once your institute admin assigns divisions to your account, live class insights appear here.</p>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Real Overall Attendance Gauge Card (NO depressing 0% placeholder!) -->
+      <div class="tdk-card tdk-gauge-card">
+        <div class="tdk-eyebrow">Class Presence</div>
+        <div class="tdk-ring-box">
+          <svg viewBox="0 0 100 100" width="118" height="118" style="transform: rotate(-90deg);">
+            <defs>
+              <linearGradient id="tdkRingGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#4338ca"></stop>
+                <stop offset="100%" stop-color="#0d9488"></stop>
+              </linearGradient>
+            </defs>
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#e2e8f0" stroke-width="10"></circle>
+            <circle cx="50" cy="50" r="40" fill="none" stroke="url(#tdkRingGrad)" stroke-width="10"
+                    stroke-linecap="round"
+                    stroke-dasharray="{{ ring_circumference }}"
+                    stroke-dashoffset="{{ ring_dash_offset }}"></circle>
+          </svg>
+          <div class="tdk-ring-center">
+            <strong>{{ gauge_rate|floatformat:1 }}%</strong>
+            <small>{{ gauge_label }}</small>
+          </div>
+        </div>
+        {% if today_marked_count %}
+          <span class="tdk-pill is-emerald">Today: {{ today_present_count }}/{{ today_marked_count }} Present</span>
+        {% elif division_count %}
+          <span class="tdk-pill is-amber">Today: Not marked yet</span>
+        {% else %}
+          <span class="tdk-pill is-slate">No active records</span>
+        {% endif %}
+      </div>
+
+      <!-- Compact Dual Spotlight Stack: Birthday Today + Work Breakdown -->
+      <div class="tdk-side-stack">
+        <div class="tdk-bday-spot">
+          <div class="tdk-bday-ico"><i class="bi bi-gift-fill"></i></div>
+          <div style="min-width:0;">
+            {% if spotlight_birthday %}
+              <div class="tdk-bday-spot-label">
+                {% if spotlight_birthday.days_away == 0 %}Today's Birthday{% elif spotlight_birthday.days_away == 1 %}Tomorrow's Birthday{% else %}Next Birthday · {{ spotlight_birthday.date_display }}{% endif %}
+              </div>
+              <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ spotlight_birthday.name }}</strong>
+              <small>Division {{ spotlight_birthday.division }} · {{ spotlight_birthday.badge_label }}</small>
+            {% else %}
+              <div class="tdk-bday-spot-label">Birthdays</div>
+              <strong>No upcoming birthdays</strong>
+              <small>Next 30 days in your classes</small>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="tdk-card tdk-work-card">
+          <div class="tdk-eyebrow">Workload Breakdown</div>
+          <div class="tdk-work-grid">
+            <div class="tdk-work-tile is-rose">
+              <strong>{{ hw_stats.overdue }}</strong>
+              <small>Overdue HW</small>
+            </div>
+            <div class="tdk-work-tile is-indigo">
+              <strong>{{ pending_class_tests }}</strong>
+              <small>Pending CT</small>
+            </div>
+            <div class="tdk-work-tile is-sky">
+              <strong>{{ exam_stats.draft }}</strong>
+              <small>Draft Exams</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Middle Balanced Bento Row (Attendance + Priority Actions side-by-side) -->
+    <section class="tdk-mid-bento">
+      <!-- Real Recorded Attendance Sessions + Absentee Follow-up Watchlist -->
+      <div class="tdk-card tdk-fill-card">
+        <div class="tdk-card-head">
+          <div>
+            <h2>
+              <span class="tdk-head-ico is-teal"><i class="bi bi-activity"></i></span>
+              Recent Attendance Sessions
+            </h2>
+            <small>Actual recorded roll calls with Present · Late · Absent split</small>
+          </div>
+          {% if can_attendance %}
+          <a href="{% url 'institute_admin:attendance_list' %}" class="tdk-link">Open attendance <i class="bi bi-arrow-right"></i></a>
+          {% endif %}
+        </div>
+
+        {% if recent_sessions %}
+        <div class="tdk-sess-list">
+          {% for s in recent_sessions %}
+          <div class="tdk-sess-row">
+            <div class="tdk-sess-date">
+              <strong>{{ s.date_label }}</strong>
+              <small>{{ s.day_short }}</small>
+            </div>
+            <div class="tdk-stack-wrap">
+              <div class="tdk-stack-bar" title="{{ s.date_label }}: {{ s.present }}P / {{ s.late }}L / {{ s.absent }}A">
+                <span class="tdk-stack-p" style="width: {{ s.p_pct }}%;"></span>
+                <span class="tdk-stack-l" style="width: {{ s.l_pct }}%;"></span>
+                <span class="tdk-stack-a" style="width: {{ s.a_pct }}%;"></span>
+              </div>
+              <div class="tdk-stack-legend">
+                <span><span style="color:#059669;">●</span> {{ s.present }} Present</span>
+                <span><span style="color:#d97706;">●</span> {{ s.late }} Late</span>
+                <span><span style="color:#e11d48;">●</span> {{ s.absent }} Absent</span>
+              </div>
+            </div>
+            <div class="tdk-sess-pct">{{ s.rate|floatformat:0 }}%</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="tdk-empty">No attendance sessions recorded yet for your divisions.</div>
+        {% endif %}
+
+        {% if absent_watchlist %}
+        <div class="tdk-watch">
+          <div class="tdk-eyebrow">Recent Absentees · Follow-Up</div>
+          <div class="tdk-watch-chips">
+            {% for st in absent_watchlist %}
+              {% if st.url %}
+              <a href="{{ st.url }}" class="tdk-watch-chip">
+                <span>{{ st.name }}</span>
+                <em>{{ st.absent_count }}d</em>
+              </a>
+              {% else %}
+              <span class="tdk-watch-chip">
+                <span>{{ st.name }}</span>
+                <em>{{ st.absent_count }}d</em>
+              </span>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Priority Actions (Paired cleanly beside Attendance) -->
+      <div class="tdk-card tdk-fill-card">
+        <div class="tdk-card-head">
+          <div>
+            <h2>
+              <span class="tdk-head-ico is-amber"><i class="bi bi-check2-square"></i></span>
+              Priority Actions
+            </h2>
+            <small>Quick items that need your attention</small>
+          </div>
+          {% if total_pending_actions %}
+          <span class="tdk-pill is-amber">{{ total_pending_actions }} open</span>
+          {% else %}
+          <span class="tdk-pill is-emerald">All clear</span>
+          {% endif %}
+        </div>
+
+        {% if action_items %}
+        <div class="tdk-todo-list">
+          {% for item in action_items %}
+          <div class="tdk-todo">
+            <div class="tdk-todo-left">
+              <span class="tdk-todo-ico is-{{ item.tone }}"><i class="bi {{ item.icon }}"></i></span>
+              <strong>{{ item.title }}</strong>
+            </div>
+            {% if item.url %}
+            <a href="{{ item.url }}" class="tdk-todo-btn">{{ item.cta }}</a>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="tdk-empty" style="color:#047857;">All caught up! No pending tasks right now.</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- 4. Bottom Balanced Bento Row (Birthdays + Deadlines/Notices Stack) -->
+    <section class="tdk-bot-bento">
+      <!-- Upcoming Birthdays (Next 30 Days) -->
+      <div class="tdk-card tdk-fill-card">
+        <div class="tdk-card-head">
+          <div>
+            <h2>
+              <span class="tdk-head-ico is-rose"><i class="bi bi-balloon-heart"></i></span>
+              Upcoming Birthdays
+            </h2>
+            <small>Next 30 days in your divisions</small>
+          </div>
+          <a href="{% url 'app_home' %}" class="tdk-link">All school</a>
+        </div>
+
+        {% if upcoming_birthdays %}
+        <div class="tdk-bday-list">
+          {% for b in upcoming_birthdays %}
+          <div class="tdk-list-row">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <span class="tdk-avatar {% if b.days_away == 0 %}is-today{% endif %}">{{ b.initials }}</span>
+              <div style="min-width:0;">
+                <div style="font-size:.83rem;font-weight:750;color:var(--tdk-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ b.name }}</div>
+                <div style="font-size:.71rem;color:var(--tdk-muted);font-weight:600;">{{ b.division }} · {{ b.date_display }}</div>
+              </div>
+            </div>
+            <span class="tdk-pill {% if b.days_away == 0 %}is-rose{% elif b.days_away <= 5 %}is-amber{% else %}is-sky{% endif %}">
+              {{ b.badge_label }}
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="tdk-empty">No birthdays in the next 30 days.</div>
+        {% endif %}
+      </div>
+
+      <!-- Right Compact Stack: Upcoming Deadlines + Notices & Circulars -->
+      <div class="tdk-col-stack">
+        <div class="tdk-card tdk-fill-card">
+          <div class="tdk-card-head">
+            <div>
+              <h2>
+                <span class="tdk-head-ico"><i class="bi bi-calendar-event"></i></span>
+                Upcoming Deadlines
+              </h2>
+              <small>Homework &amp; exams</small>
+            </div>
+            {% if can_homework %}
+            <a href="{% url 'institute_admin:homework_list' %}" class="tdk-link">Homework</a>
+            {% endif %}
+          </div>
+
+          {% if upcoming_timeline %}
+          <div class="tdk-tl">
+            {% for item in upcoming_timeline %}
+            <div class="tdk-tl-row">
+              <div class="tdk-date-sq is-{{ item.tone }}">
+                <span>{{ item.date|date:"M" }}</span>
+                <strong>{{ item.date|date:"d" }}</strong>
+              </div>
+              <div style="min-width:0;">
+                <div class="tdk-tl-title">
+                  {% if item.url %}
+                  <a href="{{ item.url }}">{{ item.title }}</a>
+                  {% else %}
+                  {{ item.title }}
+                  {% endif %}
+                </div>
+                <div class="tdk-tl-meta">{{ item.kind_label }} · {{ item.meta }}</div>
+              </div>
+              <span class="tdk-pill is-{{ item.tone }}">{{ item.date_badge }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="tdk-empty">No upcoming homework or exams scheduled.</div>
+          {% endif %}
+        </div>
+
+        <div class="tdk-card tdk-fill-card">
+          <div class="tdk-card-head">
+            <div>
+              <h2>
+                <span class="tdk-head-ico is-sky"><i class="bi bi-megaphone"></i></span>
+                Notices &amp; Circulars
+              </h2>
+              <small>Active school &amp; teacher announcements</small>
+            </div>
+            {% if can_notices %}
+            <a href="{% url 'institute_admin:notice_list' %}" class="tdk-link">All</a>
+            {% endif %}
+          </div>
+
+          {% if recent_notices %}
+          <div class="tdk-notice-list">
+            {% for notice in recent_notices %}
+            <div class="tdk-list-row" style="align-items:flex-start;">
+              <div style="min-width:0;">
+                <div style="font-size:.84rem;font-weight:750;color:var(--tdk-ink);">
+                  {% if notice.pin_on_top %}<i class="bi bi-pin-angle-fill me-1" style="color:var(--tdk-indigo);"></i>{% endif %}{{ notice.title }}
+                </div>
+                <div style="font-size:.72rem;color:var(--tdk-muted);font-weight:600;margin-top:2px;">{{ notice.created_at|date:"d M Y" }}</div>
+              </div>
+              {% if notice.priority == "URGENT" %}
+              <span class="tdk-pill is-rose">Urgent</span>
+              {% elif notice.priority == "IMPORTANT" %}
+              <span class="tdk-pill is-amber">Important</span>
+              {% else %}
+              <span class="tdk-pill is-slate">{{ notice.get_category_display }}</span>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="tdk-empty">No active notices right now.</div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    {% if health_summary %}
+    <section class="tdk-card" style="padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="tdk-head-ico is-teal"><i class="bi bi-activity"></i></span>
+        <div>
+          <strong style="display:block;font-size:.88rem;color:var(--tdk-ink);">Height &amp; Weight Records</strong>
+          <small style="font-size:.73rem;color:var(--tdk-muted);font-weight:600;">Term 1 ({{ health_summary.term1 }}) · Term 2 ({{ health_summary.term2 }})</small>
+        </div>
+      </div>
+      <a href="{{ health_summary.url }}" class="tdk-btn">
+        <span>Open Register</span>
+        <i class="bi bi-arrow-right"></i>
+      </a>
+    </section>
+    {% endif %}
+
+    <!-- 5. Clean Academic Shortcuts -->
+    {% if workspace_links %}
+    <nav class="tdk-shortcuts" aria-label="Academic workspace links">
+      {% for item in workspace_links %}
+      <a href="{{ item.url }}" class="tdk-sc-pill">
+        <i class="bi {{ item.icon }}"></i>
+        <span>{{ item.label }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+  </div>
+</main>
+{% endblock content %}

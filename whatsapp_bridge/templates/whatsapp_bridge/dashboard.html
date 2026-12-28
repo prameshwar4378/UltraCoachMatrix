@@ -1,0 +1,415 @@
+{% extends "institute_admin/base.html" %}
+{% block title %}WhatsApp Bridge - UltraCoachMatrix{% endblock title %}
+
+{% block content %}
+<main id="main" class="main wa-main">
+  <div class="wa-shell">
+    {% include "whatsapp_bridge/_nav_tabs.html" %}
+
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-4 mb-0" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    {% if not bridge_online %}
+      <div class="alert alert-warning rounded-4 mb-0 d-flex align-items-start gap-2">
+        <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+        <div>
+          {% if bridge_auth_error %}
+            <strong>WhatsApp service connection could not be verified.</strong>
+            <div class="small">{{ bridge_error }}</div>
+          {% else %}
+            <strong>WhatsApp service is currently unavailable.</strong>
+            <div class="small">Queued messages are saved in <strong>Queue &amp; Message Logs</strong> and can be sent once the connection is restored.</div>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+    <section class="wa-kpi-grid">
+      <div class="wa-kpi">
+        <div>
+          <span class="wa-kpi-label">Total Messages</span>
+          <strong class="wa-kpi-val">{{ stats.total|default:0 }}</strong>
+        </div>
+        <span class="wa-kpi-ico"><i class="bi bi-chat-square-text"></i></span>
+      </div>
+      <div class="wa-kpi">
+        <div>
+          <span class="wa-kpi-label">Delivered / Sent</span>
+          <strong class="wa-kpi-val" style="color:#059669;">{{ stats.sent|default:0 }}</strong>
+        </div>
+        <span class="wa-kpi-ico is-green"><i class="bi bi-check2-all"></i></span>
+      </div>
+      <div class="wa-kpi">
+        <div>
+          <span class="wa-kpi-label">Pending Manual</span>
+          <strong class="wa-kpi-val" style="color:#b45309;">{{ stats.pending|default:0 }}</strong>
+        </div>
+        <span class="wa-kpi-ico is-amber"><i class="bi bi-hourglass-split"></i></span>
+      </div>
+      <div class="wa-kpi">
+        <div>
+          <span class="wa-kpi-label">Failed / Retry</span>
+          <strong class="wa-kpi-val" style="color:#be123c;">{{ stats.failed|default:0 }}</strong>
+        </div>
+        <span class="wa-kpi-ico is-rose"><i class="bi bi-exclamation-circle"></i></span>
+      </div>
+    </section>
+
+    <section class="wa-grid-2">
+      <!-- Left: Dedicated Per-Institute WhatsApp QR Login -->
+      <div class="wa-card wa-card-fill">
+        <div class="wa-card-head">
+          <div class="wa-head-group">
+            <span class="wa-head-ico"><i class="bi bi-phone"></i></span>
+            <div>
+              <h2 class="wa-card-title">Institute WhatsApp Login</h2>
+              <p class="wa-card-sub">Session <span class="wa-session-chip">{{ session.session_key }}</span></p>
+            </div>
+          </div>
+          <span id="waStatusBadge" class="wa-badge {% if session.status == 'CONNECTED' %}is-green{% elif session.status == 'QR_PENDING' or session.status == 'CONNECTING' %}is-amber{% elif session.status == 'ERROR' %}is-red{% else %}is-slate{% endif %}">
+            <span class="wa-dot"></span>
+            <span id="waStatusText">{{ session.get_status_display }}</span>
+          </span>
+        </div>
+
+        <div id="waConnectedPanel" class="wa-device-card {% if session.status != 'CONNECTED' %}d-none{% endif %}">
+          <div class="wa-device-top">
+            <div class="wa-device-identity">
+              <span class="wa-device-avatar"><i class="bi bi-whatsapp"></i></span>
+              <div style="min-width:0;">
+                <div class="wa-device-label">Linked WhatsApp Account</div>
+                <div class="wa-device-phone" id="waConnPhone">{% if session.connected_phone %}+{{ session.connected_phone }}{% else %}-{% endif %}</div>
+                <div class="wa-device-name text-truncate" id="waConnName">{{ session.connected_name|default:"Active institute session" }}</div>
+              </div>
+            </div>
+            <span class="wa-live-pill"><span class="wa-live-dot"></span> Online</span>
+          </div>
+          <div class="wa-device-meta">
+            <div class="wa-meta-item">
+              <span class="wa-meta-label">Connection</span>
+              <span class="wa-meta-val text-success"><i class="bi bi-shield-check me-1"></i>Ready to send</span>
+            </div>
+            <div class="wa-meta-item">
+              <span class="wa-meta-label">Country Code</span>
+              <span class="wa-meta-val">+{{ session.default_country_code|default:"91" }}</span>
+            </div>
+            <div class="wa-meta-item">
+              <span class="wa-meta-label">Connected Since</span>
+              <span class="wa-meta-val" id="waConnSince">{% if session.last_connected_at %}{{ session.last_connected_at|date:"d M Y, H:i" }}{% else %}Active{% endif %}</span>
+            </div>
+            <div class="wa-meta-item">
+              <span class="wa-meta-label">Last Synced</span>
+              <span class="wa-meta-val" id="waLastChecked">{% if session.last_checked_at %}{{ session.last_checked_at|date:"d M Y, H:i" }}{% else %}Just now{% endif %}</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="waQrContainer" class="wa-qr-box {% if not session.last_qr_data or session.status == 'CONNECTED' %}d-none{% endif %}">
+          <div class="fw-bold small text-success-emphasis mb-2">Open WhatsApp → Linked Devices → Link a Device</div>
+          <img id="waQrImage" src="{{ session.last_qr_data }}" alt="Scan WhatsApp QR Code">
+          <div class="small text-muted mt-2">Refreshing live status automatically every 4 seconds...</div>
+        </div>
+
+        <div id="waErrorBox" class="alert alert-danger rounded-3 py-2 px-3 small mb-0 {% if not session.last_error %}d-none{% endif %}">{{ session.last_error }}</div>
+
+        {% if can_manage %}
+        <div class="wa-btn-row">
+          <form method="post" action="{% url 'whatsapp_bridge:session_connect' %}" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="wa-btn is-primary">
+              <i class="bi bi-qr-code"></i>
+              <span>{% if session.status == 'CONNECTED' %}Reconnect{% else %}Start / Generate QR{% endif %}</span>
+            </button>
+          </form>
+          <button type="button" id="waRefreshBtn" class="wa-btn">
+            <i class="bi bi-arrow-clockwise"></i>
+            <span>Refresh Status</span>
+          </button>
+          <form method="post" action="{% url 'whatsapp_bridge:session_disconnect' %}" class="m-0" onsubmit="return confirm('Disconnect WhatsApp login for this institute only?');">
+            {% csrf_token %}
+            <button type="submit" class="wa-btn is-danger">
+              <i class="bi bi-box-arrow-right"></i>
+              <span>Disconnect</span>
+            </button>
+          </form>
+        </div>
+        {% endif %}
+
+        <div id="waConnectedInsights" class="wa-conn-insights {% if session.status != 'CONNECTED' %}d-none{% endif %}">
+          <div class="wa-insights-head">
+            <span><i class="bi bi-activity text-success me-1"></i>Today's Delivery Overview</span>
+            <a href="{% url 'whatsapp_bridge:message_logs' %}">Open Queue <i class="bi bi-arrow-right"></i></a>
+          </div>
+          <div class="wa-mini-stats">
+            <div class="wa-mini-stat">
+              <span class="wa-mini-val" style="color:#059669;">{{ today_stats.sent|default:0 }}</span>
+              <span class="wa-mini-lbl">Sent Today</span>
+            </div>
+            <div class="wa-mini-stat">
+              <span class="wa-mini-val" style="color:#b45309;">{{ today_stats.pending|default:0 }}</span>
+              <span class="wa-mini-lbl">Queued</span>
+            </div>
+            <div class="wa-mini-stat">
+              <span class="wa-mini-val" style="color:#be123c;">{{ today_stats.failed|default:0 }}</span>
+              <span class="wa-mini-lbl">Failed Today</span>
+            </div>
+          </div>
+          <div class="wa-mode-chips">
+            <span class="wa-mode-chip {% if session.send_mode_admission == 'AUTO' %}is-auto{% elif session.send_mode_admission == 'MANUAL' %}is-manual{% endif %}">
+              <i class="bi bi-person-plus"></i> Admission: <strong>{{ session.get_send_mode_admission_display|cut:" (Queue for Approval)" }}</strong>
+            </span>
+            <span class="wa-mode-chip {% if session.send_mode_fee_received == 'AUTO' %}is-auto{% elif session.send_mode_fee_received == 'MANUAL' %}is-manual{% endif %}">
+              <i class="bi bi-receipt"></i> Fee Receipt: <strong>{{ session.get_send_mode_fee_received_display|cut:" (Queue for Approval)" }}</strong>
+            </span>
+            <span class="wa-mode-chip {% if session.send_mode_birthday == 'AUTO' %}is-auto{% elif session.send_mode_birthday == 'MANUAL' %}is-manual{% endif %}">
+              <i class="bi bi-gift"></i> Birthdays: <strong>{% if session.send_mode_birthday == 'AUTO' %}Auto · {{ session.birthday_send_time|time:"H:i" }}{% else %}{{ session.get_send_mode_birthday_display|cut:" (Queue for Approval)" }}{% endif %}</strong>
+            </span>
+          </div>
+          {% if next_scheduled %}
+            <div class="wa-device-tip">
+              <i class="bi bi-clock-history"></i>
+              <span>Next scheduled message goes out around <strong>{{ next_scheduled|date:"d M, H:i" }}</strong>.</span>
+            </div>
+          {% else %}
+            <div class="wa-device-tip">
+              <i class="bi bi-check2-circle"></i>
+              <span>Keep the linked phone connected to the internet occasionally to maintain an active session.</span>
+            </div>
+          {% endif %}
+        </div>
+
+        {% if can_send %}
+        <form method="post" action="{% url 'whatsapp_bridge:send_test_message' %}" class="wa-test-box">
+          {% csrf_token %}
+          <div class="wa-test-title"><i class="bi bi-send-check text-success"></i> Send Test Message</div>
+          <div class="wa-input-row">
+            <div class="wa-phone-group">
+              <span class="wa-phone-prefix">+{{ session.default_country_code|default:"91" }}</span>
+              <input type="text" name="test_phone" inputmode="numeric" placeholder="Enter 10-digit WhatsApp number" required>
+            </div>
+            <button type="submit" class="wa-btn is-soft-green">
+              <i class="bi bi-send"></i>
+              <span>Send Test</span>
+            </button>
+          </div>
+          <input type="text" name="test_message" class="form-control" placeholder="Optional custom test message...">
+        </form>
+        {% endif %}
+      </div>
+
+      <!-- Right: Auto / Manual Settings -->
+      <div class="wa-card wa-card-fill">
+        <div class="wa-card-head">
+          <div class="wa-head-group">
+            <span class="wa-head-ico is-indigo"><i class="bi bi-sliders"></i></span>
+            <div>
+              <h2 class="wa-card-title">Automation &amp; Delivery Settings</h2>
+              <p class="wa-card-sub">Control automatic vs manual sending for Student Admission and Fee Receipts.</p>
+            </div>
+          </div>
+        </div>
+
+        <form method="post" class="d-flex flex-column gap-3 flex-grow-1">
+          {% csrf_token %}
+          <div class="wa-enable-card {% if session.is_enabled %}is-on{% endif %}" id="waEnableCard">
+            <div>
+              <label class="fw-bold small d-block mb-0 text-dark" for="{{ form.is_enabled.id_for_label }}">{{ form.is_enabled.label }}</label>
+              <small class="text-muted">Turn off to pause all outgoing WhatsApp triggers for this school.</small>
+            </div>
+            <div class="form-check form-switch m-0">{{ form.is_enabled }}</div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="wa-field-label" for="{{ form.send_mode_admission.id_for_label }}">Student Admission Mode</label>
+              {{ form.send_mode_admission }}
+              <span class="wa-field-help">Triggered right after new student admission.</span>
+            </div>
+            <div class="col-md-6">
+              <label class="wa-field-label" for="{{ form.send_mode_fee_received.id_for_label }}">Fee Payment Received Mode</label>
+              {{ form.send_mode_fee_received }}
+              <span class="wa-field-help">Triggered right after fee receipt is saved.</span>
+            </div>
+            <div class="col-md-8">
+              <label class="wa-field-label" for="{{ form.recipient_priority.id_for_label }}">Default Parent Recipient</label>
+              {{ form.recipient_priority }}
+              <span class="wa-field-help">Used for automatic alerts &amp; quick send buttons.</span>
+            </div>
+            <div class="col-md-4">
+              <label class="wa-field-label" for="{{ form.default_country_code.id_for_label }}">Country Code</label>
+              {{ form.default_country_code }}
+              <span class="wa-field-help">Digits only (e.g. 91).</span>
+            </div>
+          </div>
+
+          <div class="wa-bday-panel">
+            <div class="wa-bday-head">
+              <span class="wa-bday-ico"><i class="bi bi-gift"></i></span>
+              <div style="min-width:0;">
+                <h3 class="wa-bday-title">Daily Birthday Wishes</h3>
+                <p class="wa-bday-sub">Queued automatically each morning with a built-in random 2–3 min spacing.</p>
+              </div>
+            </div>
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger py-2 px-3 small rounded-3 mb-0">{{ form.non_field_errors|join:", " }}</div>
+            {% endif %}
+            <div class="row g-2">
+              <div class="col-sm-5">
+                <label class="wa-field-label" for="{{ form.send_mode_birthday.id_for_label }}">Birthday Wish Mode</label>
+                {{ form.send_mode_birthday }}
+                {% if form.send_mode_birthday.errors %}<div class="text-danger small mt-1">{{ form.send_mode_birthday.errors|join:", " }}</div>{% endif %}
+              </div>
+              <div class="col-6 col-sm-4">
+                <label class="wa-field-label" for="{{ form.birthday_send_time.id_for_label }}">Start Time (IST)</label>
+                {{ form.birthday_send_time }}
+                {% if form.birthday_send_time.errors %}<div class="text-danger small mt-1">{{ form.birthday_send_time.errors|join:", " }}</div>{% endif %}
+              </div>
+              <div class="col-6 col-sm-3">
+                <label class="wa-field-label" for="{{ form.birthday_daily_cap.id_for_label }}">Daily Cap</label>
+                {{ form.birthday_daily_cap }}
+                {% if form.birthday_daily_cap.errors %}<div class="text-danger small mt-1">{{ form.birthday_daily_cap.errors|join:", " }}</div>{% endif %}
+              </div>
+            </div>
+            <span class="wa-field-help mt-0">Wishes are automatically spaced 2–3 minutes apart at random, and active birthday templates rotate automatically.</span>
+          </div>
+
+          <div class="wa-form-footer">
+            <div class="small text-muted">
+              Active templates: <strong class="text-dark">{{ template_count }}</strong>
+              <span class="mx-1">·</span>
+              <a href="{% url 'whatsapp_bridge:template_list' %}" class="fw-bold text-decoration-none" style="color:#059669;">Manage Templates <i class="bi bi-arrow-right"></i></a>
+            </div>
+            {% if can_manage %}
+              <button type="submit" class="wa-btn is-primary px-4">
+                <i class="bi bi-check2-circle"></i>
+                <span>Save Settings</span>
+              </button>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="wa-card">
+      <div class="wa-card-head mb-2">
+        <div class="wa-head-group">
+          <span class="wa-head-ico is-slate"><i class="bi bi-clock-history"></i></span>
+          <div>
+            <h2 class="wa-card-title">Recent WhatsApp Activity</h2>
+            <p class="wa-card-sub">Latest admission, fee receipt, and manual messages.</p>
+          </div>
+        </div>
+        <a href="{% url 'whatsapp_bridge:message_logs' %}" class="wa-btn">
+          <span>View All Logs</span>
+          <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+      <div class="wa-table-wrap">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Time</th>
+              <th>Purpose</th>
+              <th>Recipient</th>
+              <th>Mode</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in recent_logs %}
+              <tr>
+                <td class="text-nowrap text-muted">{{ log.created_at|date:"d M Y, H:i" }}</td>
+                <td class="fw-semibold">{{ log.get_purpose_display }}</td>
+                <td><strong class="text-dark">{{ log.recipient_name|default:"-" }}</strong> <span class="text-muted">(+{{ log.recipient_phone }})</span></td>
+                <td><span class="wa-badge is-blue">{{ log.get_trigger_mode_display }}</span></td>
+                <td>
+                  <span class="wa-badge {% if log.status == 'SENT' %}is-green{% elif log.status == 'PENDING' %}is-amber{% elif log.status == 'FAILED' %}is-red{% else %}is-slate{% endif %}">
+                    {{ log.get_status_display }}
+                  </span>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-center text-muted py-4">No WhatsApp messages logged yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+(function () {
+  const statusUrl = "{% url 'whatsapp_bridge:session_status_api' %}";
+  const badge = document.getElementById("waStatusBadge");
+  const statusText = document.getElementById("waStatusText");
+  const qrContainer = document.getElementById("waQrContainer");
+  const qrImg = document.getElementById("waQrImage");
+  const connPanel = document.getElementById("waConnectedPanel");
+  const connInsights = document.getElementById("waConnectedInsights");
+  const connPhone = document.getElementById("waConnPhone");
+  const connName = document.getElementById("waConnName");
+  const connSince = document.getElementById("waConnSince");
+  const lastChecked = document.getElementById("waLastChecked");
+  const errBox = document.getElementById("waErrorBox");
+  const refreshBtn = document.getElementById("waRefreshBtn");
+  const enableToggle = document.getElementById("{{ form.is_enabled.id_for_label }}");
+  const enableCard = document.getElementById("waEnableCard");
+
+  if (enableToggle && enableCard) {
+    enableToggle.addEventListener("change", function () {
+      enableCard.classList.toggle("is-on", enableToggle.checked);
+    });
+  }
+
+  function applyState(data) {
+    statusText.textContent = data.status_display || data.status;
+    badge.className = "wa-badge " + (
+      data.status === "CONNECTED" ? "is-green" :
+      (data.status === "QR_PENDING" || data.status === "CONNECTING") ? "is-amber" :
+      data.status === "ERROR" ? "is-red" : "is-slate"
+    );
+    if (data.status === "CONNECTED") {
+      connPanel.classList.remove("d-none");
+      if (connInsights) connInsights.classList.remove("d-none");
+      connPhone.textContent = data.connected_phone ? ("+" + data.connected_phone) : "-";
+      if (connName) connName.textContent = data.connected_name || "Active institute session";
+      if (connSince && data.last_connected_at) connSince.textContent = data.last_connected_at;
+      if (lastChecked && data.last_checked_at) lastChecked.textContent = data.last_checked_at;
+      qrContainer.classList.add("d-none");
+    } else {
+      connPanel.classList.add("d-none");
+      if (connInsights) connInsights.classList.add("d-none");
+      if (data.qr) {
+        qrImg.src = data.qr;
+        qrContainer.classList.remove("d-none");
+      }
+    }
+    if (data.error) {
+      errBox.textContent = data.error;
+      errBox.classList.remove("d-none");
+    } else {
+      errBox.classList.add("d-none");
+    }
+  }
+
+  function poll() {
+    fetch(statusUrl, { credentials: "same-origin" })
+      .then((r) => r.ok ? r.json() : null)
+      .then((data) => { if (data) applyState(data); })
+      .catch(() => {});
+  }
+
+  if (refreshBtn) refreshBtn.addEventListener("click", poll);
+  if ("{{ session.status }}" === "QR_PENDING" || "{{ session.status }}" === "CONNECTING") {
+    setInterval(poll, 4000);
+  }
+})();
+</script>
+{% endblock content %}

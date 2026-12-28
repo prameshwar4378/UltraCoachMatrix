@@ -1,4 +1,5 @@
 {% extends "teacher_base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Teacher Exam Results{% endblock title %}
 
@@ -59,8 +60,11 @@
         <div class="filter-actions">
             <button class="result-button primary" type="submit"><i class="bi bi-funnel"></i> Apply Filters</button>
             <a class="result-button light" href="{% url 'teacher:results' %}"><i class="bi bi-arrow-counterclockwise"></i> Clear</a>
+            {% has_any_feature request.user "reports.results_export" "reports.export" as can_export_results %}
+            {% if can_export_results %}
             <a class="result-button excel" href="{% url 'teacher:results_export' %}{% if request.GET %}?{{ request.GET.urlencode }}&amp;{% else %}?{% endif %}format=excel"><i class="bi bi-file-earmark-excel"></i> Export Excel</a>
             <a class="result-button pdf" href="{% url 'teacher:results_export' %}{% if request.GET %}?{{ request.GET.urlencode }}&amp;{% else %}?{% endif %}format=pdf"><i class="bi bi-file-earmark-pdf"></i> Export PDF</a>
+            {% endif %}
         </div>
     </form>
 

@@ -1,4 +1,5 @@
 {% extends "teacher_base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Teacher Exams{% endblock title %}
 
@@ -344,6 +345,8 @@
             <p class="page-subtitle mb-0"><strong>Academic Year:</strong> {{ selected_academic_year.name|default:"-" }}</p>
         </div>
 
+        {% has_any_feature request.user "exams.exam_create" "exams.setup" as can_create_exam %}
+        {% if can_create_exam %}
         <a href="{% url 'teacher:exam_create' %}"
            data-url="{% url 'teacher:exam_create' %}"
            data-ucm-modal="true"
@@ -353,6 +356,7 @@
            onclick="return openExamWindow(this)">
             <i class="bi bi-plus-circle"></i> New Exam
         </a>
+        {% endif %}
     </div>
 
     <div class="stat-grid">
@@ -468,7 +472,11 @@
                             {% endif %}
                         </td>
                         <td class="text-end">
+                            {% has_any_feature request.user "exams.exam_edit" "exams.exam_update" "exams.setup" as can_edit_exam %}
+                            {% has_any_feature request.user "exams.question_view" "exams.question_create" "exams.question_edit" "exams.question_update" "exams.question_delete" "exams.exam_view" "exams.setup" as can_view_questions %}
+                            {% has_any_feature request.user "exams.submission_view" "exams.submission_edit" "exams.submission_update" "exams.submission_delete" "exams.setup" "exams.marks_entry" "exams.publish" as can_view_submissions %}
                             <div class="btn-group">
+                                {% if can_edit_exam %}
                                 <a href="{% url 'teacher:exam_update' exam.pk %}"
                                    data-url="{% url 'teacher:exam_update' exam.pk %}"
                                    data-ucm-modal="true"
@@ -479,12 +487,20 @@
                                    title="Edit">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
+                                {% endif %}
+                                {% if can_view_questions %}
                                 <a class="btn btn-sm btn-outline-primary action-btn" href="{% url 'teacher:exam_questions' exam.pk %}" title="Questions">
                                     <i class="bi bi-ui-checks-grid"></i>
                                 </a>
+                                {% endif %}
+                                {% if can_view_submissions %}
                                 <a class="btn btn-sm btn-outline-dark action-btn" href="{% url 'teacher:exam_submissions' exam.pk %}" title="Submissions">
                                     <i class="bi bi-people"></i>
                                 </a>
+                                {% endif %}
+                                {% if not can_edit_exam and not can_view_questions and not can_view_submissions %}
+                                <span class="badge bg-light text-muted border">View Only</span>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>

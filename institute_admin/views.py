@@ -459,7 +459,15 @@ def get_current_institute(request):
 def student_autocomplete(request):
     profile = getattr(request.user, "profile", None)
     has_directory_perm = user_has_features(
-        request.user, ("students.view", "students.manage", "fees.view", "fees.collect", "operations.notices_manage")
+        request.user,
+        (
+            "students.view",
+            "students.manage",
+            "students.promotion",
+            "fees.view",
+            "fees.collect",
+            "operations.notices_manage",
+        ),
     )
     is_teacher_scope = bool(profile and profile.role == UserProfile.Role.TEACHER) or user_is_teaching_faculty(request.user)
     if not profile or not profile.institute_id or (not has_directory_perm and not is_teacher_scope):
@@ -557,7 +565,21 @@ def student_quick_search(request):
     )
 
     can_view_dashboard = user_has_features(
-        request.user, ("students.view", "students.manage", "students.documents", "students.promotion")
+        request.user,
+        (
+            "students.view",
+            "students.create",
+            "students.edit",
+            "students.update",
+            "students.delete",
+            "students.manage",
+            "students.documents",
+            "students.documents_view",
+            "students.documents_create",
+            "students.documents_update",
+            "students.documents_delete",
+            "students.promotion",
+        ),
     )
     can_collect_fee = user_has_features(request.user, ("fees.collect",))
 
@@ -660,7 +682,14 @@ def institute_profile(request):
     )
 
 
-@feature_required("admin.settings", "academics.classes")
+@feature_required(
+    "admin.settings",
+    "academics.classes_view",
+    "academics.classes_create",
+    "academics.classes_update",
+    "academics.classes_delete",
+    "academics.classes",
+)
 def academic_session_settings(request):
     institute = get_current_institute(request)
     edit_id = request.GET.get("edit", "").strip()
@@ -676,7 +705,14 @@ def academic_session_settings(request):
         if action == "save":
             instance = None
             if session_id:
+                required_session_features = ("admin.settings", "academics.classes_update", "academics.classes")
+                if not user_has_features(request.user, required_session_features):
+                    return access_denied_response(request, required_session_features)
                 instance = get_object_or_404(AcademicYear, pk=session_id, institute=institute)
+            else:
+                required_session_features = ("admin.settings", "academics.classes_create", "academics.classes")
+                if not user_has_features(request.user, required_session_features):
+                    return access_denied_response(request, required_session_features)
             form = AcademicYearForm(request.POST, instance=instance, institute=institute)
             if form.is_valid():
                 academic_session = form.save(commit=False)
@@ -700,6 +736,9 @@ def academic_session_settings(request):
             return redirect("institute_admin:academic_session_settings")
 
         elif action == "toggle_active":
+            required_session_features = ("admin.settings", "academics.classes_update", "academics.classes")
+            if not user_has_features(request.user, required_session_features):
+                return access_denied_response(request, required_session_features)
             academic_session = get_object_or_404(AcademicYear, pk=session_id, institute=institute)
             academic_session.is_active = not academic_session.is_active
             academic_session.save(update_fields=["is_active"])
@@ -711,6 +750,9 @@ def academic_session_settings(request):
             return redirect("institute_admin:academic_session_settings")
 
         elif action == "delete":
+            required_session_features = ("admin.settings", "academics.classes_delete", "academics.classes")
+            if not user_has_features(request.user, required_session_features):
+                return access_denied_response(request, required_session_features)
             academic_session = get_object_or_404(AcademicYear, pk=session_id, institute=institute)
             session_name = academic_session.name
             try:
@@ -1117,7 +1159,7 @@ def get_lead_export_value(lead, field):
     return ""
 
 
-@feature_required("operations.front_office_view", "operations.front_office_manage")
+@feature_required("operations.front_office_view", "operations.front_office_create", "operations.front_office_edit", "operations.front_office_update", "operations.front_office_delete", "operations.front_office_export", "operations.front_office_manage")
 def lead_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1170,7 +1212,7 @@ def lead_list(request):
     )
 
 
-@feature_required("operations.front_office_view", "operations.front_office_manage")
+@feature_required("operations.front_office_export", "operations.front_office_view", "operations.front_office_manage")
 def lead_export(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1213,7 +1255,7 @@ def lead_export(request):
     return response
 
 
-@feature_required("operations.front_office_manage")
+@feature_required("operations.front_office_create", "operations.front_office_manage")
 def lead_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1246,7 +1288,7 @@ def lead_create(request):
     )
 
 
-@feature_required("operations.front_office_manage")
+@feature_required("operations.front_office_edit", "operations.front_office_update", "operations.front_office_manage")
 def lead_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1285,7 +1327,7 @@ def lead_update(request, pk):
     )
 
 
-@feature_required("operations.front_office_manage")
+@feature_required("operations.front_office_delete", "operations.front_office_manage")
 @require_POST
 def lead_delete(request, pk):
     institute = get_current_institute(request)
@@ -1413,7 +1455,7 @@ def filter_payments_for_academic_year(queryset, academic_year):
     return queryset.filter(invoice__academic_session__academic_year=academic_year)
 
 
-@feature_required("fees.view", "fees.collect")
+@feature_required("fees.expense_view", "fees.expense_create", "fees.expense_edit", "fees.expense_delete", "fees.view", "fees.collect")
 def expense_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1474,7 +1516,7 @@ def expense_list(request):
     )
 
 
-@feature_required("fees.view", "fees.cancel_refund")
+@feature_required("fees.expense_view", "fees.expense_delete", "fees.view", "fees.cancel_refund")
 def expense_bin_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1511,12 +1553,12 @@ def expense_bin_list(request):
             "pagination_query": pagination_query,
             "pagination_label": "deleted expenses",
             "search_query": search_query,
-            "can_delete_bin_records": bool(user_has_features(request.user, ("fees.cancel_refund",))),
+            "can_delete_bin_records": bool(user_has_features(request.user, ("fees.expense_delete", "fees.cancel_refund"))),
         },
     )
 
 
-@feature_required("fees.view", "fees.collect")
+@feature_required("fees.expense_view", "reports.export", "fees.view", "fees.collect")
 def expense_export(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1559,7 +1601,7 @@ def expense_export(request):
     return response
 
 
-@feature_required("fees.collect")
+@feature_required("fees.expense_create", "fees.collect")
 def expense_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1590,7 +1632,7 @@ def expense_create(request):
     )
 
 
-@feature_required("fees.collect")
+@feature_required("fees.expense_edit", "fees.collect")
 def expense_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -1636,7 +1678,7 @@ def expense_update(request, pk):
     )
 
 
-@feature_required("fees.cancel_refund")
+@feature_required("fees.expense_delete", "fees.cancel_refund")
 @require_POST
 def expense_delete(request, pk):
     institute = get_current_institute(request)
@@ -1657,7 +1699,7 @@ def expense_delete(request, pk):
     return redirect("institute_admin:expense_list")
 
 
-@feature_required("fees.cancel_refund")
+@feature_required("fees.expense_delete", "fees.cancel_refund")
 @require_POST
 def expense_bin_delete(request, pk):
     institute = get_current_institute(request)
@@ -1672,7 +1714,7 @@ def expense_bin_delete(request, pk):
     return redirect("institute_admin:expense_bin_list")
 
 
-@feature_required("fees.cancel_refund")
+@feature_required("fees.expense_edit", "fees.expense_delete", "fees.cancel_refund")
 @require_POST
 def expense_document_delete(request, pk):
     institute = get_current_institute(request)
@@ -2136,6 +2178,16 @@ def export_finance_report_excel(report, institute):
     return response
 
 
+def _report_export_denied_response(request):
+    if user_has_features(request.user, ("reports.export",)):
+        return None
+    return access_denied_response(
+        request,
+        ("reports.export",),
+        message="You do not have permission to export reports.",
+    )
+
+
 @feature_required("reports.view")
 def profit_loss_report(request):
     institute = get_current_institute(request)
@@ -2143,8 +2195,13 @@ def profit_loss_report(request):
         messages.error(request, "Select an institute before opening reports.")
         return redirect("school_dashboard")
 
+    export_format = (request.GET.get("export") or "").strip().lower()
+    if export_format in {"excel", "xlsx"}:
+        if denied := _report_export_denied_response(request):
+            return denied
+
     report = build_profit_loss_report(request, institute)
-    if (request.GET.get("export") or "").strip().lower() in {"excel", "xlsx"}:
+    if export_format in {"excel", "xlsx"}:
         return export_finance_report_excel(report, institute)
 
     record_generated_report(
@@ -2167,6 +2224,7 @@ def profit_loss_report(request):
         "batches": batches.order_by("name"),
         "academic_years": AcademicYear.objects.filter(institute=institute).order_by("-start_date", "-pk"),
         "current_institute": institute,
+        "can_export_reports": user_has_features(request.user, ("reports.export",)),
         "month_options": [
             (1, "January"),
             (2, "February"),
@@ -3367,16 +3425,28 @@ def fee_collection_report(request):
         messages.error(request, "Select an institute before opening reports.")
         return redirect("school_dashboard")
 
+    export_format = (request.GET.get("export") or "").strip().lower()
+    if export_format in {
+        "all_batch_details",
+        "student_detail",
+        "student_ledger",
+        "collections",
+        "excel",
+        "xlsx",
+    }:
+        if denied := _report_export_denied_response(request):
+            return denied
+
     report = build_fee_collection_report(request, institute)
-    if (request.GET.get("export") or "").strip().lower() == "all_batch_details":
+    if export_format == "all_batch_details":
         return export_all_batch_fee_details_excel(report, institute)
-    if (request.GET.get("export") or "").strip().lower() == "student_detail":
+    if export_format == "student_detail":
         return export_fee_student_detail_excel(report, institute)
-    if (request.GET.get("export") or "").strip().lower() == "student_ledger":
+    if export_format == "student_ledger":
         return export_fee_student_ledger_excel(report, institute)
-    if (request.GET.get("export") or "").strip().lower() == "collections":
+    if export_format == "collections":
         return export_fee_collections_excel(report, institute)
-    if (request.GET.get("export") or "").strip().lower() in {"excel", "xlsx"}:
+    if export_format in {"excel", "xlsx"}:
         return export_fee_report_excel(report, institute)
 
     record_generated_report(
@@ -3413,6 +3483,7 @@ def fee_collection_report(request):
             ("PENDING", "Pending only"),
         ],
         "current_institute": institute,
+        "can_export_reports": user_has_features(request.user, ("reports.export",)),
         "month_options": [
             (1, "January"),
             (2, "February"),
@@ -4394,6 +4465,10 @@ def student_admission_report(request):
         return redirect("school_dashboard")
 
     export_format = (request.GET.get("export") or "").strip().lower()
+    if export_format in {"csv", "excel", "xlsx"}:
+        if denied := _report_export_denied_response(request):
+            return denied
+
     report = build_student_admission_report(
         request,
         institute,
@@ -4417,6 +4492,7 @@ def student_admission_report(request):
     context = {
         **report,
         "current_institute": institute,
+        "can_export_reports": user_has_features(request.user, ("reports.export",)),
         "academic_years": academic_years,
         "courses": courses,
         "batches": batches,
@@ -4977,8 +5053,13 @@ def inactive_students_report(request):
     if not institute:
         messages.error(request, "Select an institute before opening reports.")
         return redirect("school_dashboard")
-    report = build_inactive_students_report(request, institute)
+
     export_format = (request.GET.get("export") or "").strip().lower()
+    if export_format in {"csv", "excel", "xlsx"}:
+        if denied := _report_export_denied_response(request):
+            return denied
+
+    report = build_inactive_students_report(request, institute)
     if export_format == "csv":
         return export_inactive_students_csv(report, institute)
     if export_format in {"excel", "xlsx"}:
@@ -4997,6 +5078,7 @@ def inactive_students_report(request):
     context = {
         **report,
         "current_institute": institute,
+        "can_export_reports": user_has_features(request.user, ("reports.export",)),
         "academic_years": academic_years,
         "courses": courses,
         "batches": batches,
@@ -5079,7 +5161,7 @@ def get_visitor_export_value(visitor, field, request=None):
     return ""
 
 
-@feature_required("operations.front_office_view", "operations.front_office_manage")
+@feature_required("operations.front_office_view", "operations.front_office_create", "operations.front_office_edit", "operations.front_office_update", "operations.front_office_delete", "operations.front_office_export", "operations.front_office_manage")
 def visitor_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5118,7 +5200,7 @@ def visitor_list(request):
     )
 
 
-@feature_required("operations.front_office_view", "operations.front_office_manage")
+@feature_required("operations.front_office_export", "operations.front_office_view", "operations.front_office_manage")
 def visitor_export(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5163,7 +5245,7 @@ def visitor_export(request):
     return response
 
 
-@feature_required("operations.front_office_manage")
+@feature_required("operations.front_office_create", "operations.front_office_manage")
 def visitor_create(request):
     institute = get_current_institute(request)
 
@@ -5196,7 +5278,7 @@ def visitor_create(request):
     )
 
 
-@feature_required("operations.front_office_manage")
+@feature_required("operations.front_office_edit", "operations.front_office_update", "operations.front_office_manage")
 def visitor_update(request, pk):
     institute = get_current_institute(request)
     visitor = get_object_or_404(Visitor, pk=pk, institute=institute)
@@ -5226,7 +5308,7 @@ def visitor_update(request, pk):
     )
 
 
-@feature_required("operations.front_office_manage")
+@feature_required("operations.front_office_delete", "operations.front_office_manage")
 @require_POST
 def visitor_delete(request, pk):
     institute = get_current_institute(request)
@@ -5236,7 +5318,7 @@ def visitor_delete(request, pk):
     return redirect("institute_admin:visitor_list")
 
 
-@feature_required("operations.front_office_manage")
+@feature_required("operations.front_office_update", "operations.front_office_create", "operations.front_office_manage")
 @require_POST
 def lead_convert(request, pk):
     institute = get_current_institute(request)
@@ -5783,6 +5865,13 @@ def dashboard(request):
     academic_year = get_current_academic_year(request, institute)
     today = timezone.localdate()
 
+    # Dedicated classroom-focused dashboard for Teacher-role users (zero finance clutter).
+    if user_is_teaching_faculty(request.user) and not user_is_full_admin(request.user):
+        from .teacher_dashboard_service import build_teacher_role_dashboard_context
+
+        context = build_teacher_role_dashboard_context(request, institute, academic_year, today)
+        return render(request, "institute_admin/teacher_dashboard.html", context)
+
     summary = get_dashboard_summary(institute.pk, academic_year.pk)
     if summary is None:
         summary = build_dashboard_summary(institute, academic_year, today)
@@ -5836,7 +5925,7 @@ def dashboard(request):
     return render(request, "institute_admin/dashboard.html", context)
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_view", "academics.classes_create", "academics.classes_update", "academics.classes_delete", "academics.classes")
 def course_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5882,7 +5971,7 @@ def course_list(request):
     return render(request, "institute_admin/course_list.html", context)
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_create", "academics.classes")
 def course_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5915,7 +6004,7 @@ def course_create(request):
 
 
 @require_POST
-@feature_required("academics.classes")
+@feature_required("academics.classes_create", "academics.classes")
 def course_bulk_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -5987,7 +6076,7 @@ def course_bulk_create(request):
     return redirect("institute_admin:course_list")
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_update", "academics.classes")
 def course_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6017,7 +6106,7 @@ def course_update(request, pk):
     )
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_delete", "academics.classes")
 def course_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6036,7 +6125,7 @@ def course_delete(request, pk):
     return redirect("institute_admin:course_list")
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_view", "academics.classes_create", "academics.classes_update", "academics.classes_delete", "academics.classes")
 def subject_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6072,7 +6161,7 @@ def subject_list(request):
     return render(request, "institute_admin/subject_list.html", context)
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_create", "academics.classes")
 def subject_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6104,7 +6193,7 @@ def subject_create(request):
     )
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_update", "academics.classes")
 def subject_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6134,7 +6223,7 @@ def subject_update(request, pk):
     )
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_delete", "academics.classes")
 def subject_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6271,7 +6360,7 @@ def fee_category_delete(request, pk):
     return redirect("institute_admin:fee_category_list")
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_view", "academics.classes_create", "academics.classes_update", "academics.classes_delete", "academics.classes")
 def batch_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6445,7 +6534,7 @@ def _build_batch_copy_preview(source_batches, target_courses_by_name, existing_t
     return rows, stats
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_create", "academics.classes")
 def batch_copy_from_session(request):
     institute = get_current_institute(request)
     target_year = get_current_academic_year(request, institute)
@@ -6612,7 +6701,7 @@ def batch_copy_from_session(request):
     )
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_create", "academics.classes")
 def batch_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6644,12 +6733,12 @@ def batch_create(request):
             "title": "Create Division",
             "subtitle": "Add a division for a class and assign teachers.",
             "button_text": "Save Division",
-            "show_timetable_builder": user_has_features(request.user, ("academics.timetable",)),
+            "show_timetable_builder": user_has_features(request.user, ("academics.timetable", "academics.timetable_update")),
         },
     )
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_update", "academics.classes")
 def batch_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6681,12 +6770,12 @@ def batch_update(request, pk):
             "title": "Edit Division",
             "subtitle": "Update division details, timing, timetable and assigned teachers.",
             "button_text": "Update Division",
-            "show_timetable_builder": user_has_features(request.user, ("academics.timetable",)),
+            "show_timetable_builder": user_has_features(request.user, ("academics.timetable", "academics.timetable_update")),
         },
     )
 
 
-@feature_required("academics.classes")
+@feature_required("academics.classes_delete", "academics.classes")
 def batch_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6705,7 +6794,7 @@ def batch_delete(request, pk):
     return redirect("institute_admin:batch_list")
 
 
-@feature_required("admin.users", "admin.roles", "admin.audit_logs")
+@feature_required("admin.users_view", "admin.users_create", "admin.users_edit", "admin.users_update", "admin.users_delete", "admin.roles_view", "admin.roles_create", "admin.roles_edit", "admin.roles_delete", "admin.users", "admin.roles", "admin.audit_logs")
 def user_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -6762,7 +6851,7 @@ def user_list(request):
     return render(request, "institute_admin/user_list.html", context)
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_create", "admin.users")
 def user_create(request):
     institute = get_current_institute(request)
     if not institute:
@@ -6802,7 +6891,7 @@ def user_create(request):
     )
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_edit", "admin.users_update", "admin.users")
 def user_update(request, pk):
     institute = get_current_institute(request)
     queryset = UserProfile.objects.select_related("user").exclude(role=UserProfile.Role.SUPER_ADMIN)
@@ -6831,7 +6920,7 @@ def user_update(request, pk):
     )
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_delete", "admin.users")
 def user_delete(request, pk):
     institute = get_current_institute(request)
     queryset = UserProfile.objects.select_related("user").exclude(role=UserProfile.Role.SUPER_ADMIN)
@@ -7067,7 +7156,7 @@ def get_student_list_financial_totals(sessions):
     }
 
 
-@feature_required("students.view", "students.manage", "students.documents", "students.promotion")
+@feature_required("students.view", "students.create", "students.edit", "students.update", "students.delete", "students.manage", "students.documents", "students.documents_view", "students.documents_create", "students.promotion")
 def student_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -8285,7 +8374,7 @@ def validate_student_import_file(upload, institute, academic_year=None):
     }
 
 
-@feature_required("students.manage")
+@feature_required("students.create", "students.manage")
 def student_import_template(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -8548,7 +8637,7 @@ def build_student_export_pdf(
     return build_pdf_document(pages, width=width, height=height)
 
 
-@feature_required("students.view", "students.manage", "reports.view")
+@feature_required("students.view", "students.create", "students.edit", "students.update", "students.delete", "students.manage", "reports.view", "students.export")
 def student_export(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -8684,7 +8773,7 @@ def student_export(request):
     return response
 
 
-@feature_required("students.manage")
+@feature_required("students.create", "students.manage")
 def student_bulk_import_validate(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -8700,7 +8789,7 @@ def student_bulk_import_validate(request):
     return JsonResponse(result)
 
 
-@feature_required("students.manage")
+@feature_required("students.create", "students.manage")
 def student_bulk_import(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -8964,7 +9053,7 @@ def student_bulk_import(request):
     return redirect("institute_admin:student_list")
 
 
-@feature_required("students.view", "students.manage", "students.documents", "students.promotion")
+@feature_required("students.view", "students.create", "students.edit", "students.update", "students.delete", "students.manage", "students.documents", "students.documents_view", "students.promotion")
 def student_dashboard(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -9240,7 +9329,7 @@ def student_dashboard(request, pk):
     documents = list(student.documents.all())
     document_rows = build_student_document_rows(documents)
     can_view_health = user_has_features(
-        request.user, ("students.health_view", "students.health_manage")
+        request.user, ("students.health_view", "students.health_create", "students.health_edit", "students.health_update", "students.health_delete", "students.health_export", "students.health_manage")
     )
     if can_view_health:
         from student_parent.health_service import (
@@ -9475,7 +9564,7 @@ def build_student_document_rows(documents):
     return document_rows
 
 
-@feature_required("students.view", "students.manage")
+@feature_required("students.view", "students.documents_view", "students.documents", "students.manage")
 def student_admission_form(request, pk):
     student_session = get_current_session_or_404(request, pk, prefetch_documents=True)
     student = student_session.student
@@ -9503,7 +9592,7 @@ def student_admission_form(request, pk):
     )
 
 
-@feature_required("students.documents")
+@feature_required("students.documents_create", "students.documents")
 def student_tc_generate(request, pk):
     student_session = get_current_session_or_404(request, pk)
     student = student_session.student
@@ -9549,7 +9638,7 @@ def student_tc_generate(request, pk):
     )
 
 
-@feature_required("students.documents")
+@feature_required("students.documents_view", "students.documents")
 def student_tc_print(request, pk):
     institute = get_current_institute(request)
     queryset = StudentTransferCertificate.objects.select_related(
@@ -9580,7 +9669,7 @@ def student_tc_print(request, pk):
 
 
 @require_POST
-@feature_required("students.documents")
+@feature_required("students.documents_update", "students.documents_delete", "students.documents")
 def student_tc_cancel(request, pk):
     institute = get_current_institute(request)
     queryset = StudentTransferCertificate.objects.select_related("student", "institute")
@@ -9600,7 +9689,7 @@ def student_tc_cancel(request, pk):
     return redirect("institute_admin:student_dashboard", pk=tc_record.student_id)
 
 
-@feature_required("students.documents")
+@feature_required("students.documents_create", "students.documents")
 def student_bonafide_update(request, pk):
     student_session = get_current_session_or_404(request, pk)
     student = student_session.student
@@ -9638,7 +9727,7 @@ def student_bonafide_update(request, pk):
     )
 
 
-@feature_required("students.documents")
+@feature_required("students.documents_view", "students.documents")
 def student_bonafide_print(request, pk):
     institute = get_current_institute(request)
     queryset = StudentBonafideCertificate.objects.select_related(
@@ -9683,7 +9772,7 @@ def student_bonafide_print(request, pk):
 
 
 @require_POST
-@feature_required("students.documents")
+@feature_required("students.documents_update", "students.documents_delete", "students.documents")
 def student_bonafide_cancel(request, pk):
     institute = get_current_institute(request)
     queryset = StudentBonafideCertificate.objects.select_related("student", "institute")
@@ -9703,7 +9792,7 @@ def student_bonafide_cancel(request, pk):
     return redirect("institute_admin:student_dashboard", pk=bonafide_record.student_id)
 
 
-@feature_required("students.documents")
+@feature_required("students.documents_update", "students.documents")
 def student_id_card_update(request, pk):
     student = get_current_session_student_or_404(request, pk)
     _require_school_institute(student.institute)
@@ -9888,6 +9977,11 @@ def student_receive_fee(request, pk):
                     )
                     refresh_invoice_status(invoice)
                     transaction.on_commit(lambda payment_id=payment.pk: enqueue_fee_paid_notification(payment_id))
+                    transaction.on_commit(
+                        lambda payment_id=payment.pk: __import__(
+                            "whatsapp_bridge.services", fromlist=["handle_payment_received_whatsapp"]
+                        ).handle_payment_received_whatsapp(payment_id)
+                    )
                     on_commit_email(send_payment_confirmation, payment.pk)
                     messages.success(request, "Fee payment received successfully.")
                     receipt_url = reverse("institute_admin:payment_receipt", args=[payment.pk])
@@ -10091,7 +10185,7 @@ def payment_void(request, pk):
     )
 
 
-@feature_required("students.manage")
+@feature_required("students.create", "students.manage")
 def student_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10106,6 +10200,11 @@ def student_create(request):
             student = form.save()
             temporary_password = form.cleaned_data.get("password") or "Student@123"
             on_commit_email(send_student_welcome, student.pk, temporary_password)
+            transaction.on_commit(
+                lambda student_id=student.pk: __import__(
+                    "whatsapp_bridge.services", fromlist=["handle_student_admission_whatsapp"]
+                ).handle_student_admission_whatsapp(student_id)
+            )
             messages.success(request, "Student created successfully.")
             return close_popup_response()
     else:
@@ -10127,7 +10226,7 @@ def student_create(request):
 
 
 @require_POST
-@feature_required("students.manage")
+@feature_required("students.create", "students.manage")
 def student_dummy_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10386,7 +10485,7 @@ def student_dummy_create(request):
     return redirect("institute_admin:student_list")
 
 
-@feature_required("students.manage")
+@feature_required("students.edit", "students.update", "students.manage")
 def student_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10423,7 +10522,7 @@ def student_update(request, pk):
     )
 
 
-@feature_required("students.manage")
+@feature_required("students.edit", "students.update", "students.manage")
 def student_basic_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10451,7 +10550,7 @@ def student_basic_update(request, pk):
     )
 
 
-@feature_required("students.manage")
+@feature_required("students.edit", "students.update", "students.manage")
 def student_education_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10484,7 +10583,7 @@ def student_education_update(request, pk):
     )
 
 
-@feature_required("students.manage")
+@feature_required("students.edit", "students.update", "students.manage")
 def student_guardian_update(request, pk):
     student = get_current_session_student_or_404(request, pk)
 
@@ -10510,7 +10609,7 @@ def student_guardian_update(request, pk):
     )
 
 
-@feature_required("students.documents")
+@feature_required("students.documents_create", "students.documents")
 def student_document_upload(request, pk):
     student = get_current_session_student_or_404(request, pk)
     initial = {}
@@ -10543,7 +10642,7 @@ def student_document_upload(request, pk):
     )
 
 
-@feature_required("students.documents")
+@feature_required("students.documents_delete", "students.documents")
 def student_document_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10564,7 +10663,7 @@ def student_document_delete(request, pk):
     return redirect("institute_admin:student_dashboard", pk=student.pk)
 
 
-@feature_required("students.manage")
+@feature_required("students.delete", "students.manage")
 def student_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10604,7 +10703,7 @@ def student_delete(request, pk):
     return redirect("institute_admin:student_list")
 
 
-@feature_required("students.manage")
+@feature_required("students.delete", "students.manage")
 def student_delete_details(request, pk):
     institute = get_current_institute(request)
     current_session_id = request.GET.get("current_session_id", "").strip()
@@ -10700,7 +10799,7 @@ def student_delete_details(request, pk):
     return JsonResponse(payload)
 
 
-@feature_required("students.view", "students.manage")
+@feature_required("students.view", "students.create", "students.edit", "students.update", "students.delete", "students.manage")
 def enrollment_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10799,7 +10898,7 @@ def enrollment_list(request):
     return render(request, "institute_admin/enrollment_list.html", context)
 
 
-@feature_required("students.manage")
+@feature_required("students.create", "students.update", "students.manage")
 def enrollment_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10842,7 +10941,7 @@ def enrollment_create(request):
     )
 
 
-@feature_required("students.manage")
+@feature_required("students.update", "students.edit", "students.manage")
 def enrollment_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10898,7 +10997,7 @@ def enrollment_update(request, pk):
     )
 
 
-@feature_required("students.manage")
+@feature_required("students.delete", "students.manage")
 def enrollment_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -10940,7 +11039,7 @@ def enrollment_delete(request, pk):
     return redirect("institute_admin:enrollment_list")
 
 
-@feature_required("academics.homework")
+@feature_required("academics.homework_view", "academics.homework_create", "academics.homework_edit", "academics.homework_update", "academics.homework_delete", "academics.homework")
 def homework_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11013,7 +11112,7 @@ def homework_list(request):
     return render(request, "institute_admin/homework_list.html", context)
 
 
-@feature_required("academics.homework")
+@feature_required("academics.homework_create", "academics.homework")
 def homework_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11047,7 +11146,7 @@ def homework_create(request):
     )
 
 
-@feature_required("academics.homework")
+@feature_required("academics.homework_edit", "academics.homework_update", "academics.homework")
 def homework_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11088,7 +11187,7 @@ def homework_update(request, pk):
     )
 
 
-@feature_required("academics.homework")
+@feature_required("academics.homework_delete", "academics.homework")
 def homework_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11106,7 +11205,7 @@ def homework_delete(request, pk):
     return redirect("institute_admin:homework_list")
 
 
-@feature_required("operations.notices_view", "operations.notices_manage")
+@feature_required("operations.notices_view", "operations.notices_create", "operations.notices_edit", "operations.notices_delete", "operations.notices_manage")
 def notice_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11180,7 +11279,7 @@ def notice_list(request):
     return render(request, "institute_admin/notice_list.html", context)
 
 
-@feature_required("operations.notices_manage")
+@feature_required("operations.notices_create", "operations.notices_manage")
 def notice_create(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11216,7 +11315,7 @@ def notice_create(request):
     )
 
 
-@feature_required("operations.notices_manage")
+@feature_required("operations.notices_edit", "operations.notices_manage")
 def notice_update(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11277,7 +11376,7 @@ def notice_update(request, pk):
     )
 
 
-@feature_required("operations.notices_manage")
+@feature_required("operations.notices_delete", "operations.notices_manage")
 def notice_delete(request, pk):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11293,7 +11392,7 @@ def notice_delete(request, pk):
     return redirect("institute_admin:notice_list")
 
 
-@feature_required("academics.attendance_view", "academics.attendance_mark")
+@feature_required("academics.attendance_view", "academics.attendance_mark", "academics.attendance_update")
 def attendance_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11325,8 +11424,8 @@ def attendance_list(request):
         )
 
     if request.method == "POST":
-        if not user_has_features(request.user, ("academics.attendance_mark",)):
-            return access_denied_response(request, ("academics.attendance_mark",))
+        if not user_has_features(request.user, ("academics.attendance_mark", "academics.attendance_update")):
+            return access_denied_response(request, ("academics.attendance_mark", "academics.attendance_update"))
         if selected_batch:
             saved_count = bulk_save_attendance(
                 student_sessions=student_sessions,
@@ -11660,7 +11759,7 @@ def build_attendance_pdf(records, institute, filters, include_notes=True, title=
     return build_pdf_document(pages, width=width, height=height)
 
 
-@feature_required("academics.attendance_view", "academics.attendance_mark")
+@feature_required("academics.attendance_export", "reports.attendance_export", "academics.attendance_view", "academics.attendance_mark")
 def attendance_export(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11713,7 +11812,7 @@ def attendance_export(request):
     return response
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_view", "admin.users")
 def teacher_list(request):
     institute = get_current_institute(request)
     academic_year = get_current_academic_year(request, institute)
@@ -11769,7 +11868,7 @@ def teacher_list(request):
     return render(request, "institute_admin/teacher_list.html", context)
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_create", "admin.users")
 def teacher_create(request):
     institute = get_current_institute(request)
     if not institute:
@@ -11802,7 +11901,7 @@ def teacher_create(request):
     )
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_edit", "admin.users_update", "admin.users")
 def teacher_update(request, pk):
     institute = get_current_institute(request)
     queryset = TeacherProfile.objects.select_related("user", "institute")
@@ -11831,7 +11930,7 @@ def teacher_update(request, pk):
     )
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_delete", "admin.users")
 def teacher_delete(request, pk):
     institute = get_current_institute(request)
     queryset = TeacherProfile.objects.select_related("user")
@@ -11903,7 +12002,7 @@ def institute_exam_queryset(request):
 
 
 
-@feature_required("exams.setup", "exams.publish")
+@feature_required("exams.exam_view", "exams.exam_create", "exams.exam_edit", "exams.exam_update", "exams.exam_delete", "exams.exam_publish", "exams.setup", "exams.publish")
 def exams(request):
     batches = institute_exam_batches(request)
     selected_year = get_current_academic_year(request)
@@ -11948,7 +12047,7 @@ def exams(request):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.exam_create", "exams.setup")
 def exam_create(request):
     batches = institute_exam_batches(request)
     form = TeacherExamForm(request.POST or None, batches=batches)
@@ -11972,7 +12071,7 @@ def exam_create(request):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.exam_edit", "exams.exam_update", "exams.setup")
 def exam_update(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
     form = TeacherExamForm(request.POST or None, instance=exam, batches=institute_exam_batches(request))
@@ -12068,7 +12167,7 @@ def option_formset_has_one_correct(formset):
     return len(option_rows) == 4 and sum(1 for data in option_rows if data.get("is_correct")) == 1
 
 
-@feature_required("exams.setup")
+@feature_required("exams.question_view", "exams.question_create", "exams.question_edit", "exams.question_update", "exams.question_delete", "exams.setup")
 def exam_questions(request, pk):
     exam = get_object_or_404(
         institute_exam_queryset(request).prefetch_related("questions", "questions__options"),
@@ -12077,7 +12176,7 @@ def exam_questions(request, pk):
     return render(request, "exam/institute_exam_questions.html", {"exam": exam})
 
 
-@feature_required("exams.setup")
+@feature_required("exams.question_create", "exams.setup")
 def exam_question_create(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
     question = ExamQuestion(exam=exam, order=exam.questions.count() + 1)
@@ -12109,7 +12208,7 @@ def exam_question_create(request, pk):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.question_edit", "exams.question_update", "exams.setup")
 def exam_question_update(request, exam_pk, question_pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=exam_pk)
     question = get_object_or_404(ExamQuestion.objects.filter(exam=exam), pk=question_pk)
@@ -12143,7 +12242,7 @@ def normalize_bulk_cell(value):
     return str(value).strip()
 
 
-@feature_required("exams.setup")
+@feature_required("exams.question_view", "exams.question_create", "exams.setup")
 def exam_question_import_template(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
     workbook = Workbook()
@@ -12210,7 +12309,7 @@ def exam_question_import_template(request, pk):
     return response
 
 
-@feature_required("exams.setup")
+@feature_required("exams.question_create", "exams.setup")
 def exam_question_bulk_import(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
     if request.method != "POST":
@@ -12305,7 +12404,7 @@ def exam_question_bulk_import(request, pk):
     return redirect("institute_admin:institute_exam_questions", pk=exam.pk)
 
 
-@feature_required("exams.setup", "exams.publish")
+@feature_required("exams.submission_view", "exams.submission_edit", "exams.submission_update", "exams.submission_delete", "exams.setup", "exams.publish")
 def exam_submissions(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
     enrollments = (
@@ -12371,7 +12470,7 @@ def exam_submissions(request, pk):
     )
 
 
-@feature_required("exams.setup", "exams.marks_entry")
+@feature_required("exams.submission_view", "exams.submission_edit", "exams.submission_update", "exams.setup", "exams.marks_entry")
 def exam_attempt_manage(request, exam_pk, attempt_pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=exam_pk)
     attempt = get_object_or_404(
@@ -12384,6 +12483,13 @@ def exam_attempt_manage(request, exam_pk, attempt_pk):
 
     if request.method == "POST":
         action = request.POST.get("action", "save_answers")
+        required_attempt_feat = (
+            ("exams.submission_update", "exams.marks_entry", "exams.setup")
+            if action == "force_submit"
+            else ("exams.submission_edit", "exams.marks_entry", "exams.setup")
+        )
+        if not user_has_features(request.user, required_attempt_feat):
+            return access_denied_response(request, required_attempt_feat)
         with transaction.atomic():
             for question in questions:
                 selected_option = None
@@ -12431,7 +12537,7 @@ def exam_attempt_manage(request, exam_pk, attempt_pk):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.submission_delete", "exams.setup")
 @require_POST
 def exam_attempt_reset(request, exam_pk, attempt_pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=exam_pk)
@@ -12443,7 +12549,7 @@ def exam_attempt_reset(request, exam_pk, attempt_pk):
     return redirect("institute_admin:institute_exam_submissions", pk=exam.pk)
 
 
-@feature_required("exams.publish")
+@feature_required("exams.exam_publish", "exams.publish", "exams.setup")
 @require_POST
 def exam_publish(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
@@ -12456,11 +12562,15 @@ def exam_publish(request, pk):
     return redirect("institute_admin:institute_exam_submissions", pk=exam.pk)
 
 
-@feature_required("exams.publish")
+@feature_required("exams.result_publish", "exams.result_update", "exams.publish")
 @require_POST
 def exam_toggle_result_publish(request, pk):
     exam = get_object_or_404(institute_exam_queryset(request), pk=pk)
     action = request.POST.get("action")
+    if action == "publish" and not user_has_features(request.user, ("exams.result_publish", "exams.publish")):
+        return access_denied_response(request, ("exams.result_publish", "exams.publish"))
+    if action == "hide" and not user_has_features(request.user, ("exams.result_update", "exams.publish")):
+        return access_denied_response(request, ("exams.result_update", "exams.publish"))
     if action == "publish":
         if exam.show_result_after_submit:
             messages.info(request, "Exam results are already published to students.")
@@ -12480,7 +12590,7 @@ def exam_toggle_result_publish(request, pk):
     return redirect("institute_admin:institute_exam_submissions", pk=exam.pk)
 
 
-@feature_required("exams.publish")
+@feature_required("exams.result_view", "exams.result_publish", "exams.result_update", "exams.publish")
 def results(request):
     report = get_exam_result_report(request, paginate=True)
     return render(request, "exam/institute_results.html", report)
@@ -12890,7 +13000,7 @@ def build_exam_results_pdf(report):
     return build_pdf_document(pages, width=width, height=height)
 
 
-@feature_required("exams.publish")
+@feature_required("reports.results_export", "reports.export", "exams.result_view", "exams.publish")
 def results_export(request):
     report = get_exam_result_report(request)
     file_format = request.GET.get("format", "excel").strip().lower()
@@ -12908,7 +13018,7 @@ def results_export(request):
     return response
 
 
-@feature_required("exams.setup", "exams.marks_entry")
+@feature_required("exams.class_test_view", "exams.class_test_create", "exams.class_test_edit", "exams.class_test_marks", "exams.setup", "exams.marks_entry")
 def institute_class_tests(request):
     from teacher.class_test_views import class_test_list_view
 
@@ -12920,14 +13030,14 @@ def institute_class_tests(request):
     )
 
 
-@feature_required("exams.setup", "exams.marks_entry")
+@feature_required("exams.class_test_view", "exams.class_test_create", "exams.class_test_marks", "exams.setup", "exams.marks_entry")
 def institute_class_test_students_lookup(request):
     from teacher.class_test_views import class_test_students_lookup_view
 
     return class_test_students_lookup_view(request, batches_fn=institute_exam_batches)
 
 
-@feature_required("exams.setup", "exams.marks_entry")
+@feature_required("exams.class_test_create", "exams.setup", "exams.marks_entry")
 def institute_class_test_create(request):
     from teacher.class_test_views import class_test_create_view
 
@@ -12939,7 +13049,7 @@ def institute_class_test_create(request):
     )
 
 
-@feature_required("exams.setup", "exams.marks_entry")
+@feature_required("exams.class_test_edit", "exams.class_test_update", "exams.setup", "exams.marks_entry")
 def institute_class_test_update(request, pk):
     from teacher.class_test_views import class_test_update_view
 
@@ -12951,7 +13061,7 @@ def institute_class_test_update(request, pk):
     )
 
 
-@feature_required("exams.setup", "exams.marks_entry")
+@feature_required("exams.class_test_delete", "exams.setup", "exams.marks_entry")
 @require_POST
 def institute_class_test_delete(request, pk):
     from teacher.class_test_views import class_test_delete_view
@@ -12964,7 +13074,7 @@ def institute_class_test_delete(request, pk):
     )
 
 
-@feature_required("exams.setup", "exams.marks_entry")
+@feature_required("exams.class_test_marks", "exams.class_test_update", "exams.setup", "exams.marks_entry")
 def institute_class_test_marks(request, pk):
     from teacher.class_test_views import class_test_marks_view
 
@@ -12976,14 +13086,14 @@ def institute_class_test_marks(request, pk):
     )
 
 
-@feature_required("exams.setup", "exams.marks_entry")
+@feature_required("exams.class_test_export", "exams.setup", "exams.marks_entry")
 def institute_class_test_export(request, pk):
     from teacher.class_test_views import class_test_export_view
 
     return class_test_export_view(request, pk, batches_fn=institute_exam_batches)
 
 
-@feature_required("students.health_view", "students.health_manage")
+@feature_required("students.health_view", "students.health_create", "students.health_edit", "students.health_update", "students.health_delete", "students.health_export", "students.health_manage")
 def student_health_records(request):
     from permissions import user_has_features
     from student_parent.health_views import health_record_list_view
@@ -12993,11 +13103,11 @@ def student_health_records(request):
         batches_fn=institute_exam_batches,
         selected_year_fn=get_current_academic_year,
         portal="institute_admin",
-        can_manage=user_has_features(request.user, ("students.health_manage",)),
+        can_manage=user_has_features(request.user, ("students.health_create", "students.health_edit", "students.health_update", "students.health_manage")),
     )
 
 
-@feature_required("students.health_manage")
+@feature_required("students.health_create", "students.health_edit", "students.health_update", "students.health_manage")
 def student_health_students_lookup(request):
     from student_parent.health_views import health_students_lookup_view
 
@@ -13008,7 +13118,7 @@ def student_health_students_lookup(request):
     )
 
 
-@feature_required("students.health_manage")
+@feature_required("students.health_create", "students.health_manage")
 def student_health_create(request):
     from student_parent.health_views import health_sheet_create_view
 
@@ -13020,12 +13130,12 @@ def student_health_create(request):
     )
 
 
-@feature_required("students.health_manage")
+@feature_required("students.health_create", "students.health_update", "students.health_manage")
 def student_health_bulk_entry(request):
     return redirect("institute_admin:student_health_create")
 
 
-@feature_required("students.health_manage")
+@feature_required("students.health_edit", "students.health_update", "students.health_manage")
 def student_health_edit(request, pk):
     from student_parent.health_views import health_sheet_update_view
 
@@ -13038,7 +13148,7 @@ def student_health_edit(request, pk):
     )
 
 
-@feature_required("students.health_manage")
+@feature_required("students.health_delete", "students.health_manage")
 @require_POST
 def student_health_delete(request, pk):
     from student_parent.health_views import health_sheet_delete_view
@@ -13051,14 +13161,14 @@ def student_health_delete(request, pk):
     )
 
 
-@feature_required("students.health_view", "students.health_manage")
+@feature_required("students.health_export", "students.health_view", "students.health_manage")
 def student_health_sheet_export(request, pk):
     from student_parent.health_views import health_sheet_export_view
 
     return health_sheet_export_view(request, pk, batches_fn=institute_exam_batches)
 
 
-@feature_required("students.health_manage")
+@feature_required("students.health_create", "students.health_edit", "students.health_update", "students.health_manage")
 def student_health_update(request, pk):
     from student_parent.health_views import health_record_student_update_view
 

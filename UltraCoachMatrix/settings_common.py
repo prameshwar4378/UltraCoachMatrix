@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     'Website',
     'UCMPartner.apps.UcmpartnerConfig',
     'api_v1',
+    'whatsapp_bridge',
 ]
 
 REST_FRAMEWORK = {
@@ -297,6 +298,14 @@ CELERY_BEAT_SCHEDULE = {
         "task": "institute_admin.recover_stale_background_jobs",
         "schedule": float(os.environ.get("BACKGROUND_JOB_RECOVERY_INTERVAL", "300")),
     },
+    "queue-whatsapp-birthday-wishes": {
+        "task": "whatsapp_bridge.queue_due_birthday_wishes",
+        "schedule": float(os.environ.get("WHATSAPP_BIRTHDAY_QUEUE_INTERVAL", "300")),
+    },
+    "dispatch-scheduled-whatsapp-messages": {
+        "task": "whatsapp_bridge.dispatch_scheduled_whatsapp_messages",
+        "schedule": float(os.environ.get("WHATSAPP_DISPATCH_INTERVAL", "60")),
+    },
 }
 
 BACKGROUND_JOB_MAX_RETRIES = int(os.environ.get("BACKGROUND_JOB_MAX_RETRIES", "3"))
@@ -324,3 +333,11 @@ BACKGROUND_JOB_SYNC_NOTICE_FALLBACK = os.environ.get(
 
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "")
 TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "")
+
+# Multi-tenant WhatsApp Bridge sidecar (isolated session per institute)
+WHATSAPP_BRIDGE_URL = os.environ.get("WHATSAPP_BRIDGE_URL", "http://127.0.0.1:3100")
+WHATSAPP_BRIDGE_API_KEY = os.environ.get("WHATSAPP_BRIDGE_API_KEY", "")
+WHATSAPP_BRIDGE_TIMEOUT = float(os.environ.get("WHATSAPP_BRIDGE_TIMEOUT", "10"))
+WHATSAPP_RUN_SYNC = os.environ.get("WHATSAPP_RUN_SYNC", "false").lower() in {"1", "true", "yes"}
+if "test" in sys.argv:
+    WHATSAPP_RUN_SYNC = True

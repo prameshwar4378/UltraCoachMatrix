@@ -98,6 +98,7 @@ urlpatterns = [
         name='timetable_builder_template_2',
     ),
     path('institute/report-card-grade-rules/', include('report_card.admin_urls')),
+    path('institute/whatsapp/', include('whatsapp_bridge.urls')),
     path('institute/', include('institute_admin.urls')),
     path('teacher/report-cards/', include('report_card.urls')),
     path('student/report-cards/', include('report_card.student_urls')),

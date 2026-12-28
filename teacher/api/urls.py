@@ -11,6 +11,7 @@ urlpatterns = [
     path("classes/", views.TeacherClassesAPI.as_view(), name="classes"),
     path("classes/<int:batch_id>/students/", views.TeacherClassStudentsAPI.as_view(), name="class_students"),
     path("classes/<int:batch_id>/students/<int:session_id>/", views.TeacherClassStudentDetailAPI.as_view(), name="class_student_detail"),
+    path("classes/<int:batch_id>/students/<int:session_id>/health/", views.TeacherClassStudentHealthAPI.as_view(), name="class_student_health"),
     path("attendance/", views.TeacherAttendanceAPI.as_view(), name="attendance"),
     path("assignments/", views.TeacherAssignmentsAPI.as_view(), name="assignments"),
     path("assignments/<int:assignment_id>/", views.TeacherAssignmentDetailAPI.as_view(), name="assignment_detail"),
@@ -35,4 +36,5 @@ urlpatterns = [
     path("class-tests/students/", views.TeacherClassTestStudentsAPI.as_view(), name="class_test_students"),
     path("class-tests/<int:test_id>/", views.TeacherClassTestDetailAPI.as_view(), name="class_test_detail"),
     path("class-tests/<int:test_id>/marks/", views.TeacherClassTestMarksAPI.as_view(), name="class_test_marks"),
+    path("class-tests/<int:test_id>/export/", views.TeacherClassTestExportAPI.as_view(), name="class_test_export"),
 ]

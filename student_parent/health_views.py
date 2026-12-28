@@ -17,7 +17,7 @@ from openpyxl import Workbook
 from openpyxl.styles import PatternFill
 from openpyxl.utils import get_column_letter
 
-from permissions import get_teaching_faculty_users, user_is_full_admin
+from permissions import get_teaching_faculty_users, user_is_full_admin, user_is_teaching_faculty
 from student_parent.health_service import (
     TERM_CHOICES,
     VALID_TERM_VALUES,
@@ -74,8 +74,10 @@ def _health_portal_urls(portal):
 def _is_teacher_locked_user(user, *, portal):
     if portal == "teacher":
         return True
+    if user_is_full_admin(user):
+        return False
     profile = getattr(user, "profile", None)
-    return bool(profile and profile.role == "TEACHER" and not user_is_full_admin(user))
+    return bool(user_is_teaching_faculty(user) or (profile and profile.role == "TEACHER"))
 
 
 def _resolve_institute(batches, selected_year, user):

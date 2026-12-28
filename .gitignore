@@ -9,3 +9,5 @@ firebase-service-account*.json
 db.sqlite3
 __pycache__/
 *.py[cod]
+whatsapp_bridge_service/sessions/
+whatsapp_bridge_service/node_modules/

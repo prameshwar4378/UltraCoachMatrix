@@ -9,6 +9,7 @@ from .registry import (
     LEGACY_ACCOUNTANT_FEATURES,
     LEGACY_TEACHER_FEATURES,
     TEACHER_PORTAL_OPTIONAL_FEATURES,
+    expand_implied_features,
     normalize_feature_list,
 )
 
@@ -117,7 +118,7 @@ def user_is_full_admin(user):
 
 
 def user_active_feature_set(user):
-    """Resolve the active feature set for a user according to DynamicRole, override, or safe legacy fallback."""
+    """Resolve the stored/canonical feature set for a user according to DynamicRole, override, or legacy fallback."""
     if not user or not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
         return set()
     cache = _perm_cache(user)
@@ -154,8 +155,26 @@ def user_active_feature_set(user):
     return set(result)
 
 
+def user_effective_feature_set(user):
+    """Resolve active feature set with downward legacy bundle & action-to-view implications applied."""
+    if not user or not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
+        return set()
+    cache = _perm_cache(user)
+    if cache is not None and "effective_features" in cache:
+        return set(cache["effective_features"])
+
+    if user_is_full_admin(user):
+        result = frozenset(ALL_FEATURE_KEYS)
+    else:
+        result = frozenset(expand_implied_features(user_active_feature_set(user)))
+
+    if cache is not None:
+        cache["effective_features"] = result
+    return set(result)
+
+
 def user_has_features(user, required_features, require_all=False):
-    """Check whether user has any (default) or all of the required granular features."""
+    """Check whether user holds any (default) or all required features via effective permission resolution."""
     if not user or not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
         return False
 
@@ -165,15 +184,15 @@ def user_has_features(user, required_features, require_all=False):
         required = [f for f in (required_features or ()) if f]
 
     if not required:
-        return user_is_full_admin(user) or bool(user_active_feature_set(user))
+        return user_is_full_admin(user) or bool(user_effective_feature_set(user))
 
     if user_is_full_admin(user):
         return True
 
-    active = user_active_feature_set(user)
+    effective = user_effective_feature_set(user)
     if require_all:
-        return all(feature in active for feature in required)
-    return any(feature in active for feature in required)
+        return all(feature in effective for feature in required)
+    return any(feature in effective for feature in required)
 
 
 def user_is_teaching_faculty(user):
@@ -210,6 +229,24 @@ def user_is_teaching_faculty(user):
     return result
 
 
+def user_has_teacher_app_access(user):
+    """True when user is allowed to sign in and operate in the Teacher Android App."""
+    if not user or not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
+        return False
+    profile = get_user_profile(user)
+    if not profile or not profile.institute_id:
+        return False
+    if profile.role in {"SUPER_ADMIN", "STUDENT_PARENT", "UCM_PARTNER"}:
+        return False
+    if user_is_full_admin(user):
+        return True
+    access_profile = get_user_access_profile(user)
+    if access_profile is None:
+        return profile.role == "TEACHER"
+    effective = user_effective_feature_set(user)
+    return "academics.teacher_app_access" in effective
+
+
 def user_has_institute_panel_access(user):
     """True if active user belongs to an institute and should be able to enter the institute web workspace."""
     if not user or not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
@@ -221,16 +258,16 @@ def user_has_institute_panel_access(user):
         return False
     if user_is_full_admin(user):
         return True
-    active = user_active_feature_set(user)
-    if not active:
+    effective = user_effective_feature_set(user)
+    if not effective:
         return False
+    teacher_scope = LEGACY_TEACHER_FEATURES | TEACHER_PORTAL_OPTIONAL_FEATURES
     # Pure teacher accounts (only teacher features + optional per-teacher modules) stay in teacher portal.
-    if profile.role == "TEACHER" and active.issubset(LEGACY_TEACHER_FEATURES | TEACHER_PORTAL_OPTIONAL_FEATURES):
+    if profile.role == "TEACHER" and effective.issubset(teacher_scope):
         access_profile = get_user_access_profile(user)
         if not access_profile or not access_profile.custom_role_id:
             return False
-        # Even custom role named anything else with extra features or non-teacher role opens institute panel
-    return bool(active & INSTITUTE_PANEL_FEATURE_KEYS) or profile.role in {"INSTITUTE_ADMIN", "ACCOUNTANT"}
+    return bool(effective & INSTITUTE_PANEL_FEATURE_KEYS) or profile.role in {"INSTITUTE_ADMIN", "ACCOUNTANT"}
 
 
 def user_role_display(user):

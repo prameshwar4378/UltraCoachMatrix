@@ -1,4 +1,5 @@
 {% extends "teacher_base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Exam Submissions{% endblock title %}
 
@@ -362,7 +363,8 @@
                 <p class="exam-publish-copy">Students cannot view or attempt this exam until it is published.</p>
             {% endif %}
         </div>
-        {% if not exam.is_published %}
+        {% has_any_feature request.user "exams.exam_publish" "exams.publish" "exams.setup" as can_publish_exam %}
+        {% if not exam.is_published and can_publish_exam %}
             <form method="post"
                   action="{% url 'teacher:exam_publish' exam.pk %}"
                   class="m-0"
@@ -387,6 +389,8 @@
             {% endif %}
         </div>
 
+        {% has_any_feature request.user "exams.result_publish" "exams.result_update" "exams.publish" as can_toggle_results %}
+        {% if can_toggle_results %}
         <form method="post" action="{% url 'teacher:exam_toggle_result_publish' exam.pk %}" class="m-0">
             {% csrf_token %}
             {% if exam.show_result_after_submit %}
@@ -401,6 +405,7 @@
                 </button>
             {% endif %}
         </form>
+        {% endif %}
     </section>
 
     <div class="stat-grid">
@@ -489,10 +494,15 @@
                             </td>
                             <td>
                                 {% if row.attempt %}
+                                    {% has_any_feature request.user "exams.submission_view" "exams.submission_edit" "exams.submission_update" "exams.setup" "exams.marks_entry" as can_manage_attempt %}
+                                    {% has_any_feature request.user "exams.submission_delete" "exams.setup" as can_reset_attempt %}
                                     <div class="action-stack">
+                                        {% if can_manage_attempt %}
                                         <a class="submission-action manage" href="{% url 'teacher:exam_attempt_manage' exam.pk row.attempt.pk %}">
                                             <i class="bi bi-sliders"></i> Manage
                                         </a>
+                                        {% endif %}
+                                        {% if can_reset_attempt %}
                                         <form method="post"
                                               action="{% url 'teacher:exam_attempt_reset' exam.pk row.attempt.pk %}"
                                               class="reset-form"
@@ -502,6 +512,10 @@
                                                 <i class="bi bi-arrow-counterclockwise"></i> Reset
                                             </button>
                                         </form>
+                                        {% endif %}
+                                        {% if not can_manage_attempt and not can_reset_attempt %}
+                                        <span class="badge bg-light text-muted border">View Only</span>
+                                        {% endif %}
                                     </div>
                                 {% else %}
                                     <span class="text-muted small">No attempt yet</span>

@@ -3,6 +3,7 @@
 from permissions import (
     user_has_features,
     user_has_institute_panel_access,
+    user_has_teacher_app_access,
     user_is_full_admin,
     user_is_teaching_faculty,
 )
@@ -51,13 +52,28 @@ def _same_institute(user, institute_id):
 
 def _is_teacher(user):
     profile = _user_profile(user)
-    return bool(profile and profile.role == UserProfile.Role.TEACHER) or user_is_teaching_faculty(user)
+    return (
+        user_has_teacher_app_access(user)
+        or bool(profile and profile.role == UserProfile.Role.TEACHER)
+        or user_is_teaching_faculty(user)
+    )
 
 
 def _is_institute_admin(user):
     return user_is_full_admin(user) or (
         user_has_institute_panel_access(user)
-        and user_has_features(user, ("exams.setup", "exams.marks_entry", "exams.publish"))
+        and user_has_features(
+            user,
+            (
+                "exams.report_card_view",
+                "exams.report_card_marks",
+                "exams.report_card_setup",
+                "exams.report_card_publish",
+                "exams.setup",
+                "exams.marks_entry",
+                "exams.publish",
+            ),
+        )
     )
 
 
@@ -89,6 +105,8 @@ def teacher_can_edit_assessment(user, assessment):
 
 
 def teacher_can_enter_marks(user, assessment, assessment_subject=None):
+    if not user_has_features(user, ("exams.report_card_marks", "exams.marks_entry")):
+        return False
     if not teacher_can_access_assessment(user, assessment):
         return False
     if assessment_subject is not None and not teacher_has_subject_allocation(user, assessment_subject):

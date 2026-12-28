@@ -8,6 +8,7 @@ from django.core.management import call_command
 from django.http import HttpResponse
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
+from django.utils import timezone
 from django.views import View
 
 from accountant.models import Expense, FeeCategory
@@ -19,12 +20,14 @@ from permissions import (
     FEATURE_LABELS,
     FeatureRequiredMixin,
     STARTER_ROLE_DEFINITIONS,
+    build_matrix_module_groups,
     get_teaching_faculty_profiles,
     get_teaching_faculty_users,
     master_admin_required,
     user_active_feature_set,
     user_has_features,
     user_has_institute_panel_access,
+    user_has_teacher_app_access,
     user_is_full_admin,
     user_is_teaching_faculty,
     user_role_display,
@@ -650,3 +653,738 @@ class DynamicRBACTests(TestCase):
         enroll_resp = self.client.get(reverse("institute_admin:enrollment_create"))
         self.assertEqual(enroll_resp.status_code, 200)
         self.assertContains(enroll_resp, "data-ucm-concession-locked")
+
+    def test_module_action_matrix_and_teacher_app_access(self):
+        groups = build_matrix_module_groups()
+        module_ids = {
+            mod["id"]: {action["action"]: action["key"] for action in mod["actions"]}
+            for group in groups
+            for mod in group["modules"]
+        }
+        self.assertIn("homework", module_ids)
+        self.assertEqual(
+            {"view", "create", "edit", "update", "delete"}.issubset(
+                set(module_ids["homework"].keys())
+            ),
+            True,
+        )
+        self.assertIn("online_exams", module_ids)
+        self.assertIn("publish", module_ids["online_exams"])
+        self.assertIn("class_tests", module_ids)
+        self.assertIn("student_profile_sections", module_ids)
+        self.assertIn("teacher_app_flags", module_ids)
+
+        # Granting only create implies view, but must never grant edit/update/delete.
+        limited_role = save_dynamic_role(
+            institute=self.institute,
+            actor=self.master_user,
+            name="Homework Creator",
+            features=["academics.teacher_app_access", "academics.homework_create"],
+        )
+        custom_staff, _, _ = self._make_staff_user(
+            "hw_creator",
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+            custom_role=limited_role,
+            override=False,
+        )
+        self.assertTrue(user_has_teacher_app_access(custom_staff))
+        self.assertTrue(user_has_features(custom_staff, ("academics.homework_view",)))
+        self.assertTrue(user_has_features(custom_staff, ("academics.homework_create",)))
+        self.assertFalse(user_has_features(custom_staff, ("academics.homework_edit",)))
+        self.assertFalse(user_has_features(custom_staff, ("academics.homework_delete",)))
+
+        # Disabling teacher_app_access blocks Teacher App access even for TEACHER role.
+        blocked_teacher_role = save_dynamic_role(
+            institute=self.institute,
+            actor=self.master_user,
+            name="Web Only Teacher",
+            features=["academics.is_teacher", "academics.attendance_view"],
+        )
+        web_only_teacher, _, _ = self._make_staff_user(
+            "web_only_teacher",
+            role=UserProfile.Role.TEACHER,
+            custom_role=blocked_teacher_role,
+            override=False,
+        )
+        self.assertFalse(user_has_teacher_app_access(web_only_teacher))
+
+        # Matrix UI pages render modular toggle cards cleanly.
+        self.client.force_login(self.master_user)
+        role_form_resp = self.client.get(reverse("institute_admin:role_create"))
+        self.assertEqual(role_form_resp.status_code, 200)
+        self.assertContains(role_form_resp, 'data-action="create"')
+        self.assertContains(role_form_resp, "ucmPermViewOnlyBtn")
+        self.assertContains(role_form_resp, "academics.teacher_app_access")
+
+    def test_granular_subadmin_user_and_role_controls_and_report_isolation(self):
+        # 1. Sub-admin with ONLY granular admin.users_* / admin.roles_* (no legacy admin.users / admin.roles)
+        # can inspect and manage non-master staff & roles holding a subset of their permissions.
+        sub_role = save_dynamic_role(
+            institute=self.institute,
+            actor=self.master_user,
+            name="Granular Ops Admin",
+            features=[
+                "admin.users_view",
+                "admin.users_create",
+                "admin.users_edit",
+                "admin.users_update",
+                "admin.roles_view",
+                "admin.roles_create",
+                "admin.roles_edit",
+                "academics.homework_view",
+            ],
+        )
+        sub_admin, sub_prof, _ = self._make_staff_user(
+            "sub_granular",
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+            custom_role=sub_role,
+            override=False,
+        )
+        hw_role = save_dynamic_role(
+            institute=self.institute,
+            actor=self.master_user,
+            name="HW Viewer Only",
+            features=["academics.homework_view"],
+        )
+        target_user, target_prof, _ = self._make_staff_user(
+            "target_hw_staff",
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+            custom_role=hw_role,
+            override=False,
+        )
+        from permissions.service import can_actor_manage_target_user
+        self.assertFalse(can_actor_manage_target_user(sub_admin, self.master_user))
+        self.client.force_login(sub_admin)
+
+        list_resp = self.client.get(reverse("institute_admin:user_list"))
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertContains(list_resp, f"data-url=\"{reverse('institute_admin:user_update', args=[target_prof.pk])}\"")
+        self.assertContains(list_resp, f"data-toggle-url=\"{reverse('institute_admin:user_toggle_status', args=[target_prof.pk])}\"")
+
+        roles_resp = self.client.get(f"{reverse('institute_admin:user_list')}?tab=roles")
+        self.assertEqual(roles_resp.status_code, 200)
+        self.assertContains(roles_resp, f"data-url=\"{reverse('institute_admin:role_create')}?clone={hw_role.pk}\"")
+        self.assertContains(roles_resp, f"data-url=\"{reverse('institute_admin:role_update', args=[hw_role.pk])}\"")
+
+        edit_get = self.client.get(reverse("institute_admin:user_update", args=[target_prof.pk]))
+        self.assertEqual(edit_get.status_code, 200)
+        self.assertContains(edit_get, "Dynamic Role Template")
+
+        toggle_resp = self.client.post(reverse("institute_admin:user_toggle_status", args=[target_prof.pk]))
+        self.assertEqual(toggle_resp.status_code, 302)
+        target_user.refresh_from_db()
+        self.assertFalse(target_user.is_active)
+
+        # 2. View-only sub-admin sees read views, has edit/toggle/delete buttons hidden, and gets 403 on writes.
+        ro_role = save_dynamic_role(
+            institute=self.institute,
+            actor=self.master_user,
+            name="Directory Auditor",
+            features=["admin.users_view", "admin.roles_view", "academics.homework_view"],
+        )
+        ro_admin, _, _ = self._make_staff_user(
+            "ro_auditor",
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+            custom_role=ro_role,
+            override=False,
+        )
+        self.client.force_login(ro_admin)
+        ro_users = self.client.get(reverse("institute_admin:user_list"))
+        self.assertEqual(ro_users.status_code, 200)
+        self.assertNotContains(ro_users, 'data-modal-title="Edit Access"')
+        self.assertNotContains(ro_users, 'data-toggle-url=')
+
+        ro_roles = self.client.get(f"{reverse('institute_admin:user_list')}?tab=roles")
+        self.assertEqual(ro_roles.status_code, 200)
+        self.assertContains(ro_roles, "View Only")
+        self.assertNotContains(ro_roles, 'title="Edit Features"')
+        self.assertNotContains(ro_roles, 'title="Clone Role"')
+
+        self.assertEqual(
+            self.client.post(reverse("institute_admin:user_toggle_status", args=[target_prof.pk])).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(reverse("institute_admin:role_update", args=[hw_role.pk])).status_code,
+            403,
+        )
+
+        # 3. Checking teacher report exports must NOT imply reports.view (Finance Reports).
+        att_export_role = save_dynamic_role(
+            institute=self.institute,
+            actor=self.master_user,
+            name="Teacher Export Only",
+            features=["academics.teacher_app_access", "reports.attendance_export"],
+        )
+        export_user, _, _ = self._make_staff_user(
+            "att_exp_only",
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+            custom_role=att_export_role,
+            override=False,
+        )
+        self.assertFalse(user_has_features(export_user, ("reports.view",)))
+        self.client.force_login(export_user)
+        self.assertEqual(self.client.get(reverse("institute_admin:reports_dashboard")).status_code, 403)
+
+        # 4. Active UI keys (reports.view, fees.collect, fees.cancel_refund) remain selectable in Matrix
+        # and reports.view must NEVER escalate to reports.export or teacher exports.
+        from permissions import expand_for_matrix_selection
+
+        selected = expand_for_matrix_selection(["reports.view", "fees.collect", "fees.cancel_refund"])
+        self.assertEqual(selected, {"reports.view", "fees.view", "fees.collect", "fees.cancel_refund"})
+        self.assertFalse(user_has_features(
+            self._make_staff_user(
+                "reports_viewer_strict",
+                granted_features=["reports.view"],
+                override=True,
+            )[0],
+            ("reports.export", "reports.attendance_export", "reports.results_export"),
+        ))
+
+    def test_p0_report_exports_teacher_report_cards_and_mobile_revocation(self):
+        from report_card.models import ReportCardTeacherSubjectAllocation
+        from report_card.services import add_assessment_subject, create_assessment, open_marks_entry
+        from super_admin.mobile_auth import create_access_token, create_refresh_token
+
+        # 1. Admin Report Views enforce reports.export for all ?export= downloads.
+        view_only_reports, _, _ = self._make_staff_user(
+            "reports_view_only",
+            granted_features=["reports.view"],
+            override=True,
+        )
+        self.client.force_login(view_only_reports)
+        for url_name in (
+            "institute_admin:profit_loss_report",
+            "institute_admin:fee_collection_report",
+            "institute_admin:student_admission_report",
+            "institute_admin:inactive_students_report",
+        ):
+            view_resp = self.client.get(reverse(url_name))
+            self.assertEqual(view_resp.status_code, 200, url_name)
+            self.assertNotContains(view_resp, "Export Excel")
+            self.assertNotContains(view_resp, "Export CSV")
+            self.assertEqual(self.client.get(f"{reverse(url_name)}?export=excel").status_code, 403)
+            self.assertEqual(self.client.get(f"{reverse(url_name)}?export=xlsx").status_code, 403)
+
+        self.assertEqual(
+            self.client.get(f"{reverse('institute_admin:fee_collection_report')}?export=collections").status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(f"{reverse('institute_admin:fee_collection_report')}?export=all_batch_details").status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(f"{reverse('institute_admin:student_admission_report')}?export=csv").status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(f"{reverse('institute_admin:inactive_students_report')}?export=csv").status_code,
+            403,
+        )
+
+        # Granting reports.export allows downloads and renders export actions.
+        exporter_user, _, _ = self._make_staff_user(
+            "reports_exporter",
+            granted_features=["reports.view", "reports.export"],
+            override=True,
+        )
+        self.client.force_login(exporter_user)
+        pl_ok = self.client.get(f"{reverse('institute_admin:profit_loss_report')}?export=excel")
+        self.assertEqual(pl_ok.status_code, 200)
+        self.assertIn("attachment;", pl_ok.get("Content-Disposition", ""))
+        adm_ok = self.client.get(f"{reverse('institute_admin:student_admission_report')}?export=csv")
+        self.assertEqual(adm_ok.status_code, 200)
+        self.assertIn("attachment;", adm_ok.get("Content-Disposition", ""))
+
+        # 2. Teacher Web Report Card views enforce exams.report_card_view / exams.report_card_marks.
+        assessment = create_assessment(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.batch,
+            title="Midterm RBAC",
+            created_by=self.master_user,
+        )
+        assessment_subject = add_assessment_subject(
+            assessment,
+            subject=self.subject,
+            max_marks=Decimal("100"),
+            passing_marks=Decimal("35"),
+            weightage=Decimal("100"),
+            actor=self.master_user,
+        )
+        open_marks_entry(assessment, actor=self.master_user)
+
+        teacher_no_rc, _, no_rc_access = self._make_staff_user(
+            "teacher_no_rc",
+            role=UserProfile.Role.TEACHER,
+            granted_features=["academics.is_teacher", "academics.teacher_app_access", "academics.attendance_view"],
+            override=True,
+        )
+        ReportCardTeacherSubjectAllocation.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.batch,
+            subject=self.subject,
+            teacher=teacher_no_rc,
+        )
+        self.client.force_login(teacher_no_rc)
+        self.assertEqual(self.client.get(reverse("report_card:assessment_list")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("report_card:assessment_detail", args=[assessment.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("report_card:assessment_structure", args=[assessment.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("report_card:completion_summary", args=[assessment.pk])).status_code, 403)
+        self.assertEqual(
+            self.client.get(reverse("report_card:marks_entry", args=[assessment.pk, assessment_subject.pk])).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(reverse("report_card:marks_entry_template", args=[assessment.pk, assessment_subject.pk])).status_code,
+            403,
+        )
+
+        # Granting only report_card_view opens read views cleanly while keeping marks entry & template 403.
+        no_rc_access.granted_features = ["academics.is_teacher", "academics.teacher_app_access", "exams.report_card_view"]
+        no_rc_access.save(update_fields=["granted_features"])
+        teacher_no_rc = User.objects.get(pk=teacher_no_rc.pk)
+        self.client.force_login(teacher_no_rc)
+        self.assertEqual(self.client.get(reverse("report_card:assessment_list")).status_code, 200)
+        summary_ok = self.client.get(reverse("report_card:completion_summary", args=[assessment.pk]))
+        self.assertEqual(summary_ok.status_code, 200)
+        self.assertContains(summary_ok, "View Only")
+        self.assertEqual(
+            self.client.get(reverse("report_card:marks_entry", args=[assessment.pk, assessment_subject.pk])).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(reverse("report_card:marks_entry_template", args=[assessment.pk, assessment_subject.pk])).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse("report_card:marks_entry_import", args=[assessment.pk, assessment_subject.pk])).status_code,
+            403,
+        )
+
+        # 3. Mobile API returns explicit revocation/permission codes & blocks Teacher refresh when revoked.
+        self.client.logout()
+        access_token = create_access_token(teacher_no_rc)
+        refresh_token = create_refresh_token(teacher_no_rc)
+
+        # Feature denied while teacher_app_access is active returns code="permission_denied".
+        feat_denied = self.client.get(
+            "/api/mobile/teacher/assignments/",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        self.assertEqual(feat_denied.status_code, 403)
+        self.assertEqual(feat_denied.json()["code"], "permission_denied")
+
+        # Revoking teacher_app_access mid-session returns code="teacher_app_access_revoked" and revokes refresh.
+        no_rc_access.granted_features = ["academics.is_teacher", "academics.attendance_view"]
+        no_rc_access.save(update_fields=["granted_features"])
+        app_denied = self.client.get(
+            "/api/mobile/teacher/dashboard/",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        self.assertEqual(app_denied.status_code, 403)
+        self.assertEqual(app_denied.json()["code"], "teacher_app_access_revoked")
+
+        refresh_denied = self.client.post(
+            reverse("mobile_token_refresh"),
+            data=json.dumps({"refresh": refresh_token, "app": "teacher"}),
+            content_type="application/json",
+        )
+        self.assertEqual(refresh_denied.status_code, 403)
+        self.assertEqual(refresh_denied.json()["code"], "teacher_app_access_revoked")
+        # Revoked refresh token cannot be reused.
+        refresh_again = self.client.post(
+            reverse("mobile_token_refresh"),
+            data=json.dumps({"refresh": refresh_token}),
+            content_type="application/json",
+        )
+        self.assertEqual(refresh_again.status_code, 401)
+
+    def test_p1_web_template_guards_custom_role_routing_and_starter_teacher(self):
+        from institute_admin.forms import TeacherForm
+        from super_admin.models import Institute
+        from super_admin.role_redirects import role_redirect_url
+        from teacher.models import Exam, ExamAttempt
+
+        # 1. teacher_list.html hides New Teacher, Edit, and Delete buttons for view-only sub-admins.
+        hr_viewer, _, _ = self._make_staff_user(
+            "teacher_list_viewer",
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+            granted_features=["admin.users_view", "academics.classes_view"],
+            override=True,
+        )
+        self.client.force_login(hr_viewer)
+        teacher_list_resp = self.client.get(reverse("institute_admin:teacher_list"))
+        self.assertEqual(teacher_list_resp.status_code, 200)
+        self.assertNotContains(teacher_list_resp, "New Teacher")
+        self.assertNotContains(teacher_list_resp, 'data-modal-title="Edit Teacher"')
+
+        # 2. Custom-role teaching user without TEACHER enum or Institute Panel features
+        # redirects to teacher:dashboard and is allowed through @teacher_required Web views.
+        junior_teacher_role = save_dynamic_role(
+            institute=self.institute,
+            actor=self.master_user,
+            name="Custom Junior Faculty",
+            features=[
+                "academics.is_teacher",
+                "academics.teacher_app_access",
+                "academics.attendance_view",
+                "academics.homework_view",
+                "exams.exam_view",
+                "exams.result_view",
+                "exams.class_test_view",
+                "exams.submission_view",
+            ],
+        )
+        custom_faculty, _, _ = self._make_staff_user(
+            "custom_junior_faculty",
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+            custom_role=junior_teacher_role,
+            override=False,
+        )
+        self.batch.teachers.add(custom_faculty)
+        self.assertEqual(str(role_redirect_url(custom_faculty)), reverse("teacher:dashboard"))
+
+        exam = Exam.objects.create(
+            academic_year=self.year,
+            batch=self.batch,
+            course=self.course,
+            title="P1 Web Exam",
+            exam_date=timezone.localdate(),
+            is_published=False,
+        )
+        student_user = User.objects.create_user(username="p1_stu", password="Password123!")
+        UserProfile.objects.create(
+            user=student_user,
+            institute=self.institute,
+            role=UserProfile.Role.STUDENT_PARENT,
+        )
+
+        stu_profile = StudentProfile.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            user=student_user,
+            admission_number="P1S1",
+        )
+        stu_session = StudentAcademicSession.objects.create(
+            institute=self.institute,
+            student=stu_profile,
+            academic_year=self.year,
+            admission_number="P1S1",
+        )
+        attempt = ExamAttempt.objects.create(
+            exam=exam,
+            academic_session=stu_session,
+            student=stu_profile,
+            started_at=timezone.now(),
+        )
+
+        # 3. Teacher Web templates hide restricted sidebar links and write/export buttons.
+        self.client.force_login(custom_faculty)
+        dash_resp = self.client.get(reverse("teacher:dashboard"))
+        self.assertEqual(dash_resp.status_code, 200)
+        self.assertContains(dash_resp, reverse("teacher:attendance"))
+        self.assertNotContains(dash_resp, reverse("teacher:notices"))
+        self.assertNotContains(dash_resp, reverse("teacher:health_records"))
+        self.assertNotContains(dash_resp, reverse("report_card:assessment_list"))
+        self.assertNotContains(dash_resp, reverse("teacher:homework_create"))
+
+        att_resp = self.client.get(f"{reverse('teacher:attendance')}?batch={self.batch.pk}")
+        self.assertEqual(att_resp.status_code, 200)
+        self.assertNotContains(att_resp, "Export Records")
+        self.assertNotContains(att_resp, "Save Attendance")
+        self.assertNotContains(att_resp, "All Present")
+
+        hw_resp = self.client.get(reverse("teacher:homework"))
+        self.assertEqual(hw_resp.status_code, 200)
+        self.assertNotContains(hw_resp, "New Homework")
+
+        exams_resp = self.client.get(reverse("teacher:exams"))
+        self.assertEqual(exams_resp.status_code, 200)
+        self.assertNotContains(exams_resp, "New Exam")
+
+        q_resp = self.client.get(reverse("teacher:exam_questions", args=[exam.pk]))
+        self.assertEqual(q_resp.status_code, 200)
+        self.assertNotContains(q_resp, "Add Question")
+        self.assertNotContains(q_resp, "Import Bulk Questions")
+
+        sub_resp = self.client.get(reverse("teacher:exam_submissions", args=[exam.pk]))
+        self.assertEqual(sub_resp.status_code, 200)
+        self.assertNotContains(sub_resp, "Publish Exam")
+        self.assertNotContains(sub_resp, reverse("teacher:exam_toggle_result_publish", args=[exam.pk]))
+        self.assertNotContains(sub_resp, reverse("teacher:exam_attempt_reset", args=[exam.pk, attempt.pk]))
+
+        attempt_resp = self.client.get(reverse("teacher:exam_attempt_manage", args=[exam.pk, attempt.pk]))
+        self.assertEqual(attempt_resp.status_code, 200)
+        self.assertNotContains(attempt_resp, "Save &amp; Force Submit")
+        self.assertNotContains(attempt_resp, "Save Answer Changes")
+        self.assertNotContains(attempt_resp, "Reset Attempt and Allow Re-attend")
+
+        results_resp = self.client.get(reverse("teacher:results"))
+        self.assertEqual(results_resp.status_code, 200)
+        self.assertNotContains(results_resp, reverse("teacher:results_export"))
+
+        ct_resp = self.client.get(reverse("teacher:class_tests"))
+        self.assertEqual(ct_resp.status_code, 200)
+        self.assertNotContains(ct_resp, "New Class Test")
+        self.assertNotContains(ct_resp, "?export=pdf")
+        self.assertNotContains(ct_resp, "?export=excel")
+
+        # 4. TeacherForm.save initializes starter roles on a fresh institute and links starter Teacher role.
+        fresh_inst = Institute.objects.create(
+            name="Fresh Starter Academy",
+            code="fresh-starter-01",
+            institute_type=Institute.InstituteType.SCHOOL,
+        )
+        form = TeacherForm(
+            data={
+                "first_name": "Meera",
+                "last_name": "Kulkarni",
+                "username": "meera_fresh_teacher",
+                "password": "Password123!",
+                "confirm_password": "Password123!",
+                "email": "meera@fresh.test",
+                "phone": "9999911111",
+                "teacher_type": "FULL_TIME",
+                "specialization": "Science",
+                "max_classes_per_day": 5,
+                "max_classes_per_week": 25,
+                "is_active": True,
+            },
+            institute=fresh_inst,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        teacher_profile = form.save()
+        access_profile = UserAccessProfile.objects.get(user=teacher_profile.user)
+        self.assertIsNotNone(access_profile.custom_role)
+        self.assertEqual(access_profile.custom_role.name, "Teacher")
+        self.assertFalse(access_profile.override_role_features)
+        self.assertTrue(user_has_teacher_app_access(teacher_profile.user))
+        self.assertTrue(user_is_teaching_faculty(teacher_profile.user))
+        self.assertTrue(user_has_features(teacher_profile.user, ("exams.class_test_export", "academics.homework_create")))
+
+    def test_dynamic_role_templates_table_renders_high_contrast_badges_and_action_buttons(self):
+        self.client.force_login(self.master_user)
+
+        roles_resp = self.client.get(f"{reverse('institute_admin:user_list')}?tab=roles")
+        self.assertEqual(roles_resp.status_code, 200)
+        self.assertContains(roles_resp, 'class="rbac-feature-summary"')
+        self.assertContains(roles_resp, 'class="rbac-feature-count')
+        self.assertContains(roles_resp, 'class="rbac-feature-chips"')
+        self.assertContains(roles_resp, 'class="rbac-feature-chip"')
+        self.assertContains(roles_resp, 'class="rbac-action-group"')
+        self.assertContains(roles_resp, 'class="rbac-action-btn is-clone"')
+        self.assertContains(roles_resp, 'class="rbac-action-btn is-edit"')
+        self.assertContains(roles_resp, 'class="rbac-action-btn is-icon-only is-delete"')
+        self.assertContains(roles_resp, 'class="bi bi-files"')
+        self.assertContains(roles_resp, ".table-modern { margin: 0; width: 100%; min-width: 100%; }")
+        self.assertNotContains(roles_resp, ".role-col-actions { width: 1%")
+        self.assertNotContains(roles_resp, "bg-primary-subtle")
+        self.assertNotContains(roles_resp, "text-primary-emphasis")
+        self.assertNotContains(roles_resp, "bi-copy")
+
+        role_list_resp = self.client.get(reverse("institute_admin:role_list"))
+        self.assertEqual(role_list_resp.status_code, 200)
+        self.assertContains(role_list_resp, 'class="rbac-role-pill is-count"')
+        self.assertContains(role_list_resp, 'class="rbac-action-group"')
+        self.assertNotContains(role_list_resp, "bg-primary-subtle")
+        self.assertNotContains(role_list_resp, "bg-success-subtle")
+
+    def test_rbac_audit_hardening_guards(self):
+        from student_parent.health_views import _is_teacher_locked_user as health_teacher_locked
+        from super_admin.mobile_auth import create_access_token
+        from teacher.class_test_views import _is_teacher_locked_user as class_test_teacher_locked
+        from teacher.models import Exam, ExamAttempt
+        from permissions.service import delete_dynamic_role, toggle_dynamic_role_status
+
+        # 1. academic_session_settings: classes_view cannot save/toggle/delete, can set_current
+        class_viewer, _, _ = self._make_staff_user(
+            "class_viewer_only",
+            granted_features=["academics.classes_view"],
+            override=True,
+        )
+        self.client.force_login(class_viewer)
+        sess_url = reverse("institute_admin:academic_session_settings")
+        self.assertEqual(self.client.get(sess_url).status_code, 200)
+        self.assertEqual(
+            self.client.post(sess_url, {"action": "save", "name": "2027-28", "start_date": "2027-04-01", "end_date": "2028-03-31"}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(sess_url, {"action": "save", "session_id": str(self.year.pk), "name": "Hacked"}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(sess_url, {"action": "toggle_active", "session_id": str(self.year.pk)}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(sess_url, {"action": "delete", "session_id": str(self.year.pk)}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(sess_url, {"action": "set_current", "session_id": str(self.year.pk)}).status_code,
+            302,
+        )
+
+        # 2. exam_attempt_manage & exam_toggle_result_publish enforce write/publish/hide granularity
+        student_user = User.objects.create_user(username="stud_audit", password="Password123!")
+        UserProfile.objects.create(user=student_user, institute=self.institute, role=UserProfile.Role.STUDENT_PARENT)
+        student = StudentProfile.objects.create(
+            user=student_user,
+            institute=self.institute,
+            admission_number="AUD-001",
+            is_active=True,
+        )
+        student_session = StudentAcademicSession.objects.create(
+            student=student,
+            institute=self.institute,
+            academic_year=self.year,
+            admission_number="AUD-001",
+            status=StudentAcademicSession.Status.ACTIVE,
+        )
+        exam = Exam.objects.create(
+            academic_year=self.year,
+            batch=self.batch,
+            course=self.course,
+            subject=self.subject,
+            title="Audit Exam",
+            exam_date=date.today(),
+            duration_minutes=30,
+            total_marks=10,
+            created_by=self.master_user,
+            is_published=True,
+        )
+        attempt = ExamAttempt.objects.create(
+            exam=exam,
+            student=student,
+            academic_session=student_session,
+        )
+        sub_viewer, _, _ = self._make_staff_user(
+            "sub_viewer_only",
+            granted_features=["exams.submission_view"],
+            override=True,
+        )
+        self.client.force_login(sub_viewer)
+        attempt_url = reverse("institute_admin:institute_exam_attempt_manage", args=[exam.pk, attempt.pk])
+        self.assertEqual(self.client.get(attempt_url).status_code, 200)
+        self.assertEqual(self.client.post(attempt_url, {"action": "save_answers"}).status_code, 403)
+        self.assertEqual(self.client.post(attempt_url, {"action": "force_submit"}).status_code, 403)
+
+        pub_only, _, _ = self._make_staff_user(
+            "res_pub_only",
+            granted_features=["exams.result_publish"],
+            override=True,
+        )
+        self.client.force_login(pub_only)
+        vis_url = reverse("institute_admin:institute_exam_toggle_result_publish", args=[exam.pk])
+        self.assertEqual(self.client.post(vis_url, {"action": "hide"}).status_code, 403)
+        self.assertEqual(self.client.post(vis_url, {"action": "publish"}).status_code, 302)
+
+        upd_only, _, _ = self._make_staff_user(
+            "res_upd_only",
+            granted_features=["exams.result_update"],
+            override=True,
+        )
+        self.client.force_login(upd_only)
+        self.assertEqual(self.client.post(vis_url, {"action": "publish"}).status_code, 403)
+        self.assertEqual(self.client.post(vis_url, {"action": "hide"}).status_code, 302)
+
+        # 3. api_v1 dashboard_summary blocks STUDENT_PARENT & allows authorized staff
+        self.client.logout()
+        stud_token = create_access_token(student_user)
+        self.assertEqual(
+            self.client.get("/api/v1/dashboard/summary/", HTTP_AUTHORIZATION=f"Bearer {stud_token}").status_code,
+            403,
+        )
+        master_token = create_access_token(self.master_user)
+        self.assertEqual(
+            self.client.get("/api/v1/dashboard/summary/", HTTP_AUTHORIZATION=f"Bearer {master_token}").status_code,
+            200,
+        )
+
+        # 4. student_parent mobile homework endpoint blocks non-student staff without student/teaching perms
+        fee_only, _, _ = self._make_staff_user(
+            "fee_only_mobile",
+            granted_features=["fees.view"],
+            override=True,
+        )
+        fee_token = create_access_token(fee_only)
+        self.assertEqual(
+            self.client.get(f"/api/mobile/homework/?student_id={student.pk}", HTTP_AUTHORIZATION=f"Bearer {fee_token}").status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(f"/api/mobile/homework/?student_id={student.pk}", HTTP_AUTHORIZATION=f"Bearer {master_token}").status_code,
+            200,
+        )
+
+        # 5. Teaching faculty with extra institute permissions is teacher-locked; Master Admin is not
+        hybrid_teacher, _, _ = self._make_staff_user(
+            "hybrid_teacher_audit",
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+            granted_features=["academics.is_teacher", "academics.classes_view", "students.health_view"],
+            override=True,
+        )
+        self.assertTrue(class_test_teacher_locked(hybrid_teacher, portal="institute"))
+        self.assertTrue(health_teacher_locked(hybrid_teacher, portal="institute"))
+        self.assertFalse(class_test_teacher_locked(self.master_user, portal="institute"))
+        self.assertFalse(health_teacher_locked(self.master_user, portal="institute"))
+
+        # 6. Revoked teacher (UserAccessProfile exists with empty features) is blocked from /teacher/
+        revoked_teacher, _, _ = self._make_staff_user(
+            "revoked_teacher_audit",
+            role=UserProfile.Role.TEACHER,
+            granted_features=[],
+            override=True,
+        )
+        self.client.force_login(revoked_teacher)
+        resp_teacher = self.client.get(reverse("teacher:dashboard"), follow=False)
+        self.assertEqual(resp_teacher.status_code, 403)
+
+        # 7. Service-layer write guards reject view-only actors
+        user_viewer, _, _ = self._make_staff_user(
+            "user_viewer_audit",
+            granted_features=["admin.users_view"],
+            override=True,
+        )
+        target_staff, _, _ = self._make_staff_user(
+            "target_staff_audit",
+            granted_features=["students.view"],
+            override=True,
+        )
+        with self.assertRaises(PermissionDenied):
+            save_user_access_profile(
+                institute=self.institute,
+                target_user=target_staff,
+                actor=user_viewer,
+                granted_features=[],
+            )
+        with self.assertRaises(PermissionDenied):
+            toggle_user_active_status(
+                institute=self.institute,
+                target_user=target_staff,
+                actor=user_viewer,
+            )
+
+        role_viewer, _, _ = self._make_staff_user(
+            "role_viewer_audit",
+            granted_features=["admin.roles_view"],
+            override=True,
+        )
+        sample_role = save_dynamic_role(
+            institute=self.institute,
+            actor=self.master_user,
+            name="Audit Sample Role",
+            features=[],
+        )
+        with self.assertRaises(PermissionDenied):
+            toggle_dynamic_role_status(role=sample_role, actor=role_viewer)
+        with self.assertRaises(PermissionDenied):
+            delete_dynamic_role(role=sample_role, actor=role_viewer)
+
+
+
+

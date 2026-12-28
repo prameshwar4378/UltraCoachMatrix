@@ -1471,7 +1471,8 @@
             <p class="page-subtitle">Manage student login, admission and primary parent details.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            {% if request.user|has_feature:"students.manage" %}
+            {% has_any_feature request.user "students.create" "students.manage" as can_create_students %}
+            {% if can_create_students %}
             <a href="{% url 'institute_admin:student_import_template' %}" class="btn-outline-tool">
                 <i class="bi bi-file-earmark-arrow-down"></i> Template
             </a>
@@ -1484,7 +1485,7 @@
                 <i class="bi bi-arrow-up-right-circle"></i> Promote
             </a>
             {% endif %}
-            {% if request.user|has_feature:"students.manage" %}
+            {% if can_create_students %}
             <button type="button" class="btn-outline-tool" data-bs-toggle="modal" data-bs-target="#dummyStudentModal">
                 <i class="bi bi-database-add"></i> Dummy Students
             </button>
@@ -1732,13 +1733,20 @@
                                 <a href="{% url 'institute_admin:student_dashboard' student.student_id %}" class="btn btn-sm btn-outline-primary action-btn" title="Dashboard">
                                     <i class="bi bi-speedometer2"></i>
                                 </a>
-                                {% if request.user|has_feature:"students.manage" %}
+                                {% has_any_feature request.user "students.create" "students.update" "students.manage" as can_enroll_student_row %}
+                                {% has_any_feature request.user "students.edit" "students.update" "students.manage" as can_edit_student_row %}
+                                {% has_any_feature request.user "students.delete" "students.manage" as can_delete_student_row %}
+                                {% if can_enroll_student_row %}
                                 <a href="{% url 'institute_admin:enrollment_create' %}?student={{ student.student_id }}" class="btn btn-sm btn-outline-success action-btn" data-url="{% url 'institute_admin:enrollment_create' %}?student={{ student.student_id }}" data-ucm-modal="true" data-modal-size="lg" data-modal-title="Enroll Student" onclick="return openStudentWindow(this)" title="Enroll">
                                     <i class="bi bi-diagram-3"></i>
                                 </a>
+                                {% endif %}
+                                {% if can_edit_student_row %}
                                 <a href="{% url 'institute_admin:student_basic_update' student.student_id %}" class="btn btn-sm btn-outline-warning action-btn" data-url="{% url 'institute_admin:student_basic_update' student.student_id %}" data-ucm-modal="true" data-modal-size="lg" data-modal-title="Edit Student Basic Info" onclick="return openStudentWindow(this, 780, 700)" title="Edit Basic">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
+                                {% endif %}
+                                {% if can_delete_student_row %}
                                 <button type="button"
                                         class="btn btn-sm btn-outline-danger action-btn"
                                         data-delete-url="{% url 'institute_admin:student_delete' student.student_id %}"

@@ -25,7 +25,15 @@ from .mobile_auth import (
 from .role_redirects import role_redirect_url
 from .subscription_access import institute_access_status
 from .subscription_warning import SESSION_KEY, subscription_expiry_warning
-from permissions import user_has_features, user_role_display
+from permissions import (
+    get_user_access_profile,
+    user_effective_feature_set,
+    user_has_features,
+    user_has_teacher_app_access,
+    user_is_full_admin,
+    user_is_teaching_faculty,
+    user_role_display,
+)
 from student_parent.models import StudentAcademicSession, StudentBonafideCertificate, StudentTransferCertificate
 from UltraCoachMatrix.email_notifications import on_commit_email, send_institute_welcome
 
@@ -237,6 +245,17 @@ def _json_request_data(request):
 def _user_payload(user):
     profile = getattr(user, "profile", None)
     allowed, access_message = institute_access_status(user)
+    access_profile = get_user_access_profile(user)
+    custom_role = getattr(access_profile, "custom_role", None) if access_profile else None
+    is_master = user_is_full_admin(user)
+    custom_role_name = (
+        custom_role.name
+        if custom_role
+        and custom_role.is_active
+        and not is_master
+        and not (access_profile and access_profile.override_role_features)
+        else None
+    )
     return {
         "id": user.pk,
         "username": user.get_username(),
@@ -247,6 +266,11 @@ def _user_payload(user):
         "institute_id": profile.institute_id if profile else None,
         "subscription_access_allowed": allowed,
         "subscription_access_message": access_message,
+        "permissions": sorted(user_effective_feature_set(user)),
+        "is_master_admin": is_master,
+        "is_teaching_faculty": user_is_teaching_faculty(user),
+        "teacher_app_access": user_has_teacher_app_access(user),
+        "custom_role_name": custom_role_name,
     }
 
 
@@ -413,6 +437,33 @@ def mobile_token_refresh(request):
     refresh_token = get_active_refresh_token(refresh, check_institute_access=False)
     if not refresh_token:
         return JsonResponse({"detail": "Invalid or expired refresh token."}, status=401)
+
+    target_app = str(data.get("app") or "").strip().lower()
+    if target_app == "teacher":
+        allowed, access_message = institute_access_status(refresh_token.user)
+        if not allowed:
+            refresh_token.revoked_at = timezone.now()
+            refresh_token.save(update_fields=["revoked_at"])
+            return JsonResponse(
+                {
+                    "detail": access_message,
+                    "message": access_message,
+                    "code": "subscription_expired",
+                },
+                status=403,
+            )
+        if not user_has_teacher_app_access(refresh_token.user):
+            refresh_token.revoked_at = timezone.now()
+            refresh_token.save(update_fields=["revoked_at"])
+            revoked_msg = "You do not have Teacher Android App access enabled for this account."
+            return JsonResponse(
+                {
+                    "detail": revoked_msg,
+                    "message": revoked_msg,
+                    "code": "teacher_app_access_revoked",
+                },
+                status=403,
+            )
 
     return JsonResponse(
         {

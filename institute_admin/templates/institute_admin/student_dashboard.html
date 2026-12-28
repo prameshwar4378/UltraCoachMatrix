@@ -1861,12 +1861,20 @@
                 </div>
             </div>
             {% has_any_feature request.user "fees.view" "fees.collect" "fees.cancel_refund" as can_see_fees %}
-            {% has_any_feature request.user "academics.attendance_view" "academics.attendance_mark" as can_see_attendance %}
+            {% has_any_feature request.user "academics.attendance_view" "academics.attendance_mark" "academics.attendance_update" as can_see_attendance %}
+            {% has_any_feature request.user "students.documents_create" "students.documents" as can_create_docs %}
+            {% has_any_feature request.user "students.documents_view" "students.documents" as can_view_docs %}
+            {% has_any_feature request.user "students.documents_update" "students.documents_delete" "students.documents" as can_manage_docs %}
+            {% has_any_feature request.user "students.documents_delete" "students.documents" as can_delete_docs %}
+            {% has_any_feature request.user "students.edit" "students.update" "students.manage" as can_edit_student %}
+            {% has_any_feature request.user "students.create" "students.update" "students.manage" as can_create_enrollment %}
+            {% has_any_feature request.user "students.delete" "students.manage" as can_delete_enrollment %}
+            {% has_any_feature request.user "students.health_create" "students.health_edit" "students.health_update" "students.health_manage" as can_manage_health %}
             <div class="hero-actions">
                 <a href="{% url 'institute_admin:student_admission_form' student.pk %}" target="_blank" class="btn btn-light border btn-soft">
                     <i class="bi bi-journal-text"></i> Admission Form
                 </a>
-                {% if is_school_institute and request.user|has_feature:"students.documents" %}
+                {% if is_school_institute and can_create_docs %}
                     <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_tc_generate' student.pk %}" class="btn btn-light border btn-soft" onclick="openStudentDashboardWindow(this, 820, 720)">
                         <i class="bi bi-file-earmark-medical"></i> Generate TC
                     </a>
@@ -1874,7 +1882,7 @@
                         <i class="bi bi-award"></i> Generate Bonafide
                     </a>
                 {% endif %}
-                {% if request.user|has_feature:"students.manage" %}
+                {% if can_create_enrollment %}
                 <a href="javascript:void(0);" data-url="{% url 'institute_admin:enrollment_create' %}?student={{ student.pk }}" class="btn btn-main" onclick="openStudentDashboardWindow(this)">
                     <i class="bi bi-diagram-3"></i> Add Enrollment
                 </a>
@@ -1886,6 +1894,11 @@
                 <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_receive_fee' student.pk %}" class="btn btn-main" onclick="openStudentDashboardWindow(this)">
                     <i class="bi bi-cash-stack"></i> Receive Fee
                 </a>
+                {% endif %}
+                {% if request.user|has_feature:"operations.whatsapp_send" %}
+                <button type="button" class="btn btn-main" style="background:#15803d;border-color:#15803d;" data-bs-toggle="modal" data-bs-target="#studentWhatsAppModal">
+                    <i class="bi bi-whatsapp"></i> WhatsApp
+                </button>
                 {% endif %}
             </div>
         </div>
@@ -2012,7 +2025,7 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
-                        {% if request.user|has_feature:"students.manage" %}
+                        {% if can_edit_student %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=basic" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
                         {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="true" aria-label="Toggle Student Basic Information"><i class="bi bi-chevron-down"></i></button>
@@ -2070,7 +2083,7 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
-                        {% if request.user|has_feature:"students.manage" %}
+                        {% if can_edit_student %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=login" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
                         {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle Student Login"><i class="bi bi-chevron-down"></i></button>
@@ -2108,7 +2121,7 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
-                        {% if request.user|has_feature:"students.manage" %}
+                        {% if can_edit_student %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=parent" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
                         {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Parent Guardian Details"><i class="bi bi-chevron-down"></i></button>
@@ -2164,7 +2177,7 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
-                        {% if request.user|has_feature:"students.manage" %}
+                        {% if can_edit_student %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=address" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
                         {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Address Information"><i class="bi bi-chevron-down"></i></button>
@@ -2215,7 +2228,7 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
-                        {% if request.user|has_feature:"students.manage" %}
+                        {% if can_edit_student %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_update' student.pk %}?section=academic" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 980, 760)"><i class="bi bi-pencil-square"></i> Update</a>
                         {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Academic Information"><i class="bi bi-chevron-down"></i></button>
@@ -2267,7 +2280,7 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
-                        {% if request.user|has_feature:"students.documents" %}
+                        {% if can_create_docs %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_bonafide_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 780, 620)"><i class="bi bi-plus-circle"></i> Generate Bonafide</a>
                         {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle Bonafide Certificate Details"><i class="bi bi-chevron-down"></i></button>
@@ -2311,7 +2324,7 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
-                        {% if request.user|has_feature:"students.documents" %}
+                        {% if can_manage_docs %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_id_card_update' student.pk %}" class="btn btn-sm btn-light border" onclick="openStudentDashboardWindow(this, 720, 520)"><i class="bi bi-pencil-square"></i> Update ID Card</a>
                         {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle ID Card Details"><i class="bi bi-chevron-down"></i></button>
@@ -2349,7 +2362,7 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
-                        {% if request.user|has_feature:"students.documents" %}
+                        {% if can_create_docs %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_tc_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 820, 720)"><i class="bi bi-plus-circle"></i> Generate TC</a>
                         {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Toggle Latest TC Summary"><i class="bi bi-chevron-down"></i></button>
@@ -2398,7 +2411,7 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
-                        {% if request.user|has_feature:"students.documents" %}
+                        {% if can_create_docs %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_bonafide_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 780, 620)"><i class="bi bi-plus-circle"></i> Generate Bonafide</a>
                         {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Bonafide Certificate Records"><i class="bi bi-chevron-down"></i></button>
@@ -2432,10 +2445,12 @@
                                     {% endif %}
                                 </td>
                                 <td data-label="Actions" class="text-end">
-                                    {% if request.user|has_feature:"students.documents" %}
+                                    {% if can_view_docs or can_manage_docs %}
                                     <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
+                                        {% if can_view_docs %}
                                         <a href="{% url 'institute_admin:student_bonafide_print' bonafide.pk %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Download Bonafide</a>
-                                        {% if bonafide.status == "GENERATED" %}
+                                        {% endif %}
+                                        {% if can_manage_docs and bonafide.status == "GENERATED" %}
                                             <form method="post" action="{% url 'institute_admin:student_bonafide_cancel' bonafide.pk %}" class="m-0" onsubmit="return confirm('Cancel this Bonafide Certificate record?');">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Cancel</button>
@@ -2473,7 +2488,7 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
-                        {% if request.user|has_feature:"students.documents" %}
+                        {% if can_create_docs %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_tc_generate' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 820, 720)"><i class="bi bi-plus-circle"></i> Generate TC</a>
                         {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Transfer Certificate Records"><i class="bi bi-chevron-down"></i></button>
@@ -2509,10 +2524,12 @@
                                     {% endif %}
                                 </td>
                                 <td data-label="Actions" class="text-end">
-                                    {% if request.user|has_feature:"students.documents" %}
+                                    {% if can_view_docs or can_manage_docs %}
                                     <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
+                                        {% if can_view_docs %}
                                         <a href="{% url 'institute_admin:student_tc_print' tc.pk %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Download TC</a>
-                                        {% if tc.status == "GENERATED" %}
+                                        {% endif %}
+                                        {% if can_manage_docs and tc.status == "GENERATED" %}
                                             <form method="post" action="{% url 'institute_admin:student_tc_cancel' tc.pk %}" class="m-0" onsubmit="return confirm('Cancel this Transfer Certificate record?');">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Cancel</button>
@@ -2551,7 +2568,7 @@
                         </div>
                     </div>
                     <div class="panel-header-actions">
-                        {% if request.user|has_feature:"students.documents" %}
+                        {% if can_create_docs %}
                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_document_upload' student.pk %}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this, 720, 620)"><i class="bi bi-plus-circle"></i> Upload</a>
                         {% endif %}
                         <button type="button" class="panel-collapse-btn" aria-expanded="false" aria-label="Expand Documents to Collect and Store"><i class="bi bi-chevron-down"></i></button>
@@ -2580,18 +2597,21 @@
                                 <td data-label="Actions" class="text-end">
                                     {% if row.document %}
                                         <div class="d-inline-flex gap-2">
-                                            {% if request.user|has_feature:"students.documents" %}
+                                            {% if can_view_docs %}
                                             <a href="{{ row.document.file.url }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right"></i> View</a>
+                                            {% endif %}
+                                            {% if can_delete_docs %}
                                             <form method="post" action="{% url 'institute_admin:student_document_delete' row.document.pk %}" class="m-0" onsubmit="return confirm('Delete this document record?');">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Delete</button>
                                             </form>
-                                            {% else %}
+                                            {% endif %}
+                                            {% if not can_view_docs and not can_delete_docs %}
                                             <span class="text-muted small">-</span>
                                             {% endif %}
                                         </div>
                                     {% else %}
-                                        {% if request.user|has_feature:"students.documents" %}
+                                        {% if can_create_docs %}
                                         <a href="javascript:void(0);" data-url="{% url 'institute_admin:student_document_upload' student.pk %}?document_type={{ row.document_type|urlencode }}&amp;document_title={{ row.label|urlencode }}" class="btn btn-sm btn-outline-primary" onclick="openStudentDashboardWindow(this, 720, 620)"><i class="bi bi-upload"></i> Upload</a>
                                         {% else %}
                                         <span class="text-muted small">-</span>
@@ -2615,7 +2635,7 @@
         <div class="content-panel" style="--panel-color: var(--violet); --panel-soft: #f5f3ff;">
             <div class="panel-header">
                 <div class="panel-title-wrap"><div class="panel-icon"><i class="bi bi-diagram-3"></i></div><div><div class="section-title-row"><h5 class="panel-title">Enrollments</h5><button type="button" class="section-info-btn" data-feature-info="enrollments" aria-label="Enrollments help"><i class="bi bi-info-lg"></i></button></div><div class="panel-subtitle">Division and class mapping</div></div></div>
-                {% if request.user|has_feature:"students.manage" %}
+                {% if can_create_enrollment %}
                 <a href="javascript:void(0);" data-url="{% url 'institute_admin:enrollment_create' %}?student={{ student.pk }}" class="btn btn-sm btn-main" onclick="openStudentDashboardWindow(this)"><i class="bi bi-plus-circle"></i> Add</a>
                 {% endif %}
             </div>
@@ -2644,10 +2664,14 @@
                                 {% endif %}
                             </td>
                             <td data-label="Actions" class="text-end">
-                                {% if request.user|has_feature:"students.manage" %}
+                                {% if can_edit_student or can_delete_enrollment %}
                                 <div class="d-inline-flex gap-1">
+                                    {% if can_edit_student %}
                                     <a href="javascript:void(0);" data-url="{% url 'institute_admin:enrollment_update' enrollment.pk %}" class="btn btn-sm btn-outline-warning action-btn" onclick="openStudentDashboardWindow(this)" title="Edit"><i class="bi bi-pencil-square"></i></a>
+                                    {% endif %}
+                                    {% if can_delete_enrollment %}
                                     <button type="button" class="btn btn-sm btn-outline-danger action-btn" data-delete-url="{% url 'institute_admin:enrollment_delete' enrollment.pk %}" data-enrollment-name="{{ student_full_name }} - {{ enrollment.batch.name }}" onclick="openStudentEnrollmentDeleteModal(this)" title="Delete"><i class="bi bi-trash"></i></button>
+                                    {% endif %}
                                 </div>
                                 {% else %}
                                     <span class="text-muted small">-</span>
@@ -3181,7 +3205,7 @@
                     <a href="{% url 'institute_admin:student_health_records' %}?search={{ student_session.admission_number|urlencode }}" class="btn btn-light border">
                         <i class="bi bi-grid-3x3-gap"></i><span>Open Dashboard</span>
                     </a>
-                    {% if request.user|has_feature:"students.health_manage" %}
+                    {% if can_manage_health %}
                     <button type="button" class="btn btn-main" data-bs-toggle="modal" data-bs-target="#studentHealthUpdateModal">
                         <i class="bi bi-pencil-square"></i><span>{% if health_summary.t1_recorded or health_summary.t2_recorded %}Update Terms{% else %}Record Terms{% endif %}</span>
                     </button>
@@ -3398,7 +3422,7 @@
     {% endif %}
 </main>
 
-{% if can_view_health and request.user|has_feature:"students.health_manage" %}
+{% if can_view_health and can_manage_health %}
 <div class="modal fade" id="studentHealthUpdateModal" tabindex="-1" aria-labelledby="studentHealthUpdateModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
@@ -4336,5 +4360,40 @@
         updatePinnedState();
     })();
 </script>
+{% if request.user|has_feature:"operations.whatsapp_send" %}
+<div class="modal fade" id="studentWhatsAppModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" action="{% url 'whatsapp_bridge:send_student_quick' student.pk %}" class="modal-content">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="bi bi-whatsapp text-success me-2"></i>Send WhatsApp to Parent</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body d-grid gap-3">
+                <div>
+                    <label class="form-label fw-bold small">Message Purpose / Template</label>
+                    <select name="purpose" class="form-select">
+                        <option value="STUDENT_ADMISSION">Student Admission Welcome</option>
+                        <option value="FEE_REMINDER">Fee Due Reminder</option>
+                        <option value="ATTENDANCE_ABSENT">Attendance Absent Alert</option>
+                        <option value="BIRTHDAY_WISH">Birthday Wish</option>
+                        <option value="CUSTOM">Custom Message</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label fw-bold small">Custom Message (Optional / used for Custom)</label>
+                    <textarea name="custom_message" class="form-control" rows="4" placeholder="Enter custom note for parent..."></textarea>
+                </div>
+                <small class="text-muted">Sent through this institute's own connected WhatsApp session using the default template for the selected purpose.</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-success btn-sm fw-bold px-3"><i class="bi bi-send me-1"></i>Send WhatsApp</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
 {% endblock content %}
 

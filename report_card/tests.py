@@ -4430,3 +4430,103 @@ class ReportCardStreamlinedWorkflowTests(TestCase):
             data={"name": "Blocked"},
         )
         self.assertIn(denied_quick.status_code, (302, 403))
+
+    def test_granular_report_card_permissions_without_legacy_bundles(self):
+        from super_admin.models import DynamicRole, UserAccessProfile, UserProfile
+
+        # Role holds ONLY granular exams.report_card_* keys (NO exams.setup / exams.marks_entry / exams.publish).
+        rc_role = DynamicRole.objects.create(
+            institute=self.institute,
+            name="Granular Report Card Coordinator",
+            features=[
+                "exams.report_card_view",
+                "exams.report_card_marks",
+                "exams.report_card_setup",
+                "exams.report_card_publish",
+            ],
+        )
+        coord = User.objects.create_user(username="rc_granular_coord", password="pass")
+        UserProfile.objects.create(
+            user=coord,
+            institute=self.institute,
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+            onboarding_completed_at=timezone.now(),
+        )
+        UserAccessProfile.objects.create(user=coord, custom_role=rc_role, override_role_features=False)
+
+        assessment = create_assessment(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.div_8a,
+            title="Granular Term 1",
+            created_by=self.admin,
+        )
+        subj = add_assessment_subject(
+            assessment,
+            subject=self.math,
+            max_marks=Decimal("100"),
+            passing_marks=Decimal("35"),
+            weightage=Decimal("100"),
+            actor=self.admin,
+        )
+        comp = add_assessment_subject_component(subj, name="Theory", max_marks=Decimal("100"), actor=self.admin)
+        open_marks_entry(assessment, actor=self.admin)
+        bulk_save_subject_marks(
+            subj,
+            [
+                {"academic_session": self.s1, "component_marks": {comp.pk: "85"}},
+                {"academic_session": self.s2, "component_marks": {comp.pk: "72"}},
+            ],
+            actor=self.admin,
+        )
+
+        self.client.force_login(coord)
+        list_resp = self.client.get(reverse("report_card_admin:assessment_list"))
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertContains(list_resp, "New Assessment")
+
+        classes_resp = self.client.get(reverse("report_card_admin:assessment_classes", args=[assessment.pk]))
+        self.assertEqual(classes_resp.status_code, 200)
+        self.assertEqual(
+            self.client.get(reverse("report_card_admin:blueprint_list")).status_code,
+            200,
+        )
+
+        group_gen = self.client.post(
+            reverse("report_card_admin:assessment_group_action", args=[assessment.pk]),
+            data={"action": "generate_all"},
+        )
+        self.assertEqual(group_gen.status_code, 302)
+
+        preview_resp = self.client.get(reverse("report_card_admin:results_preview", args=[assessment.pk]))
+        self.assertEqual(preview_resp.status_code, 200)
+        self.assertEqual(
+            self.client.get(reverse("report_card_admin:results_export", args=[assessment.pk])).status_code,
+            200,
+        )
+
+        # Marks-only role without setup/publish can inspect list/completion/marks grid but gets 403 on publish.
+        marks_role = DynamicRole.objects.create(
+            institute=self.institute,
+            name="Report Card Marks Only",
+            features=["exams.report_card_view", "exams.report_card_marks"],
+        )
+        marks_staff = User.objects.create_user(username="rc_marks_only", password="pass")
+        UserProfile.objects.create(
+            user=marks_staff,
+            institute=self.institute,
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+            onboarding_completed_at=timezone.now(),
+        )
+        UserAccessProfile.objects.create(user=marks_staff, custom_role=marks_role, override_role_features=False)
+        self.client.force_login(marks_staff)
+        self.assertEqual(self.client.get(reverse("report_card_admin:assessment_list")).status_code, 200)
+        self.assertEqual(
+            self.client.get(reverse("report_card_admin:marks_grid", args=[assessment.pk, subj.pk])).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(reverse("report_card_admin:publish_results", args=[assessment.pk])).status_code,
+            403,
+        )
+

@@ -15,11 +15,15 @@ from permissions import (
     ALL_FEATURE_KEYS,
     FEATURE_GROUPS,
     FEATURE_LABELS,
+    LEGACY_BUNDLE_KEYS,
     access_denied_response,
+    build_matrix_module_groups,
+    expand_for_matrix_selection,
     feature_required,
     get_user_access_profile,
     normalize_feature_list,
     user_active_feature_set,
+    user_effective_feature_set,
     user_has_features,
     user_is_full_admin,
     user_is_teaching_faculty,
@@ -43,23 +47,18 @@ from .forms import DynamicRoleForm, InstituteUserForm
 
 
 def _matrix_feature_groups_for_actor(actor):
-    """Filter FEATURE_GROUPS down to features the current actor holds (anti-escalation UI guard)."""
+    """Build grouped module cards with inline CRUD toggle actions filtered to the actor's access."""
     is_full = user_is_full_admin(actor)
-    allowed = set(ALL_FEATURE_KEYS) if is_full else user_active_feature_set(actor)
-    groups = []
-    for group in FEATURE_GROUPS:
-        visible_features = [feat for feat in group["features"] if feat["key"] in allowed]
-        if visible_features:
-            groups.append({**group, "features": visible_features})
-    return groups
+    allowed = set(ALL_FEATURE_KEYS) if is_full else user_effective_feature_set(actor)
+    return build_matrix_module_groups(allowed_keys=allowed)
 
 
 def _role_presets_map(institute, actor):
     actor_is_full = user_is_full_admin(actor)
-    actor_features = set(ALL_FEATURE_KEYS) if actor_is_full else user_active_feature_set(actor)
+    actor_features = set(ALL_FEATURE_KEYS) if actor_is_full else user_effective_feature_set(actor)
     presets = {}
     for role in DynamicRole.objects.filter(institute=institute).order_by("name"):
-        feats = normalize_feature_list(role.features)
+        feats = sorted(expand_for_matrix_selection(role.features))
         if actor_is_full or set(feats).issubset(actor_features):
             presets[str(role.pk)] = feats
     return presets
@@ -82,7 +81,7 @@ def _build_roles_tab_context(request, institute):
 
     role_rows = []
     for role in roles_qs:
-        norm_feats = normalize_feature_list(role.features)
+        norm_feats = sorted(expand_for_matrix_selection(role.features))
         role_rows.append(
             {
                 "role": role,
@@ -100,10 +99,21 @@ def _build_roles_tab_context(request, institute):
         "role_status": role_status,
         "total_roles": all_roles_count,
         "active_roles": active_roles_count,
+        "can_create_roles": user_has_features(request.user, ("admin.roles_create", "admin.roles")),
+        "can_edit_roles": user_has_features(request.user, ("admin.roles_edit", "admin.roles")),
+        "can_delete_roles": user_has_features(request.user, ("admin.roles_delete", "admin.roles")),
     }
 
 
-@feature_required("admin.users", "admin.roles", "admin.audit_logs")
+def _display_feature_count():
+    return len([key for key in ALL_FEATURE_KEYS if key not in LEGACY_BUNDLE_KEYS])
+
+
+def _effective_display_features(features):
+    return [key for key in expand_for_matrix_selection(features) if key not in LEGACY_BUNDLE_KEYS]
+
+
+@feature_required("admin.users", "admin.users_view", "admin.roles", "admin.roles_view", "admin.audit_logs")
 def user_list(request):
     from .views import (
         filter_user_profiles_for_academic_year,
@@ -117,8 +127,14 @@ def user_list(request):
     if institute:
         ensure_starter_roles_for_institute(institute, only_if_empty=True)
 
-    can_users = user_has_features(request.user, ("admin.users",))
-    can_roles = user_has_features(request.user, ("admin.roles",))
+    can_create_users = user_has_features(request.user, ("admin.users_create", "admin.users"))
+    can_edit_users = user_has_features(request.user, ("admin.users_edit", "admin.users_update", "admin.users"))
+    can_update_user_status = user_has_features(request.user, ("admin.users_update", "admin.users"))
+    can_users = user_has_features(request.user, ("admin.users", "admin.users_view", "admin.users_create", "admin.users_edit", "admin.users_update", "admin.users_delete"))
+    can_create_roles = user_has_features(request.user, ("admin.roles_create", "admin.roles"))
+    can_edit_roles = user_has_features(request.user, ("admin.roles_edit", "admin.roles"))
+    can_delete_roles = user_has_features(request.user, ("admin.roles_delete", "admin.roles"))
+    can_roles = user_has_features(request.user, ("admin.roles", "admin.roles_view", "admin.roles_create", "admin.roles_edit", "admin.roles_delete"))
     can_audit = user_has_features(request.user, ("admin.audit_logs",))
     actor_is_full = user_is_full_admin(request.user)
 
@@ -137,10 +153,16 @@ def user_list(request):
     context = {
         "active_tab": active_tab,
         "can_manage_users": can_users,
+        "can_create_users": can_create_users,
+        "can_edit_users": can_edit_users,
+        "can_update_user_status": can_update_user_status,
         "can_manage_roles": can_roles,
+        "can_create_roles": can_create_roles,
+        "can_edit_roles": can_edit_roles,
+        "can_delete_roles": can_delete_roles,
         "can_view_audit_logs": can_audit,
         "actor_is_full_admin": actor_is_full,
-        "total_feature_count": len(ALL_FEATURE_KEYS),
+        "total_feature_count": _display_feature_count(),
     }
 
     # Tab 1: Users directory & access overview
@@ -222,7 +244,7 @@ def user_list(request):
             u = prof.user
             ap = get_user_access_profile(u)
             is_master = user_is_full_admin(u)
-            feats = user_active_feature_set(u)
+            feats = expand_for_matrix_selection(user_active_feature_set(u))
             can_manage = can_actor_manage_target_user(request.user, u)
             is_last_master = bool(is_master and u.is_active and active_master_count <= 1)
             user_rows.append(
@@ -236,7 +258,7 @@ def user_list(request):
                     "is_teaching_faculty": user_is_teaching_faculty(u),
                     "feature_count": len(feats),
                     "can_manage": can_manage,
-                    "can_toggle_status": bool(can_manage and u.pk != request.user.pk and not is_last_master),
+                    "can_toggle_status": bool(can_update_user_status and can_manage and u.pk != request.user.pk and not is_last_master),
                     "is_last_master": is_last_master,
                 }
             )
@@ -300,7 +322,7 @@ def user_list(request):
     return render(request, "institute_admin/user_list.html", context)
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_create", "admin.users")
 def user_create(request):
     from .views import close_popup_response, get_current_institute
 
@@ -350,15 +372,15 @@ def user_create(request):
             "feature_groups": _matrix_feature_groups_for_actor(request.user),
             "role_presets_json": _role_presets_map(institute, request.user),
             "actor_is_full_admin": user_is_full_admin(request.user),
-            "can_manage_roles": user_has_features(request.user, ("admin.roles",)),
-            "selected_features": set(
+            "can_manage_roles": user_has_features(request.user, ("admin.roles_create", "admin.roles")),
+            "selected_features": expand_for_matrix_selection(
                 form["granted_features"].value() if form.is_bound else (form.initial.get("granted_features") or [])
             ),
         },
     )
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_update", "admin.users_edit", "admin.users")
 def user_update(request, pk):
     from .views import close_popup_response, get_current_institute
 
@@ -376,7 +398,7 @@ def user_update(request, pk):
     if not can_actor_manage_target_user(request.user, profile.user):
         return access_denied_response(
             request,
-            ("admin.users",),
+            ("admin.users_view", "admin.users"),
             message="You do not have permission to view or edit Master Admin accounts.",
         )
 
@@ -421,13 +443,13 @@ def user_update(request, pk):
             "feature_groups": _matrix_feature_groups_for_actor(request.user),
             "role_presets_json": _role_presets_map(profile.institute, request.user),
             "actor_is_full_admin": user_is_full_admin(request.user),
-            "can_manage_roles": user_has_features(request.user, ("admin.roles",)),
-            "selected_features": set(selected_values or []),
+            "can_manage_roles": user_has_features(request.user, ("admin.roles_create", "admin.roles")),
+            "selected_features": expand_for_matrix_selection(selected_values or []),
         },
     )
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_view", "admin.users")
 def user_permissions_view(request, pk):
     from .views import get_current_institute
 
@@ -445,25 +467,35 @@ def user_permissions_view(request, pk):
     if not can_actor_manage_target_user(request.user, profile.user):
         return access_denied_response(
             request,
-            ("admin.users",),
+            ("admin.users_view", "admin.users"),
             message="You do not have permission to inspect Master Admin accounts.",
         )
 
     target_user = profile.user
     ap = get_user_access_profile(target_user)
-    active_set = user_active_feature_set(target_user)
+    raw_active = user_active_feature_set(target_user)
+    active_set = user_effective_feature_set(target_user)
     grouped = []
-    for group in FEATURE_GROUPS:
-        items = []
-        for feat in group["features"]:
-            key = feat["key"]
-            enabled = (
-                user_is_teaching_faculty(target_user)
-                if key == "academics.is_teacher"
-                else (key in active_set)
-            )
-            items.append({**feat, "enabled": enabled})
-        grouped.append({**group, "features": items, "enabled_count": sum(1 for item in items if item["enabled"])})
+    module_groups = build_matrix_module_groups()
+    for group in module_groups:
+        modules = []
+        enabled_in_group = 0
+        total_in_group = 0
+        for mod in group["modules"]:
+            actions = []
+            for act in mod["actions"]:
+                key = act["key"]
+                enabled = (
+                    user_is_teaching_faculty(target_user)
+                    if key == "academics.is_teacher"
+                    else (key in active_set)
+                )
+                actions.append({**act, "enabled": enabled})
+                total_in_group += 1
+                if enabled:
+                    enabled_in_group += 1
+            modules.append({**mod, "actions": actions, "enabled_count": sum(1 for a in actions if a["enabled"])})
+        grouped.append({**group, "modules": modules, "enabled_count": enabled_in_group, "total_count": total_in_group})
 
     return render(
         request,
@@ -475,14 +507,16 @@ def user_permissions_view(request, pk):
             "role_label": user_role_display(target_user),
             "is_master_admin": user_is_full_admin(target_user),
             "is_teaching_faculty": user_is_teaching_faculty(target_user),
-            "active_count": len(active_set),
-            "total_feature_count": len(ALL_FEATURE_KEYS),
+            "can_edit_users": user_has_features(request.user, ("admin.users_edit", "admin.users_update", "admin.users")),
+            "active_count": len(expand_for_matrix_selection(active_set)),
+            "total_feature_count": _display_feature_count(),
             "grouped_permissions": grouped,
+            "raw_legacy_keys": sorted(k for k in raw_active if k in LEGACY_BUNDLE_KEYS),
         },
     )
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_update", "admin.users")
 @require_POST
 def user_toggle_status(request, pk):
     from .views import get_current_institute
@@ -498,7 +532,7 @@ def user_toggle_status(request, pk):
     if not can_actor_manage_target_user(request.user, profile.user):
         return access_denied_response(
             request,
-            ("admin.users",),
+            ("admin.users_update", "admin.users"),
             message="You cannot change active status for Master Admin accounts.",
         )
 
@@ -521,7 +555,7 @@ def user_toggle_status(request, pk):
     return redirect("institute_admin:user_list")
 
 
-@feature_required("admin.users")
+@feature_required("admin.users_delete", "admin.users")
 def user_delete(request, pk):
     from .views import get_current_institute
 
@@ -536,7 +570,7 @@ def user_delete(request, pk):
     if not can_actor_manage_target_user(request.user, profile.user):
         return access_denied_response(
             request,
-            ("admin.users",),
+            ("admin.users_delete", "admin.users"),
             message="You do not have permission to delete Master Admin accounts.",
         )
 
@@ -559,7 +593,7 @@ def user_delete(request, pk):
     return redirect("institute_admin:user_list")
 
 
-@feature_required("admin.roles")
+@feature_required("admin.roles_view", "admin.roles")
 def role_list(request):
     from .views import get_current_institute
 
@@ -569,16 +603,16 @@ def role_list(request):
     ctx = _build_roles_tab_context(request, institute)
     ctx.update(
         {
-            "can_manage_users": user_has_features(request.user, ("admin.users",)),
+            "can_manage_users": user_has_features(request.user, ("admin.users", "admin.users_view")),
             "can_manage_roles": True,
             "can_view_audit_logs": user_has_features(request.user, ("admin.audit_logs",)),
-            "total_feature_count": len(ALL_FEATURE_KEYS),
+            "total_feature_count": _display_feature_count(),
         }
     )
     return render(request, "institute_admin/role_list.html", ctx)
 
 
-@feature_required("admin.roles")
+@feature_required("admin.roles_create", "admin.roles")
 def role_create(request):
     from .views import close_popup_response, get_current_institute
 
@@ -593,7 +627,7 @@ def role_create(request):
         if not can_actor_manage_role(request.user, cloned_from):
             return access_denied_response(
                 request,
-                ("admin.roles",),
+                ("admin.roles_create", "admin.roles"),
                 message="You cannot clone a role holding permissions outside your own access.",
             )
 
@@ -634,12 +668,12 @@ def role_create(request):
             "subtitle": "Select granular feature permissions to bundle into this reusable role.",
             "button_text": "Save Role Template",
             "feature_groups": _matrix_feature_groups_for_actor(request.user),
-            "selected_features": set(selected_values or []),
+            "selected_features": expand_for_matrix_selection(selected_values or []),
         },
     )
 
 
-@feature_required("admin.roles")
+@feature_required("admin.roles_edit", "admin.roles")
 def role_update(request, pk):
     from .views import close_popup_response, get_current_institute
 
@@ -648,7 +682,7 @@ def role_update(request, pk):
     if not can_actor_manage_role(request.user, role):
         return access_denied_response(
             request,
-            ("admin.roles",),
+            ("admin.roles_edit", "admin.roles"),
             message="You cannot edit a role template containing permissions you do not hold.",
         )
 
@@ -687,12 +721,12 @@ def role_update(request, pk):
             "subtitle": "Updating features automatically updates every non-overridden user assigned to this role.",
             "button_text": "Update Role Template",
             "feature_groups": _matrix_feature_groups_for_actor(request.user),
-            "selected_features": set(selected_values or []),
+            "selected_features": expand_for_matrix_selection(selected_values or []),
         },
     )
 
 
-@feature_required("admin.roles")
+@feature_required("admin.roles_edit", "admin.roles")
 @require_POST
 def role_toggle_status(request, pk):
     from .views import get_current_institute
@@ -700,7 +734,7 @@ def role_toggle_status(request, pk):
     institute = get_current_institute(request)
     role = get_object_or_404(DynamicRole, pk=pk, institute=institute)
     if not can_actor_manage_role(request.user, role):
-        return access_denied_response(request, ("admin.roles",))
+        return access_denied_response(request, ("admin.roles_edit", "admin.roles"))
 
     toggle_dynamic_role_status(role=role, actor=request.user, request=request)
     messages.success(request, f"Role '{role.name}' {'activated' if role.is_active else 'deactivated'}.")
@@ -708,7 +742,7 @@ def role_toggle_status(request, pk):
     return redirect(next_url)
 
 
-@feature_required("admin.roles")
+@feature_required("admin.roles_delete", "admin.roles")
 @require_POST
 def role_delete(request, pk):
     from .views import get_current_institute
@@ -716,7 +750,7 @@ def role_delete(request, pk):
     institute = get_current_institute(request)
     role = get_object_or_404(DynamicRole, pk=pk, institute=institute)
     if not can_actor_manage_role(request.user, role):
-        return access_denied_response(request, ("admin.roles",))
+        return access_denied_response(request, ("admin.roles_delete", "admin.roles"))
 
     role_name = role.name
     detached_count = delete_dynamic_role(role=role, actor=request.user, request=request)
@@ -728,7 +762,7 @@ def role_delete(request, pk):
     return redirect(next_url)
 
 
-@feature_required("admin.roles")
+@feature_required("admin.roles_create", "admin.roles")
 @require_POST
 def role_quick_create(request):
     """Inline AJAX endpoint inside User Form to create a new DynamicRole and auto-select it."""

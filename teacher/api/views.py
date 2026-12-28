@@ -24,14 +24,28 @@ from institute_admin.fee_labels import (
 from institute_admin.models import Course, NoticeRead, Subject
 from report_card.models import ReportCardAssessment
 from report_card.selectors import get_active_academic_year_for_request, get_teacher_accessible_assessments
+from permissions import (
+    get_user_access_profile,
+    user_effective_feature_set,
+    user_has_features,
+    user_has_teacher_app_access,
+    user_is_full_admin,
+    user_is_teaching_faculty,
+    user_role_display,
+)
+from student_parent.health_service import (
+    build_student_health_summary,
+    get_student_health_history,
+    save_student_health_terms,
+)
 from student_parent.notifications import notify_exam_results_declared
-from student_parent.models import StudentAcademicSession, StudentEnrollment
+from student_parent.models import StudentAcademicSession, StudentEnrollment, StudentHealthRecord
 from ..class_test_service import bulk_save_class_test_marks
 from ..models import Attendance, ClassTest, ClassTestMark, Exam, ExamAttempt, ExamQuestion, ExamQuestionAttempt, ExamQuestionOption, ExamResult, Homework, HomeworkAttachment
 from ..views import build_pdf_document, pdf_rect, pdf_text, recalculate_exam_attempt, sync_exam_total_marks, teacher_attempt_percentage, teacher_students_for_batches
 from .authentication import MobileBearerAuthentication
 from .pagination import TeacherMobilePagination
-from .permissions import IsTeacherMobileUser
+from .permissions import IsTeacherMobileUser, TeacherAccessExceptionMixin
 from .responses import api_response, list_response
 from .serializers import (
     AcademicYearSerializer,
@@ -86,7 +100,7 @@ from .services import (
 )
 
 
-class TeacherMobileAPIView(APIView):
+class TeacherMobileAPIView(TeacherAccessExceptionMixin, APIView):
     authentication_classes = [MobileBearerAuthentication]
     permission_classes = [IsTeacherMobileUser]
     pagination_class = TeacherMobilePagination
@@ -111,7 +125,11 @@ class TeacherPdfRenderer(BaseRenderer):
     charset = None
 
     def render(self, data, accepted_media_type=None, renderer_context=None):
-        return data
+        if isinstance(data, (bytes, bytearray)):
+            return bytes(data)
+        if isinstance(data, str):
+            return data.encode("utf-8")
+        return json.dumps(data, default=str).encode("utf-8")
 
 
 class TeacherExcelRenderer(BaseRenderer):
@@ -120,11 +138,155 @@ class TeacherExcelRenderer(BaseRenderer):
     charset = None
 
     def render(self, data, accepted_media_type=None, renderer_context=None):
-        return data
+        if isinstance(data, (bytes, bytearray)):
+            return bytes(data)
+        if isinstance(data, str):
+            return data.encode("utf-8")
+        return json.dumps(data, default=str).encode("utf-8")
 
 
 class TeacherXlsxRenderer(TeacherExcelRenderer):
     format = "xlsx"
+
+
+def _forbidden_feature_response(message="You do not have permission to perform this action."):
+    return api_response(
+        data={"code": "permission_denied"},
+        message=message,
+        status_code=status.HTTP_403_FORBIDDEN,
+    )
+
+
+TEACHER_DASHBOARD_FEATURES = ("academics.teacher_dashboard_view",)
+ALL_DIVISIONS_FEATURES = ("academics.all_divisions_view",)
+STUDENT_ROSTER_FEATURES = (
+    "academics.division_students_view",
+    "students.view",
+    "academics.attendance_view",
+    "academics.attendance_mark",
+    "academics.attendance_update",
+    "students.health_view",
+    "students.health_create",
+    "students.health_edit",
+    "students.health_update",
+    "students.health_manage",
+    "exams.class_test_view",
+    "exams.class_test_create",
+    "exams.class_test_marks",
+)
+STUDENT_PROFILE_VIEW_FEATURES = (
+    "academics.division_students_view",
+    "students.view",
+    "students.health_view",
+    "students.health_create",
+    "students.health_edit",
+    "students.health_update",
+    "students.health_manage",
+)
+HEALTH_VIEW_FEATURES = (
+    "students.health_view",
+    "students.health_create",
+    "students.health_edit",
+    "students.health_update",
+    "students.health_delete",
+    "students.health_export",
+    "students.health_manage",
+)
+HEALTH_CREATE_FEATURES = ("students.health_create", "students.health_manage")
+HEALTH_EDIT_FEATURES = ("students.health_edit", "students.health_update", "students.health_manage")
+ATTENDANCE_VIEW_FEATURES = ("academics.attendance_view", "academics.attendance_mark", "academics.attendance_update")
+ATTENDANCE_MARK_FEATURES = ("academics.attendance_mark",)
+ATTENDANCE_UPDATE_FEATURES = ("academics.attendance_update",)
+HOMEWORK_VIEW_FEATURES = (
+    "academics.homework_view",
+    "academics.homework_create",
+    "academics.homework_edit",
+    "academics.homework_update",
+    "academics.homework_delete",
+    "academics.homework",
+)
+HOMEWORK_CREATE_FEATURES = ("academics.homework_create", "academics.homework")
+HOMEWORK_EDIT_ONLY_FEATURES = ("academics.homework_edit", "academics.homework")
+HOMEWORK_UPDATE_ONLY_FEATURES = ("academics.homework_update", "academics.homework")
+HOMEWORK_EDIT_FEATURES = ("academics.homework_edit", "academics.homework_update", "academics.homework")
+HOMEWORK_DELETE_FEATURES = ("academics.homework_delete", "academics.homework")
+NOTICE_VIEW_FEATURES = ("operations.notices_view", "operations.notices_manage")
+MESSAGE_SEND_FEATURES = ("operations.teacher_messages_send", "operations.notices_manage")
+EXAM_VIEW_FEATURES = (
+    "exams.exam_view",
+    "exams.exam_create",
+    "exams.exam_edit",
+    "exams.exam_update",
+    "exams.exam_delete",
+    "exams.exam_publish",
+    "exams.question_view",
+    "exams.submission_view",
+    "exams.result_view",
+    "exams.setup",
+    "exams.marks_entry",
+    "exams.publish",
+)
+EXAM_CREATE_FEATURES = ("exams.exam_create", "exams.setup")
+EXAM_EDIT_ONLY_FEATURES = ("exams.exam_edit", "exams.setup")
+EXAM_UPDATE_ONLY_FEATURES = ("exams.exam_update", "exams.setup")
+EXAM_EDIT_FEATURES = ("exams.exam_edit", "exams.exam_update", "exams.setup")
+EXAM_DELETE_FEATURES = ("exams.exam_delete", "exams.setup")
+EXAM_PUBLISH_FEATURES = ("exams.exam_publish", "exams.publish", "exams.setup")
+QUESTION_VIEW_FEATURES = (
+    "exams.question_view",
+    "exams.question_create",
+    "exams.question_edit",
+    "exams.question_update",
+    "exams.question_delete",
+    "exams.exam_view",
+    "exams.setup",
+)
+QUESTION_CREATE_FEATURES = ("exams.question_create", "exams.setup")
+QUESTION_EDIT_ONLY_FEATURES = ("exams.question_edit", "exams.setup")
+QUESTION_UPDATE_ONLY_FEATURES = ("exams.question_update", "exams.setup")
+QUESTION_EDIT_FEATURES = ("exams.question_edit", "exams.question_update", "exams.setup")
+QUESTION_DELETE_FEATURES = ("exams.question_delete", "exams.setup")
+SUBMISSION_VIEW_FEATURES = (
+    "exams.submission_view",
+    "exams.submission_edit",
+    "exams.submission_update",
+    "exams.submission_delete",
+    "exams.setup",
+    "exams.marks_entry",
+    "exams.publish",
+)
+SUBMISSION_EDIT_FEATURES = ("exams.submission_edit", "exams.marks_entry", "exams.setup")
+SUBMISSION_UPDATE_FEATURES = ("exams.submission_update", "exams.marks_entry", "exams.setup")
+SUBMISSION_DELETE_FEATURES = ("exams.submission_delete", "exams.setup")
+RESULT_VIEW_FEATURES = ("exams.result_view", "exams.result_publish", "exams.result_update", "exams.publish", "exams.marks_entry")
+RESULT_PUBLISH_FEATURES = ("exams.result_publish", "exams.publish")
+RESULT_UPDATE_FEATURES = ("exams.result_update", "exams.publish")
+ATTENDANCE_REPORT_VIEW_FEATURES = (
+    "reports.attendance_export",
+    "academics.attendance_export",
+    "academics.attendance_view",
+    "academics.attendance_mark",
+    "reports.view",
+)
+ATTENDANCE_REPORT_EXPORT_FEATURES = ("reports.attendance_export", "academics.attendance_export", "reports.export")
+RESULT_REPORT_VIEW_FEATURES = ("reports.results_export", "exams.result_view", "exams.publish", "reports.view")
+RESULT_REPORT_EXPORT_FEATURES = ("reports.results_export", "reports.export")
+CLASS_TEST_VIEW_FEATURES = (
+    "exams.class_test_view",
+    "exams.class_test_create",
+    "exams.class_test_edit",
+    "exams.class_test_update",
+    "exams.class_test_marks",
+    "exams.class_test_delete",
+    "exams.class_test_export",
+    "exams.marks_entry",
+    "exams.setup",
+)
+CLASS_TEST_CREATE_FEATURES = ("exams.class_test_create", "exams.setup")
+CLASS_TEST_EDIT_FEATURES = ("exams.class_test_edit", "exams.class_test_update", "exams.setup")
+CLASS_TEST_DELETE_FEATURES = ("exams.class_test_delete", "exams.setup")
+CLASS_TEST_MARKS_FEATURES = ("exams.class_test_marks", "exams.class_test_update", "exams.marks_entry", "exams.setup")
+CLASS_TEST_EXPORT_FEATURES = ("exams.class_test_export", "exams.marks_entry", "exams.setup")
 
 
 class TeacherDashboardAPI(TeacherMobileAPIView):
@@ -133,135 +295,209 @@ class TeacherDashboardAPI(TeacherMobileAPIView):
         batches = teacher_assigned_batches(request)
         today = today_date()
         week_end = today + timedelta(days=7)
-        students_qs = teacher_students_for_batches(batches)
-        homework_qs = Homework.objects.filter(batch__in=batches)
-        exam_qs = exam_queryset(request)
-        class_test_count = ClassTest.objects.filter(batch__in=batches).count()
-        today_attendance = Attendance.objects.filter(batch__in=batches, date=today)
-        present_today = today_attendance.filter(status=Attendance.Status.PRESENT).count()
-        marked_count = today_attendance.count()
-        attempts_qs = ExamAttempt.objects.filter(exam__in=exam_qs)
-        submitted_attempts = attempts_qs.filter(submitted_at__isnull=False)
-        report_card_qs = get_teacher_accessible_assessments(
+
+        access_profile = get_user_access_profile(request.user)
+        custom_role = getattr(access_profile, "custom_role", None) if access_profile else None
+        can_dashboard = user_has_features(request.user, TEACHER_DASHBOARD_FEATURES)
+        can_students = user_has_features(request.user, ("academics.division_students_view", "students.view"))
+        can_attendance = user_has_features(request.user, ATTENDANCE_VIEW_FEATURES)
+        can_homework = user_has_features(request.user, HOMEWORK_VIEW_FEATURES)
+        can_exams = user_has_features(request.user, EXAM_VIEW_FEATURES)
+        can_class_tests = user_has_features(request.user, CLASS_TEST_VIEW_FEATURES)
+        can_submissions = user_has_features(request.user, SUBMISSION_VIEW_FEATURES)
+        can_results = user_has_features(request.user, RESULT_VIEW_FEATURES)
+        can_report_cards = user_has_features(
             request.user,
-            academic_year=active_year,
+            ("exams.report_card_view", "exams.report_card_marks", "exams.marks_entry", "exams.publish"),
+        )
+        can_notices = user_has_features(request.user, NOTICE_VIEW_FEATURES)
+
+        students_qs = teacher_students_for_batches(batches) if (can_dashboard and can_students) else StudentAcademicSession.objects.none()
+        homework_qs = Homework.objects.filter(batch__in=batches) if can_homework else Homework.objects.none()
+        exam_qs = exam_queryset(request) if (can_exams or can_submissions or can_results) else Exam.objects.none()
+        class_test_count = ClassTest.objects.filter(batch__in=batches).count() if can_class_tests else 0
+        today_attendance = (
+            Attendance.objects.filter(batch__in=batches, date=today)
+            if (can_dashboard and can_attendance)
+            else Attendance.objects.none()
+        )
+        present_today = today_attendance.filter(status=Attendance.Status.PRESENT).count() if (can_dashboard and can_attendance) else 0
+        marked_count = today_attendance.count() if can_attendance else 0
+        if not can_dashboard and can_attendance:
+            marked_badge_count = Attendance.objects.filter(batch__in=batches, date=today).count()
+        else:
+            marked_badge_count = marked_count
+        attempts_qs = ExamAttempt.objects.filter(exam__in=exam_qs) if (can_dashboard and (can_submissions or can_results)) else ExamAttempt.objects.none()
+        submitted_attempts = attempts_qs.filter(submitted_at__isnull=False)
+        report_card_qs = (
+            get_teacher_accessible_assessments(request.user, academic_year=active_year)
+            if can_report_cards
+            else ReportCardAssessment.objects.none()
         )
         local_today = timezone.localdate()
-        allocated_birthday_enrollments = list(
-            teacher_allocated_birthday_enrollments(request, batches=batches)
-        )
-        today_birthday_enrollments = [
-            enrollment
-            for enrollment in allocated_birthday_enrollments
-            if enrollment.student.date_of_birth.month == local_today.month
-            and enrollment.student.date_of_birth.day == local_today.day
-        ]
-        today_birthdays = serialize_today_birthdays(
-            today_birthday_enrollments,
-            request=request,
-        )
-        birthday_reminders = serialize_birthday_reminders(
-            allocated_birthday_enrollments,
-        )
-        today_notice_list = list(teacher_today_notice_queryset(request, active_year=active_year))
-        today_notice_read_ids = (
-            set(
-                NoticeRead.objects.filter(
-                    user=request.user,
-                    notice_id__in=[notice.pk for notice in today_notice_list],
-                ).values_list("notice_id", flat=True)
+        if can_dashboard and can_students:
+            allocated_birthday_enrollments = list(
+                teacher_allocated_birthday_enrollments(request, batches=batches)
             )
-            if today_notice_list
-            else set()
-        )
-        today_notices = serialize_today_notices(
-            today_notice_list,
-            assigned_batches=batches,
-            read_ids=today_notice_read_ids,
-        )
-        report_card_status_counts = {
-            status_value: report_card_qs.filter(status=status_value).count()
-            for status_value, _status_label in ReportCardAssessment.Status.choices
-        }
+            today_birthday_enrollments = [
+                enrollment
+                for enrollment in allocated_birthday_enrollments
+                if enrollment.student.date_of_birth.month == local_today.month
+                and enrollment.student.date_of_birth.day == local_today.day
+            ]
+            today_birthdays = serialize_today_birthdays(
+                today_birthday_enrollments,
+                request=request,
+            )
+            birthday_reminders = serialize_birthday_reminders(
+                allocated_birthday_enrollments,
+            )
+        else:
+            today_birthdays = []
+            birthday_reminders = []
 
-        payload = {
-            "batch_count": batches.count(),
-            "student_count": students_qs.count(),
-            "homework_count": homework_qs.count(),
-            "exam_count": exam_qs.count(),
-            "class_test_count": class_test_count,
-            "today_attendance_count": marked_count,
-            "present_today": present_today,
-            "absent_today": today_attendance.filter(status=Attendance.Status.ABSENT).count(),
-            "late_today": today_attendance.filter(status=Attendance.Status.LATE).count(),
-            "attendance_rate": round((present_today / marked_count) * 100, 1) if marked_count else 0,
-            "open_homework_count": homework_qs.filter(Q(due_date__isnull=True) | Q(due_date__gte=today)).count(),
-            "due_soon_homework_count": homework_qs.filter(due_date__range=(today, week_end)).count(),
-            "overdue_homework_count": homework_qs.filter(due_date__lt=today).count(),
-            "published_exam_count": exam_qs.filter(is_published=True).count(),
-            "draft_exam_count": exam_qs.filter(is_published=False).count(),
-            "upcoming_exam_count": exam_qs.filter(exam_date__gte=today).count(),
-            "submitted_attempt_count": submitted_attempts.count(),
-            "pending_submission_count": attempts_qs.filter(submitted_at__isnull=True).count(),
-            "result_count": submitted_attempts.count(),
-            "assigned_batches": BatchSerializer(assigned_batches_with_counts(request), many=True).data,
-            "recent_homework": HomeworkSerializer(homework_queryset(request)[:6], many=True).data,
-            "recent_exams": ExamSerializer(exam_qs.order_by("exam_date")[:6], many=True).data,
-            "recent_results": AttemptSerializer(submitted_attempts_queryset(request)[:6], many=True).data,
-            "report_card_count": report_card_qs.count(),
-            "report_card_marks_entry_open_count": report_card_status_counts.get(ReportCardAssessment.Status.MARKS_ENTRY_OPEN, 0),
-            "report_card_marks_entry_completed_count": report_card_status_counts.get(ReportCardAssessment.Status.MARKS_ENTRY_COMPLETED, 0),
-            "report_card_status_counts": report_card_status_counts,
-            "recent_report_cards": [
-                {
-                    "id": assessment.pk,
-                    "title": assessment.title,
-                    "academic_year": assessment.academic_year_name_snapshot,
-                    "batch_name": assessment.batch_name_snapshot,
-                    "status": assessment.status,
-                    "status_label": assessment.get_status_display(),
-                    "assessment_date": assessment.assessment_date.isoformat() if assessment.assessment_date else None,
-                    "result_date": assessment.result_date.isoformat() if assessment.result_date else None,
-                    "endpoint": f"/api/mobile/report-cards/teacher/assessments/{assessment.pk}/",
-                }
-                for assessment in report_card_qs.order_by("-updated_at", "-id")[:6]
-            ],
-            "academic_year_id": active_year.pk if active_year else None,
-            "today_birthdays": today_birthdays,
-            "birthday_reminders": birthday_reminders,
-            "today_notices": today_notices,
-            "quick_actions": [
+        if can_dashboard and can_notices:
+            today_notice_list = list(teacher_today_notice_queryset(request, active_year=active_year))
+            today_notice_read_ids = (
+                set(
+                    NoticeRead.objects.filter(
+                        user=request.user,
+                        notice_id__in=[notice.pk for notice in today_notice_list],
+                    ).values_list("notice_id", flat=True)
+                )
+                if today_notice_list
+                else set()
+            )
+            today_notices = serialize_today_notices(
+                today_notice_list,
+                assigned_batches=batches,
+                read_ids=today_notice_read_ids,
+            )
+        else:
+            today_notices = []
+
+        report_card_status_counts = (
+            {
+                status_value: report_card_qs.filter(status=status_value).count()
+                for status_value, _status_label in ReportCardAssessment.Status.choices
+            }
+            if can_report_cards
+            else {status_value: 0 for status_value, _status_label in ReportCardAssessment.Status.choices}
+        )
+
+        quick_actions = []
+        if can_attendance:
+            quick_actions.append(
                 {
                     "key": "attendance",
                     "label": "Attendance",
                     "endpoint": "/api/mobile/teacher/attendance/",
-                    "badge_count": marked_count,
-                },
+                    "badge_count": marked_badge_count,
+                }
+            )
+        if can_homework:
+            quick_actions.append(
                 {
                     "key": "homework",
                     "label": "Homework",
                     "endpoint": "/api/mobile/teacher/assignments/",
                     "badge_count": homework_qs.count(),
-                },
+                }
+            )
+        if can_exams:
+            quick_actions.append(
                 {
                     "key": "online_exams",
                     "label": "Online Exams",
                     "endpoint": "/api/mobile/teacher/exams/",
                     "badge_count": exam_qs.count(),
-                },
+                }
+            )
+        if can_report_cards:
+            quick_actions.append(
                 {
                     "key": "report_cards",
                     "label": "Report Cards",
                     "endpoint": "/api/mobile/report-cards/teacher/assessments/",
                     "badge_count": report_card_status_counts.get(ReportCardAssessment.Status.MARKS_ENTRY_OPEN, 0),
-                },
+                }
+            )
+        if can_class_tests:
+            quick_actions.append(
                 {
                     "key": "class_tests",
                     "label": "Class Tests",
                     "endpoint": "/api/mobile/teacher/class-tests/",
                     "badge_count": class_test_count,
-                },
-            ],
+                }
+            )
+
+        is_master = user_is_full_admin(request.user)
+        custom_role_name = (
+            custom_role.name
+            if custom_role
+            and custom_role.is_active
+            and not is_master
+            and not (access_profile and access_profile.override_role_features)
+            else None
+        )
+        payload = {
+            "permissions": sorted(user_effective_feature_set(request.user)),
+            "teacher_app_access": user_has_teacher_app_access(request.user),
+            "role_display": user_role_display(request.user),
+            "is_master_admin": is_master,
+            "is_teaching_faculty": user_is_teaching_faculty(request.user),
+            "custom_role_name": custom_role_name,
+            "batch_count": batches.count(),
+            "student_count": students_qs.count(),
+            "homework_count": homework_qs.count() if can_dashboard and can_homework else 0,
+            "exam_count": exam_qs.count() if can_dashboard and can_exams else 0,
+            "class_test_count": class_test_count if can_dashboard and can_class_tests else 0,
+            "today_attendance_count": marked_count,
+            "present_today": present_today,
+            "absent_today": today_attendance.filter(status=Attendance.Status.ABSENT).count() if (can_dashboard and can_attendance) else 0,
+            "late_today": today_attendance.filter(status=Attendance.Status.LATE).count() if (can_dashboard and can_attendance) else 0,
+            "attendance_rate": round((present_today / marked_count) * 100, 1) if marked_count else 0,
+            "open_homework_count": homework_qs.filter(Q(due_date__isnull=True) | Q(due_date__gte=today)).count() if (can_dashboard and can_homework) else 0,
+            "due_soon_homework_count": homework_qs.filter(due_date__range=(today, week_end)).count() if (can_dashboard and can_homework) else 0,
+            "overdue_homework_count": homework_qs.filter(due_date__lt=today).count() if (can_dashboard and can_homework) else 0,
+            "published_exam_count": exam_qs.filter(is_published=True).count() if (can_dashboard and can_exams) else 0,
+            "draft_exam_count": exam_qs.filter(is_published=False).count() if (can_dashboard and can_exams) else 0,
+            "upcoming_exam_count": exam_qs.filter(exam_date__gte=today).count() if (can_dashboard and can_exams) else 0,
+            "submitted_attempt_count": submitted_attempts.count() if (can_dashboard and can_submissions) else 0,
+            "pending_submission_count": attempts_qs.filter(submitted_at__isnull=True).count() if (can_dashboard and can_submissions) else 0,
+            "result_count": submitted_attempts.count() if (can_dashboard and can_results) else 0,
+            "assigned_batches": BatchSerializer(assigned_batches_with_counts(request), many=True).data,
+            "recent_homework": HomeworkSerializer(homework_queryset(request)[:6], many=True).data if (can_dashboard and can_homework) else [],
+            "recent_exams": ExamSerializer(exam_qs.order_by("exam_date")[:6], many=True).data if (can_dashboard and can_exams) else [],
+            "recent_results": AttemptSerializer(submitted_attempts_queryset(request)[:6], many=True).data if (can_dashboard and can_results) else [],
+            "report_card_count": report_card_qs.count() if can_dashboard and can_report_cards else 0,
+            "report_card_marks_entry_open_count": report_card_status_counts.get(ReportCardAssessment.Status.MARKS_ENTRY_OPEN, 0) if (can_dashboard and can_report_cards) else 0,
+            "report_card_marks_entry_completed_count": report_card_status_counts.get(ReportCardAssessment.Status.MARKS_ENTRY_COMPLETED, 0) if (can_dashboard and can_report_cards) else 0,
+            "report_card_status_counts": report_card_status_counts,
+            "recent_report_cards": (
+                [
+                    {
+                        "id": assessment.pk,
+                        "title": assessment.title,
+                        "academic_year": assessment.academic_year_name_snapshot,
+                        "batch_name": assessment.batch_name_snapshot,
+                        "status": assessment.status,
+                        "status_label": assessment.get_status_display(),
+                        "assessment_date": assessment.assessment_date.isoformat() if assessment.assessment_date else None,
+                        "result_date": assessment.result_date.isoformat() if assessment.result_date else None,
+                        "endpoint": f"/api/mobile/report-cards/teacher/assessments/{assessment.pk}/",
+                    }
+                    for assessment in report_card_qs.order_by("-updated_at", "-id")[:6]
+                ]
+                if (can_dashboard and can_report_cards)
+                else []
+            ),
+            "academic_year_id": active_year.pk if active_year else None,
+            "today_birthdays": today_birthdays,
+            "birthday_reminders": birthday_reminders,
+            "today_notices": today_notices,
+            "quick_actions": quick_actions,
         }
         return api_response(payload)
 
@@ -271,11 +507,11 @@ class TeacherAcademicYearsAPI(TeacherMobileAPIView):
         profile = getattr(request.user, "profile", None)
         if not profile or not profile.institute_id:
             return list_response([])
+        year_filters = {"batches__is_active": True}
+        if not user_has_features(request.user, ALL_DIVISIONS_FEATURES):
+            year_filters["batches__teachers"] = request.user
         years = (
-            profile.institute.academic_years.filter(
-                batches__teachers=request.user,
-                batches__is_active=True,
-            )
+            profile.institute.academic_years.filter(**year_filters)
             .distinct()
             .order_by("-start_date", "-id")
         )
@@ -311,6 +547,8 @@ class TeacherClassesAPI(TeacherMobileAPIView):
 
 class TeacherClassStudentsAPI(TeacherMobileAPIView):
     def get(self, request, batch_id):
+        if not user_has_features(request.user, STUDENT_ROSTER_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view division students.")
         batch = teacher_assigned_batches(request).filter(pk=batch_id).first()
         if not batch:
             return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -512,8 +750,92 @@ def _student_fee_summary_payload(session):
     }
 
 
+def _serialize_health_term_record(record):
+    if not record or not record.has_measurement:
+        return None
+    measured_date = record.measured_date or (
+        record.sheet.record_date if record.sheet_id else None
+    )
+    if record.sheet_id:
+        recorded_by = record.sheet.teacher_display_name
+    elif record.recorded_by_id:
+        recorded_by = record.recorded_by.get_full_name() or record.recorded_by.username
+    else:
+        recorded_by = ""
+    if recorded_by == "-":
+        recorded_by = ""
+    return {
+        "term": record.term,
+        "term_label": record.get_term_display(),
+        "height_cm": float(record.height_cm) if record.height_cm is not None else None,
+        "height_display": record.height_display,
+        "weight_kg": float(record.weight_kg) if record.weight_kg is not None else None,
+        "weight_display": record.weight_display,
+        "bmi": float(record.bmi) if record.bmi is not None else None,
+        "bmi_display": record.bmi_display,
+        "measured_date": measured_date.isoformat() if measured_date else "",
+        "recorded_by": recorded_by,
+        "remark": (record.remark or "").strip(),
+    }
+
+
+def _student_health_summary_payload(session, *, can_manage=False):
+    summary = build_student_health_summary(session)
+    term_1 = summary["term_1"]
+    term_2 = summary["term_2"]
+    latest_height_rec = (
+        term_2
+        if term_2 and term_2.height_cm is not None
+        else (term_1 if term_1 and term_1.height_cm is not None else None)
+    )
+    latest_weight_rec = (
+        term_2
+        if term_2 and term_2.weight_kg is not None
+        else (term_1 if term_1 and term_1.weight_kg is not None else None)
+    )
+    history = get_student_health_history(session.student, exclude_session_id=session.pk)
+    return {
+        "can_view": True,
+        "can_manage": bool(can_manage),
+        "status": summary["status"],
+        "status_label": summary["status_label"],
+        "recorded_terms_count": (1 if summary["t1_recorded"] else 0) + (1 if summary["t2_recorded"] else 0),
+        "latest_height_cm": float(latest_height_rec.height_cm) if latest_height_rec else None,
+        "latest_height_display": latest_height_rec.height_display if latest_height_rec else "",
+        "latest_height_term_label": latest_height_rec.get_term_display() if latest_height_rec else "",
+        "latest_weight_kg": float(latest_weight_rec.weight_kg) if latest_weight_rec else None,
+        "latest_weight_display": latest_weight_rec.weight_display if latest_weight_rec else "",
+        "latest_weight_term_label": latest_weight_rec.get_term_display() if latest_weight_rec else "",
+        "latest_bmi": float(summary["latest_bmi"]) if summary["latest_bmi"] is not None else None,
+        "latest_bmi_display": summary["latest_bmi_display"],
+        "latest_term_label": summary["latest_term_label"],
+        "height_delta": float(summary["height_delta"]) if summary["height_delta"] is not None else None,
+        "height_delta_display": summary["height_delta_display"],
+        "weight_delta": float(summary["weight_delta"]) if summary["weight_delta"] is not None else None,
+        "weight_delta_display": summary["weight_delta_display"],
+        "term_1": _serialize_health_term_record(term_1),
+        "term_2": _serialize_health_term_record(term_2),
+        "history": [
+            {
+                "academic_year": item["academic_year"].name if item["academic_year"] else "",
+                "status": hs["status"],
+                "status_label": hs["status_label"],
+                "height_delta_display": hs["height_delta_display"],
+                "weight_delta_display": hs["weight_delta_display"],
+                "latest_bmi_display": hs["latest_bmi_display"],
+                "term_1": _serialize_health_term_record(hs["term_1"]),
+                "term_2": _serialize_health_term_record(hs["term_2"]),
+            }
+            for item in history
+            for hs in (item["summary"],)
+        ],
+    }
+
+
 class TeacherClassStudentDetailAPI(TeacherMobileAPIView):
     def get(self, request, batch_id, session_id):
+        if not user_has_features(request.user, STUDENT_PROFILE_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view student profiles.")
         batch = teacher_assigned_batches(request).filter(pk=batch_id).first()
         if not batch:
             return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -531,26 +853,43 @@ class TeacherClassStudentDetailAPI(TeacherMobileAPIView):
         )
         if not session:
             return api_response(message="Student not found.", status_code=status.HTTP_404_NOT_FOUND)
-        attendance = Attendance.objects.filter(batch=batch, academic_session=session)
-        attendance_total = attendance.count()
-        present = attendance.filter(status=Attendance.Status.PRESENT).count()
-        exams = Exam.objects.filter(batch=batch)
-        attempts = ExamAttempt.objects.filter(exam__in=exams, academic_session=session)
-        submitted = attempts.filter(submitted_at__isnull=False)
-        homework = Homework.objects.filter(batch=batch)
-        summary = {
-            "attendance_total": attendance_total,
-            "present": present,
-            "absent": attendance.filter(status=Attendance.Status.ABSENT).count(),
-            "late": attendance.filter(status=Attendance.Status.LATE).count(),
-            "attendance_rate": round((present / attendance_total) * 100, 1) if attendance_total else 0,
-            "homework_count": homework.count(),
-            "exam_count": exams.count(),
-            "attempt_count": attempts.count(),
-            "submitted_attempt_count": submitted.count(),
-            "average_percentage": _attempts_summary(submitted)["average_percentage"],
-        }
-        fee_summary = _student_fee_summary_payload(session)
+        can_view_academics = user_has_features(request.user, ("students.profile_academic_view",))
+        can_view_parents = user_has_features(request.user, ("students.profile_parent_view",))
+        can_view_contact = user_has_features(request.user, ("students.profile_contact_view",))
+        can_view_fees = user_has_features(request.user, ("students.profile_fees_view",))
+        if can_view_academics:
+            attendance = Attendance.objects.filter(batch=batch, academic_session=session)
+            attendance_total = attendance.count()
+            present = attendance.filter(status=Attendance.Status.PRESENT).count()
+            exams = Exam.objects.filter(batch=batch)
+            attempts = ExamAttempt.objects.filter(exam__in=exams, academic_session=session)
+            submitted = attempts.filter(submitted_at__isnull=False)
+            homework = Homework.objects.filter(batch=batch)
+            summary = {
+                "attendance_total": attendance_total,
+                "present": present,
+                "absent": attendance.filter(status=Attendance.Status.ABSENT).count(),
+                "late": attendance.filter(status=Attendance.Status.LATE).count(),
+                "attendance_rate": round((present / attendance_total) * 100, 1) if attendance_total else 0,
+                "homework_count": homework.count(),
+                "exam_count": exams.count(),
+                "attempt_count": attempts.count(),
+                "submitted_attempt_count": submitted.count(),
+                "average_percentage": _attempts_summary(submitted)["average_percentage"],
+            }
+        else:
+            summary = {}
+        fee_summary = _student_fee_summary_payload(session) if can_view_fees else {}
+        can_view_health = (get_user_access_profile(request.user) is None) or user_has_features(
+            request.user,
+            HEALTH_VIEW_FEATURES,
+        )
+        can_manage_health = user_has_features(request.user, (*HEALTH_CREATE_FEATURES, *HEALTH_EDIT_FEATURES))
+        health_summary = (
+            _student_health_summary_payload(session, can_manage=can_manage_health)
+            if can_view_health
+            else {"can_view": False, "can_manage": False, "status": "HIDDEN", "status_label": "Hidden"}
+        )
         return api_response(
             StudentDetailSerializer(
                 session,
@@ -558,14 +897,109 @@ class TeacherClassStudentDetailAPI(TeacherMobileAPIView):
                     "batch": batch,
                     "summary": summary,
                     "fee_summary": fee_summary,
+                    "health_summary": health_summary,
+                    "can_view_academics": can_view_academics,
+                    "can_view_parents": can_view_parents,
+                    "can_view_contact": can_view_contact,
+                    "can_view_fees": can_view_fees,
                     "request": request,
                 },
             ).data
         )
 
 
+class TeacherClassStudentHealthAPI(TeacherMobileAPIView):
+    def post(self, request, batch_id, session_id):
+        if not user_has_features(request.user, (*HEALTH_CREATE_FEATURES, *HEALTH_EDIT_FEATURES)):
+            return _forbidden_feature_response(
+                "You do not have permission to record or edit Student Height & Weight records."
+            )
+        batch = teacher_assigned_batches(request).filter(pk=batch_id).first()
+        if not batch:
+            return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
+        session = (
+            teacher_students_for_batch(request, batch)
+            .filter(pk=session_id)
+            .select_related("student", "student__user", "academic_year", "institute")
+            .first()
+        )
+        if not session:
+            return api_response(message="Student not found.", status_code=status.HTTP_404_NOT_FOUND)
+
+        data = request.data if isinstance(request.data, dict) else {}
+        term_payloads = {}
+        term_key_map = (
+            ("term_1", StudentHealthRecord.Term.FIRST_TERM),
+            ("term_2", StudentHealthRecord.Term.SECOND_TERM),
+            (StudentHealthRecord.Term.FIRST_TERM, StudentHealthRecord.Term.FIRST_TERM),
+            (StudentHealthRecord.Term.SECOND_TERM, StudentHealthRecord.Term.SECOND_TERM),
+        )
+        for key, term_value in term_key_map:
+            raw_term = data.get(key)
+            if isinstance(raw_term, dict):
+                term_payloads[term_value] = {
+                    "height_cm": raw_term.get("height_cm"),
+                    "weight_kg": raw_term.get("weight_kg"),
+                    "measured_date": raw_term.get("measured_date"),
+                    "remark": raw_term.get("remark"),
+                }
+
+        if not term_payloads:
+            return api_response(
+                message="Provide Term 1 or Term 2 height and weight measurements.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        existing_terms = {
+            record.term
+            for record in StudentHealthRecord.objects.filter(
+                academic_session=session,
+                term__in=list(term_payloads.keys()),
+            )
+            if record.has_measurement
+        }
+        for term_key in term_payloads:
+            if term_key in existing_terms:
+                if not user_has_features(request.user, HEALTH_EDIT_FEATURES):
+                    return _forbidden_feature_response(
+                        "You do not have permission to edit existing Height & Weight records."
+                    )
+            elif not user_has_features(request.user, HEALTH_CREATE_FEATURES):
+                return _forbidden_feature_response(
+                    "You do not have permission to create new Height & Weight records."
+                )
+
+        try:
+            save_result = save_student_health_terms(
+                student_session=session,
+                term_payloads=term_payloads,
+                actor=request.user,
+            )
+        except DjangoValidationError as exc:
+            error_messages = list(exc.messages)
+            return api_response(
+                data={"errors": error_messages},
+                message=error_messages[0] if error_messages else "Unable to update height and weight.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        health_summary = _student_health_summary_payload(session, can_manage=True)
+        return api_response(
+            {
+                "health_summary": health_summary,
+                **save_result,
+            },
+            message=f"Updated height & weight records for {student_display_name(session.student)}.",
+        )
+
+    def patch(self, request, batch_id, session_id):
+        return self.post(request, batch_id, session_id)
+
+
 class TeacherAttendanceAPI(TeacherMobileAPIView):
     def get(self, request):
+        if not user_has_features(request.user, ATTENDANCE_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view attendance.")
         selected_date = parse_api_date(request.query_params.get("date"), today_date())
         batch_id = request.query_params.get("class_id") or request.query_params.get("batch_id")
         records = Attendance.objects.filter(
@@ -623,25 +1057,54 @@ class TeacherAttendanceAPI(TeacherMobileAPIView):
                 "absent": counts["absent"],
                 "late": counts["late"],
                 "rate": round((counts["present"] / total) * 100, 1) if total else 0,
+                "can_mark": user_has_features(request.user, ATTENDANCE_MARK_FEATURES),
+                "can_update": user_has_features(request.user, ATTENDANCE_UPDATE_FEATURES),
                 "rows": serializer.data,
                 "meta": meta,
             }
         )
 
     def post(self, request):
+        if not user_has_features(request.user, (*ATTENDANCE_MARK_FEATURES, *ATTENDANCE_UPDATE_FEATURES)):
+            return _forbidden_feature_response("You do not have permission to mark or update attendance.")
         serializer = AttendanceSaveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         batch = teacher_assigned_batches(request).filter(pk=serializer.validated_data["batch_id"]).first()
         if not batch:
             return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
+        attendance_date = serializer.validated_data["date"]
+        existing_by_session = {
+            record.academic_session_id: record
+            for record in Attendance.objects.filter(batch=batch, date=attendance_date)
+        }
         sessions = {
             session.pk: session
             for session in teacher_students_for_batch(request, batch)
         }
         sessions_by_student = {
             session.student_id: session
-            for session in teacher_students_for_batch(request, batch)
+            for session in sessions.values()
         }
+        can_mark = user_has_features(request.user, ATTENDANCE_MARK_FEATURES)
+        can_update = user_has_features(request.user, ATTENDANCE_UPDATE_FEATURES)
+        for row in serializer.validated_data["rows"]:
+            session = sessions.get(row.get("academic_session_id")) or sessions_by_student.get(row.get("student_id"))
+            if not session:
+                continue
+            existing_record = existing_by_session.get(session.pk)
+            if existing_record is not None:
+                changed = (
+                    existing_record.status != row["status"]
+                    or (existing_record.note or "") != (row.get("note", "") or "")
+                )
+                if changed and not can_update:
+                    return _forbidden_feature_response(
+                        "You do not have permission to update already-marked attendance records."
+                    )
+            elif not can_mark:
+                return _forbidden_feature_response(
+                    "You do not have permission to mark new attendance records."
+                )
         saved = 0
         skipped = 0
         for row in serializer.validated_data["rows"]:
@@ -652,7 +1115,7 @@ class TeacherAttendanceAPI(TeacherMobileAPIView):
             Attendance.objects.update_or_create(
                 academic_session=session,
                 batch=batch,
-                date=serializer.validated_data["date"],
+                date=attendance_date,
                 defaults={
                     "student": session.student,
                     "status": row["status"],
@@ -668,6 +1131,8 @@ class TeacherAssignmentsAPI(TeacherMobileAPIView):
     parser_classes = [JSONParser, FormParser, MultiPartParser]
 
     def get(self, request):
+        if not user_has_features(request.user, HOMEWORK_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view homework.")
         homework = homework_queryset(request)
         class_id = request.query_params.get("class_id") or request.query_params.get("batch_id")
         if class_id:
@@ -710,6 +1175,8 @@ class TeacherAssignmentsAPI(TeacherMobileAPIView):
         )
 
     def post(self, request):
+        if not user_has_features(request.user, HOMEWORK_CREATE_FEATURES):
+            return _forbidden_feature_response("You do not have permission to create homework.")
         serializer = HomeworkWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -746,6 +1213,8 @@ class TeacherAssignmentDetailAPI(TeacherMobileAPIView):
         return self._update(request, assignment_id)
 
     def delete(self, request, assignment_id):
+        if not user_has_features(request.user, HOMEWORK_DELETE_FEATURES):
+            return _forbidden_feature_response("You do not have permission to delete homework.")
         homework = teacher_homework_or_none(request, assignment_id)
         if not homework:
             return api_response(message="Homework not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -753,12 +1222,35 @@ class TeacherAssignmentDetailAPI(TeacherMobileAPIView):
         return api_response(message="Homework deleted.")
 
     def _update(self, request, assignment_id):
+        if not user_has_features(request.user, HOMEWORK_EDIT_FEATURES):
+            return _forbidden_feature_response("You do not have permission to edit or update homework.")
         homework = teacher_homework_or_none(request, assignment_id)
         if not homework:
             return api_response(message="Homework not found.", status_code=status.HTTP_404_NOT_FOUND)
         serializer = HomeworkUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        requested_title = data["title"].strip() or homework.title if "title" in data else homework.title
+        edited_details = (
+            ("title" in data and requested_title != homework.title)
+            or ("instructions" in data and data["instructions"] != homework.instructions)
+            or ("due_date" in data and data["due_date"] != homework.due_date)
+        )
+        updated_targeting_or_files = (
+            ("batch_id" in data and data["batch_id"] != homework.batch_id)
+            or ("course_id" in data and data["course_id"] != homework.course_id)
+            or ("subject_id" in data and data["subject_id"] != homework.subject_id)
+            or bool(data.get("remove_attachment_ids"))
+            or bool(request.FILES)
+        )
+        if edited_details and not user_has_features(request.user, HOMEWORK_EDIT_ONLY_FEATURES):
+            return _forbidden_feature_response(
+                "You do not have permission to edit homework title, due date, or instructions."
+            )
+        if updated_targeting_or_files and not user_has_features(request.user, HOMEWORK_UPDATE_ONLY_FEATURES):
+            return _forbidden_feature_response(
+                "You do not have permission to update homework attachments or division/subject targeting."
+            )
         if "batch_id" in data:
             batch = teacher_assigned_batches(request).filter(pk=data["batch_id"]).first()
             if not batch:
@@ -844,6 +1336,8 @@ def _clear_homework_attachment_cache(homework):
 
 class TeacherNoticesAPI(TeacherMobileAPIView):
     def get(self, request):
+        if not user_has_features(request.user, NOTICE_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view notices.")
         notices = teacher_notice_queryset(request)
         read_ids = set(
             NoticeRead.objects.filter(
@@ -875,6 +1369,8 @@ class TeacherNoticesAPI(TeacherMobileAPIView):
 
 class TeacherNoticeReadAPI(TeacherMobileAPIView):
     def post(self, request, notice_id):
+        if not user_has_features(request.user, NOTICE_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view notices.")
         notice = teacher_notice_queryset(request).filter(pk=notice_id).first()
         if not notice:
             return api_response(message="Notice not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -887,6 +1383,8 @@ class TeacherNoticeReadAPI(TeacherMobileAPIView):
 
 class TeacherMessagesAPI(TeacherMobileAPIView):
     def post(self, request):
+        if not user_has_features(request.user, MESSAGE_SEND_FEATURES):
+            return _forbidden_feature_response("You do not have permission to send messages to students.")
         serializer = MessageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         batch_id = serializer.validated_data.get("batch_id")
@@ -904,6 +1402,8 @@ class TeacherMessagesAPI(TeacherMobileAPIView):
 
 class TeacherExamsAPI(TeacherMobileAPIView):
     def get(self, request):
+        if not user_has_features(request.user, EXAM_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view exams.")
         exams = exam_queryset(request)
         class_id = request.query_params.get("class_id") or request.query_params.get("batch_id")
         if class_id:
@@ -947,9 +1447,13 @@ class TeacherExamsAPI(TeacherMobileAPIView):
         return self.paginated_response(exams.order_by("-exam_date"), ExamSerializer)
 
     def post(self, request):
+        if not user_has_features(request.user, EXAM_CREATE_FEATURES):
+            return _forbidden_feature_response("You do not have permission to create exams.")
         serializer = ExamWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        if data.get("is_published") and not user_has_features(request.user, EXAM_PUBLISH_FEATURES):
+            return _forbidden_feature_response("You do not have permission to publish exams.")
         batch = teacher_assigned_batches(request).filter(pk=data["batch_id"]).first()
         if not batch:
             return api_response(message="Division not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -985,6 +1489,8 @@ class TeacherExamDetailAPI(TeacherMobileAPIView):
         return self._update(request, exam_id)
 
     def delete(self, request, exam_id):
+        if not user_has_features(request.user, EXAM_DELETE_FEATURES):
+            return _forbidden_feature_response("You do not have permission to delete exams.")
         exam = teacher_exam_or_none(request, exam_id)
         if not exam:
             return api_response(message="Exam not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -992,12 +1498,48 @@ class TeacherExamDetailAPI(TeacherMobileAPIView):
         return api_response(message="Exam deleted.")
 
     def _update(self, request, exam_id):
+        if not user_has_features(request.user, EXAM_EDIT_FEATURES):
+            return _forbidden_feature_response("You do not have permission to edit or update exams.")
         exam = teacher_exam_or_none(request, exam_id)
         if not exam:
             return api_response(message="Exam not found.", status_code=status.HTTP_404_NOT_FOUND)
         serializer = ExamUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        edited_details = (
+            ("title" in data and data["title"] != exam.title)
+            or ("exam_date" in data and data["exam_date"] != exam.exam_date)
+            or ("duration_minutes" in data and data["duration_minutes"] != exam.duration_minutes)
+            or ("instructions" in data and data["instructions"] != exam.instructions)
+        )
+        updated_settings = (
+            ("batch_id" in data and data["batch_id"] != exam.batch_id)
+            or ("course_id" in data and data["course_id"] != exam.course_id)
+            or ("subject_id" in data and data["subject_id"] != exam.subject_id)
+            or (
+                "allow_rough_work_uploads" in data
+                and data["allow_rough_work_uploads"] != exam.allow_rough_work_uploads
+            )
+        )
+        if edited_details and not user_has_features(request.user, EXAM_EDIT_ONLY_FEATURES):
+            return _forbidden_feature_response(
+                "You do not have permission to edit exam title, date, duration, or instructions."
+            )
+        if updated_settings and not user_has_features(request.user, EXAM_UPDATE_ONLY_FEATURES):
+            return _forbidden_feature_response(
+                "You do not have permission to update exam division/subject mapping or rough work settings."
+            )
+        if (
+            "is_published" in data
+            and data["is_published"] != exam.is_published
+            and not user_has_features(request.user, EXAM_PUBLISH_FEATURES)
+        ):
+            return _forbidden_feature_response("You do not have permission to change exam publish status.")
+        if "show_result_after_submit" in data and data["show_result_after_submit"] != exam.show_result_after_submit:
+            if data["show_result_after_submit"] and not user_has_features(request.user, RESULT_PUBLISH_FEATURES):
+                return _forbidden_feature_response("You do not have permission to publish exam results.")
+            if not data["show_result_after_submit"] and not user_has_features(request.user, RESULT_UPDATE_FEATURES):
+                return _forbidden_feature_response("You do not have permission to hide exam results.")
         batch = exam.batch
         batch_changed = False
         if "batch_id" in data:
@@ -1029,6 +1571,8 @@ class TeacherExamDetailAPI(TeacherMobileAPIView):
 
 class TeacherExamPublishAPI(TeacherMobileAPIView):
     def post(self, request, exam_id):
+        if not user_has_features(request.user, EXAM_PUBLISH_FEATURES):
+            return _forbidden_feature_response("You do not have permission to publish exams.")
         exam = teacher_exam_or_none(request, exam_id)
         if not exam:
             return api_response(message="Exam not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -1042,6 +1586,8 @@ class TeacherQuestionsAPI(TeacherMobileAPIView):
     parser_classes = [JSONParser, FormParser, MultiPartParser]
 
     def get(self, request):
+        if not user_has_features(request.user, QUESTION_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view exam questions.")
         questions = question_queryset(request)
         exam_id = request.query_params.get("exam_id")
         if exam_id:
@@ -1056,6 +1602,8 @@ class TeacherQuestionsAPI(TeacherMobileAPIView):
         return self.paginated_response(questions, QuestionSerializer, context={"request": request})
 
     def post(self, request):
+        if not user_has_features(request.user, QUESTION_CREATE_FEATURES):
+            return _forbidden_feature_response("You do not have permission to add exam questions.")
         serializer = QuestionWriteSerializer(data=_question_payload_data(request))
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -1092,6 +1640,8 @@ class TeacherQuestionDetailAPI(TeacherMobileAPIView):
         return self._update(request, question_id)
 
     def delete(self, request, question_id):
+        if not user_has_features(request.user, QUESTION_DELETE_FEATURES):
+            return _forbidden_feature_response("You do not have permission to delete exam questions.")
         question = teacher_question_or_none(request, question_id)
         if not question:
             return api_response(message="Question not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -1101,6 +1651,8 @@ class TeacherQuestionDetailAPI(TeacherMobileAPIView):
         return api_response(message="Question deleted.")
 
     def _update(self, request, question_id):
+        if not user_has_features(request.user, QUESTION_EDIT_FEATURES):
+            return _forbidden_feature_response("You do not have permission to edit or update exam questions.")
         question = teacher_question_or_none(request, question_id)
         if not question:
             return api_response(message="Question not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -1108,6 +1660,37 @@ class TeacherQuestionDetailAPI(TeacherMobileAPIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         image = request.FILES.get("image")
+        existing_options = list(question.options.order_by("order", "pk"))
+        options_sent = "options" in data
+        option_text_changed = options_sent and (
+            [opt["text"] for opt in data["options"]] != [opt.text for opt in existing_options]
+        )
+        option_answer_or_order_changed = options_sent and (
+            [bool(opt.get("is_correct", False)) for opt in data["options"]]
+            != [bool(opt.is_correct) for opt in existing_options]
+            or [opt.get("order") or idx for idx, opt in enumerate(data["options"], start=1)]
+            != [opt.order for opt in existing_options]
+        )
+        edited_content = (
+            ("text" in data and data["text"] != question.text)
+            or bool(image)
+            or (bool(data.get("remove_image")) and bool(question.image))
+            or option_text_changed
+        )
+        updated_scoring = (
+            ("marks" in data and data["marks"] != question.marks)
+            or ("order" in data and data["order"] != question.order)
+            or ("exam_id" in data and data["exam_id"] != question.exam_id)
+            or option_answer_or_order_changed
+        )
+        if edited_content and not user_has_features(request.user, QUESTION_EDIT_ONLY_FEATURES):
+            return _forbidden_feature_response(
+                "You do not have permission to edit question text, image, or option labels."
+            )
+        if updated_scoring and not user_has_features(request.user, QUESTION_UPDATE_ONLY_FEATURES):
+            return _forbidden_feature_response(
+                "You do not have permission to update question marks, order, or correct answer."
+            )
         if "text" in data and not data.get("text") and not (image or question.image):
             return api_response(message="Question text or image is required.", status_code=status.HTTP_400_BAD_REQUEST)
         exam = question.exam
@@ -1142,12 +1725,16 @@ class TeacherQuestionDetailAPI(TeacherMobileAPIView):
 
 class TeacherSubmissionsAPI(TeacherMobileAPIView):
     def get(self, request):
+        if not user_has_features(request.user, SUBMISSION_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view submissions.")
         attempts = _filter_attempts(request, attempts_queryset(request))
         return _attempts_paginated_response(self, attempts.order_by("-started_at"))
 
 
 class TeacherSubmissionForceSubmitAPI(TeacherMobileAPIView):
     def post(self, request, attempt_id):
+        if not user_has_features(request.user, SUBMISSION_UPDATE_FEATURES):
+            return _forbidden_feature_response("You do not have permission to force submit attempts.")
         attempt = teacher_attempt_or_none(request, attempt_id)
         if not attempt:
             return api_response(message="Submission not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -1160,6 +1747,8 @@ class TeacherSubmissionForceSubmitAPI(TeacherMobileAPIView):
 
 class TeacherSubmissionResetAPI(TeacherMobileAPIView):
     def post(self, request, attempt_id):
+        if not user_has_features(request.user, SUBMISSION_DELETE_FEATURES):
+            return _forbidden_feature_response("You do not have permission to reset submissions.")
         attempt = teacher_attempt_or_none(request, attempt_id)
         if not attempt:
             return api_response(message="Submission not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -1172,6 +1761,8 @@ class TeacherSubmissionResetAPI(TeacherMobileAPIView):
 
 class TeacherSubmissionReviewAPI(TeacherMobileAPIView):
     def get(self, request, attempt_id):
+        if not user_has_features(request.user, SUBMISSION_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to review submissions.")
         attempt = _teacher_review_attempt(request, attempt_id)
         if not attempt:
             return api_response(message="Submission not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -1180,6 +1771,8 @@ class TeacherSubmissionReviewAPI(TeacherMobileAPIView):
         return api_response(_attempt_review_payload(request, attempt))
 
     def patch(self, request, attempt_id):
+        if not user_has_features(request.user, SUBMISSION_EDIT_FEATURES):
+            return _forbidden_feature_response("You do not have permission to edit student answers.")
         attempt = _teacher_review_attempt(request, attempt_id)
         if not attempt:
             return api_response(message="Submission not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -1220,6 +1813,8 @@ class TeacherSubmissionReviewAPI(TeacherMobileAPIView):
 
 class TeacherResultsAPI(TeacherMobileAPIView):
     def get(self, request):
+        if not user_has_features(request.user, RESULT_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view exam results.")
         attempts = _filter_attempts(request, submitted_attempts_queryset(request))
         return _attempts_paginated_response(
             self,
@@ -1237,6 +1832,8 @@ class TeacherResultsAPI(TeacherMobileAPIView):
 
 class TeacherResultPublishAPI(TeacherMobileAPIView):
     def post(self, request, exam_id):
+        if not user_has_features(request.user, RESULT_PUBLISH_FEATURES):
+            return _forbidden_feature_response("You do not have permission to publish exam results.")
         exam = teacher_exam_or_none(request, exam_id)
         if not exam:
             return api_response(message="Exam not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -1249,6 +1846,8 @@ class TeacherResultPublishAPI(TeacherMobileAPIView):
 
 class TeacherResultHideAPI(TeacherMobileAPIView):
     def post(self, request, exam_id):
+        if not user_has_features(request.user, RESULT_UPDATE_FEATURES):
+            return _forbidden_feature_response("You do not have permission to hide or update result visibility.")
         exam = teacher_exam_or_none(request, exam_id)
         if not exam:
             return api_response(message="Exam not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -1262,6 +1861,12 @@ class TeacherAttendanceReportAPI(TeacherMobileAPIView):
     renderer_classes = [JSONRenderer, TeacherPdfRenderer, TeacherExcelRenderer, TeacherXlsxRenderer]
 
     def get(self, request):
+        if not user_has_features(request.user, ATTENDANCE_REPORT_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view attendance reports.")
+        can_export = user_has_features(request.user, ATTENDANCE_REPORT_EXPORT_FEATURES)
+        export_format = (request.query_params.get("format") or "").strip().lower()
+        if export_format in {"pdf", "excel", "xlsx"} and not can_export:
+            return _forbidden_feature_response("You do not have permission to export attendance reports.")
         records = _filter_attendance_report(request)
         counts = records.aggregate(
             total=Count("pk"),
@@ -1282,7 +1887,7 @@ class TeacherAttendanceReportAPI(TeacherMobileAPIView):
             },
             "class_summaries": _attendance_class_summaries(records),
             "student_summaries": _attendance_student_summaries(records),
-            "export_hooks": _export_hooks(request, "attendance"),
+            "export_hooks": _export_hooks(request, "attendance") if can_export else {},
         }
         export_response = _report_export_response(request, payload)
         if export_response:
@@ -1294,6 +1899,12 @@ class TeacherResultReportAPI(TeacherMobileAPIView):
     renderer_classes = [JSONRenderer, TeacherPdfRenderer, TeacherExcelRenderer, TeacherXlsxRenderer]
 
     def get(self, request):
+        if not user_has_features(request.user, RESULT_REPORT_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view result reports.")
+        can_export = user_has_features(request.user, RESULT_REPORT_EXPORT_FEATURES)
+        export_format = (request.query_params.get("format") or "").strip().lower()
+        if export_format in {"pdf", "excel", "xlsx"} and not can_export:
+            return _forbidden_feature_response("You do not have permission to export result reports.")
         attempts = _filter_result_report_attempts(request)
         student_summaries = _result_student_summaries(request, attempts)
         payload = {
@@ -1303,7 +1914,7 @@ class TeacherResultReportAPI(TeacherMobileAPIView):
             "summary": _result_report_summary(student_summaries),
             "class_summaries": _result_class_summaries(student_summaries),
             "student_summaries": _public_result_student_rows(student_summaries),
-            "export_hooks": _export_hooks(request, "results"),
+            "export_hooks": _export_hooks(request, "results") if can_export else {},
         }
         export_response = _report_export_response(request, payload)
         if export_response:
@@ -2278,6 +2889,8 @@ def _resolve_class_test_relations(batch, course_id, subject_id):
 
 class TeacherClassTestStudentsAPI(TeacherMobileAPIView):
     def get(self, request):
+        if not user_has_features(request.user, CLASS_TEST_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view class test students.")
         batch_id = request.query_params.get("batch_id") or request.query_params.get("class_id")
         course_id = request.query_params.get("course_id")
         if not batch_id or not course_id:
@@ -2297,6 +2910,8 @@ class TeacherClassTestStudentsAPI(TeacherMobileAPIView):
 
 class TeacherClassTestsAPI(TeacherMobileAPIView):
     def get(self, request):
+        if not user_has_features(request.user, CLASS_TEST_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view class tests.")
         tests = _class_test_queryset(request)
         course_id = request.query_params.get("course_id")
         if course_id:
@@ -2326,6 +2941,8 @@ class TeacherClassTestsAPI(TeacherMobileAPIView):
         return self.paginated_response(tests, ClassTestSerializer, context=context)
 
     def post(self, request):
+        if not user_has_features(request.user, CLASS_TEST_CREATE_FEATURES):
+            return _forbidden_feature_response("You do not have permission to create class tests.")
         payload_data = dict(request.data)
         if not payload_data.get("batch_id") and payload_data.get("class_id"):
             payload_data["batch_id"] = payload_data["class_id"]
@@ -2377,6 +2994,8 @@ class TeacherClassTestsAPI(TeacherMobileAPIView):
 
 class TeacherClassTestDetailAPI(TeacherMobileAPIView):
     def get(self, request, test_id):
+        if not user_has_features(request.user, CLASS_TEST_VIEW_FEATURES):
+            return _forbidden_feature_response("You do not have permission to view class test details.")
         class_test = _class_test_queryset(request).filter(pk=test_id).first()
         if not class_test:
             return api_response(message="Class test not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -2394,6 +3013,8 @@ class TeacherClassTestDetailAPI(TeacherMobileAPIView):
         return self._update(request, test_id)
 
     def delete(self, request, test_id):
+        if not user_has_features(request.user, CLASS_TEST_DELETE_FEATURES):
+            return _forbidden_feature_response("You do not have permission to delete class tests.")
         class_test = _class_test_queryset(request).filter(pk=test_id).first()
         if not class_test:
             return api_response(message="Class test not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -2401,6 +3022,8 @@ class TeacherClassTestDetailAPI(TeacherMobileAPIView):
         return api_response(message="Class test deleted.")
 
     def _update(self, request, test_id):
+        if not user_has_features(request.user, CLASS_TEST_EDIT_FEATURES):
+            return _forbidden_feature_response("You do not have permission to edit or update class tests.")
         class_test = _class_test_queryset(request).filter(pk=test_id).first()
         if not class_test:
             return api_response(message="Class test not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -2460,6 +3083,8 @@ class TeacherClassTestMarksAPI(TeacherMobileAPIView):
         return self._save(request, test_id)
 
     def _save(self, request, test_id):
+        if not user_has_features(request.user, CLASS_TEST_MARKS_FEATURES):
+            return _forbidden_feature_response("You do not have permission to enter or update class test marks.")
         class_test = _class_test_queryset(request).filter(pk=test_id).first()
         if not class_test:
             return api_response(message="Class test not found.", status_code=status.HTTP_404_NOT_FOUND)
@@ -2484,3 +3109,35 @@ class TeacherClassTestMarksAPI(TeacherMobileAPIView):
             },
             message=f"Saved marks for {saved_count} student(s).",
         )
+
+
+class TeacherClassTestExportAPI(TeacherMobileAPIView):
+    renderer_classes = [JSONRenderer, TeacherPdfRenderer, TeacherExcelRenderer, TeacherXlsxRenderer]
+
+    def get(self, request, test_id):
+        if not user_has_features(request.user, CLASS_TEST_EXPORT_FEATURES):
+            return _forbidden_feature_response("You do not have permission to export class tests.")
+        class_test = _class_test_queryset(request).filter(pk=test_id).first()
+        if not class_test:
+            return api_response(message="Class test not found.", status_code=status.HTTP_404_NOT_FOUND)
+        from ..class_test_service import compute_class_test_stats, get_students_for_class_division
+        from ..class_test_views import build_class_test_excel, build_class_test_pdf
+
+        sessions = get_students_for_class_division(class_test.course, class_test.batch)
+        marks_map = {mark.academic_session_id: mark for mark in class_test.marks.all()}
+        stats = compute_class_test_stats(class_test, student_sessions=sessions, marks_map=marks_map)
+        safe_title = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in class_test.title)[:40] or "class_test"
+        file_format = (request.query_params.get("format") or "excel").strip().lower()
+        if file_format == "pdf":
+            response = HttpResponse(
+                build_class_test_pdf(class_test, sessions, marks_map, stats),
+                content_type="application/pdf",
+            )
+            response["Content-Disposition"] = f'attachment; filename="{safe_title}_marks.pdf"'
+            return response
+        response = HttpResponse(
+            build_class_test_excel(class_test, sessions, marks_map, stats),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response["Content-Disposition"] = f'attachment; filename="{safe_title}_marks.xlsx"'
+        return response

@@ -825,9 +825,11 @@
                     Class-wise student fee summary, pending follow-up, collections and student ledger for {{ current_institute.name }}.
                 </p>
             </div>
+            {% if can_export_reports %}
             <a class="fees-export" href="?{{ export_query }}">
                 <i class="bi bi-file-earmark-excel"></i> Export Excel
             </a>
+            {% endif %}
         </section>
 
         <form class="fees-filter" method="get">
@@ -1062,15 +1064,17 @@
                 <div class="fees-panel">
                     <div class="panel-head">
                         <h2>Division Wise Fee Summary</h2>
+                        {% if can_export_reports %}
                         <a class="all-batches-export" href="?{{ all_batches_export_query }}">
                             <i class="bi bi-file-earmark-excel"></i> Download All Divisions Report
                         </a>
+                        {% endif %}
                         <span>{{ class_summary_rows|length }} division{{ class_summary_rows|length|pluralize }}</span>
                     </div>
                     <div class="table-wrap">
                         <table class="fees-table">
                             <thead>
-                                <tr><th>Class</th><th>Division</th><th class="text-end">Students</th><th class="text-end">Total Fees</th><th class="text-end">Total Collected</th><th class="text-end">Total Pending</th><th>Analysis</th><th class="text-end">Detail</th></tr>
+                                <tr><th>Class</th><th>Division</th><th class="text-end">Students</th><th class="text-end">Total Fees</th><th class="text-end">Total Collected</th><th class="text-end">Total Pending</th><th>Analysis</th>{% if can_export_reports %}<th class="text-end">Detail</th>{% endif %}</tr>
                             </thead>
                             <tbody>
                                 {% for row in class_summary_rows %}
@@ -1085,14 +1089,16 @@
                                         <div class="bar-track"><div class="bar-fill green" style="width: {{ row.paid_percent }}%;"></div></div>
                                         <div class="bar-track"><div class="bar-fill red" style="width: {{ row.pending_percent }}%;"></div></div>
                                     </td>
+                                    {% if can_export_reports %}
                                     <td class="text-end">
                                         <a class="detail-export" href="?{{ row.detail_export_query }}">
                                             <i class="bi bi-file-earmark-excel"></i> Excel
                                         </a>
                                     </td>
+                                    {% endif %}
                                 </tr>
                                 {% empty %}
-                                <tr><td colspan="8" class="empty-line">No division fee rows found.</td></tr>
+                                <tr><td colspan="{% if can_export_reports %}8{% else %}7{% endif %}" class="empty-line">No division fee rows found.</td></tr>
                                 {% endfor %}
                             </tbody>
                         </table>
@@ -1106,9 +1112,11 @@
                         <h2>Collection Details</h2>
                         <div class="ledger-head-actions">
                             <span>{% if filters.receipt_number %}Active collection entries matching receipt search{% else %}Latest 100 payments on screen, full data in Excel{% endif %}</span>
+                            {% if can_export_reports %}
                             <a class="all-batches-export" href="?{{ collections_export_query }}">
                                 <i class="bi bi-file-earmark-excel"></i> Download Collections Excel
                             </a>
+                            {% endif %}
                         </div>
                     </div>
                     <div class="table-wrap">
@@ -1151,9 +1159,11 @@
                             <h2>{{ selected_ledger.student_name }}</h2>
                             <div class="ledger-head-actions">
                                 <span>{{ selected_ledger.admission_number }}</span>
+                                {% if can_export_reports %}
                                 <a class="all-batches-export" href="?{{ ledger_export_query }}">
                                     <i class="bi bi-file-earmark-excel"></i> Download Ledger Excel
                                 </a>
+                                {% endif %}
                             </div>
                         </div>
                         <div class="summary-list">

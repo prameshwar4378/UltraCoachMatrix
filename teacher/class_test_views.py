@@ -15,7 +15,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from permissions import get_teaching_faculty_users, user_is_full_admin
+from permissions import get_teaching_faculty_users, user_is_full_admin, user_is_teaching_faculty
 from .api.services import student_display_name
 from .class_test_service import (
     bulk_save_class_test_marks,
@@ -32,6 +32,7 @@ from .models import ClassTest, format_class_test_number
 def _portal_urls(portal):
     if portal == "institute_admin":
         return {
+            "portal": portal,
             "base_template": "institute_admin/base.html",
             "dashboard_url_name": "institute_admin:dashboard",
             "list_url_name": "institute_admin:institute_class_tests",
@@ -44,6 +45,7 @@ def _portal_urls(portal):
             "portal_title": "Class Tests",
         }
     return {
+        "portal": portal,
         "base_template": "teacher_base.html",
         "dashboard_url_name": "teacher:dashboard",
         "list_url_name": "teacher:class_tests",
@@ -60,8 +62,10 @@ def _portal_urls(portal):
 def _is_teacher_locked_user(user, *, portal):
     if portal == "teacher":
         return True
+    if user_is_full_admin(user):
+        return False
     profile = getattr(user, "profile", None)
-    return bool(profile and profile.role == "TEACHER" and not user_is_full_admin(user))
+    return bool(user_is_teaching_faculty(user) or (profile and profile.role == "TEACHER"))
 
 
 def _scoped_class_tests(batches):
@@ -177,6 +181,11 @@ def class_test_list_view(request, *, batches_fn, selected_year_fn, portal):
 
     export_format = request.GET.get("export", "").strip().lower()
     if export_format in {"excel", "xlsx", "pdf"}:
+        from permissions import access_denied_response, user_has_features
+
+        required_export = ("exams.class_test_export", "exams.setup", "exams.marks_entry")
+        if not user_has_features(request.user, required_export):
+            return access_denied_response(request, required_export)
         first_test = filtered_rows[0]["test"] if filtered_rows else base_qs.first()
         institute = first_test.institute if first_test else getattr(getattr(request.user, "profile", None), "institute", None)
         stamp = timezone.localtime().strftime("%Y%m%d_%H%M")

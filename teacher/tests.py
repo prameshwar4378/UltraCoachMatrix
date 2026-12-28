@@ -14,13 +14,15 @@ from openpyxl import Workbook, load_workbook
 
 from accountant.models import FeeCategory, FeeInvoice, Payment
 from institute_admin.models import AcademicYear, Batch, Course, Notice, NoticeRead, Subject
+from permissions.registry import LEGACY_TEACHER_FEATURES
+from permissions.service import save_dynamic_role, save_user_access_profile
 from report_card.models import ReportCardAssessment, ReportCardTeacherSubjectAllocation
 from report_card.services import add_assessment_subject, create_assessment, open_marks_entry
-from student_parent.models import GuardianProfile, StudentAcademicSession, StudentEnrollment, StudentProfile
+from student_parent.models import GuardianProfile, StudentAcademicSession, StudentEnrollment, StudentHealthRecord, StudentProfile
 from super_admin.mobile_auth import create_access_token
-from super_admin.models import Institute, UserProfile
+from super_admin.models import DynamicRole, Institute, UserAccessProfile, UserProfile
 from teacher.forms import TeacherExamForm, TeacherHomeworkForm
-from teacher.models import Attendance, Exam, ExamAttempt, ExamAttemptUpload, ExamQuestion, ExamQuestionAttempt, ExamQuestionOption, ExamResult, Homework
+from teacher.models import Attendance, ClassTest, Exam, ExamAttempt, ExamAttemptUpload, ExamQuestion, ExamQuestionAttempt, ExamQuestionOption, ExamResult, Homework
 
 
 class TeacherMobileReadApiTests(TestCase):
@@ -494,6 +496,139 @@ class TeacherMobileReadApiTests(TestCase):
         self.assertEqual(len(fee["items"]), 2)
         self.assertEqual(fee["recent_payments"][0]["receipt_number"], "RCP-1001")
         self.assertEqual(fee["recent_payments"][0]["method"], "UPI")
+
+    def test_student_detail_includes_health_summary_and_gated_update_api(self):
+        prior_year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2025-26",
+            start_date="2025-04-01",
+            end_date="2026-03-31",
+        )
+        prior_session = StudentAcademicSession.objects.create(
+            institute=self.institute,
+            student=self.student,
+            academic_year=prior_year,
+            admission_number="M001-P",
+        )
+        StudentHealthRecord.objects.create(
+            institute=self.institute,
+            academic_year=prior_year,
+            academic_session=prior_session,
+            student=self.student,
+            term=StudentHealthRecord.Term.FIRST_TERM,
+            height_cm=Decimal("134.00"),
+            weight_kg=Decimal("31.00"),
+            measured_date=date(2025, 7, 15),
+        )
+        StudentHealthRecord.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            academic_session=self.session,
+            student=self.student,
+            term=StudentHealthRecord.Term.FIRST_TERM,
+            height_cm=Decimal("140.00"),
+            weight_kg=Decimal("35.00"),
+            measured_date=date(2026, 7, 10),
+            remark="Healthy growth",
+            recorded_by=self.teacher_user,
+        )
+        StudentHealthRecord.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            academic_session=self.session,
+            student=self.student,
+            term=StudentHealthRecord.Term.SECOND_TERM,
+            height_cm=Decimal("144.50"),
+            weight_kg=Decimal("37.50"),
+            measured_date=date(2026, 12, 10),
+            remark="Steady progress",
+            recorded_by=self.teacher_user,
+        )
+
+        detail = self.get_json(f"/api/mobile/teacher/classes/{self.batch.pk}/students/{self.session.pk}/")
+        health = detail["health_summary"]
+        self.assertFalse(health["can_manage"])
+        self.assertEqual(health["status"], "BOTH")
+        self.assertEqual(health["status_label"], "Both Complete")
+        self.assertEqual(health["recorded_terms_count"], 2)
+        self.assertEqual(health["latest_height_cm"], 144.5)
+        self.assertEqual(health["latest_height_display"], "144.5 cm")
+        self.assertEqual(health["latest_weight_kg"], 37.5)
+        self.assertEqual(health["latest_weight_display"], "37.5 kg")
+        self.assertEqual(health["height_delta_display"], "+4.5 cm")
+        self.assertEqual(health["weight_delta_display"], "+2.5 kg")
+        self.assertEqual(health["latest_bmi"], 18.0)
+        self.assertEqual(health["term_1"]["height_display"], "140 cm")
+        self.assertEqual(health["term_2"]["weight_display"], "37.5 kg")
+        self.assertEqual(health["term_2"]["remark"], "Steady progress")
+        self.assertEqual(len(health["history"]), 1)
+        self.assertEqual(health["history"][0]["academic_year"], "2025-26")
+
+        health_url = f"/api/mobile/teacher/classes/{self.batch.pk}/students/{self.session.pk}/health/"
+        forbidden_resp = self.client.post(
+            health_url,
+            data=json.dumps({"term_2": {"height_cm": "146.0", "weight_kg": "38.0"}}),
+            content_type="application/json",
+            **self.auth_headers(),
+        )
+        self.assertEqual(forbidden_resp.status_code, 403)
+
+        admin_actor = User.objects.create_user(username="health-admin", password="pass")
+        UserProfile.objects.create(
+            user=admin_actor,
+            institute=self.institute,
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+        )
+        UserAccessProfile.objects.create(user=admin_actor, is_master_admin=True)
+        save_user_access_profile(
+            institute=self.institute,
+            actor=admin_actor,
+            target_user=self.teacher_user,
+            is_master_admin=False,
+            custom_role=None,
+            override_role_features=True,
+            granted_features=sorted(LEGACY_TEACHER_FEATURES | {"students.health_view", "students.health_manage"}),
+        )
+
+        refreshed = self.get_json(f"/api/mobile/teacher/classes/{self.batch.pk}/students/{self.session.pk}/")
+        self.assertTrue(refreshed["health_summary"]["can_manage"])
+
+        invalid_resp = self.client.post(
+            health_url,
+            data=json.dumps({"term_2": {"height_cm": "-5", "weight_kg": "38.0"}}),
+            content_type="application/json",
+            **self.auth_headers(),
+        )
+        self.assertEqual(invalid_resp.status_code, 400)
+
+        unassigned_resp = self.client.post(
+            f"/api/mobile/teacher/classes/{self.unassigned_batch.pk}/students/{self.session.pk}/health/",
+            data=json.dumps({"term_2": {"height_cm": "146.0", "weight_kg": "38.0"}}),
+            content_type="application/json",
+            **self.auth_headers(),
+        )
+        self.assertEqual(unassigned_resp.status_code, 404)
+
+        ok_resp = self.client.post(
+            health_url,
+            data=json.dumps({
+                "term_2": {
+                    "height_cm": "146.0",
+                    "weight_kg": "38.5",
+                    "measured_date": "2026-12-20",
+                    "remark": "Updated in app",
+                }
+            }),
+            content_type="application/json",
+            **self.auth_headers(),
+        )
+        self.assertEqual(ok_resp.status_code, 200)
+        payload = ok_resp.json()["health_summary"]
+        self.assertEqual(payload["latest_height_display"], "146 cm")
+        self.assertEqual(payload["latest_weight_display"], "38.5 kg")
+        self.assertEqual(payload["height_delta_display"], "+6 cm")
+        self.assertEqual(payload["weight_delta_display"], "+3.5 kg")
+        self.assertEqual(payload["term_2"]["remark"], "Updated in app")
 
     def test_attendance_supports_search_status_and_pagination(self):
         self.student.roll_number = "03"
@@ -1735,6 +1870,9 @@ class ExamYearScopeTests(TestCase):
         self.assertEqual(response.context["homework_count"], 1)
         self.assertEqual(response.context["exam_count"], 1)
         self.assertEqual(response.context["today_attendance_count"], 1)
+        self.assertContains(response, 'class="dashboard-hero-inner"')
+        self.assertContains(response, 'class="attendance-breakdown"')
+        self.assertContains(response, 'class="panel-footer-meta"')
 
     def test_teacher_homework_is_limited_to_assigned_batches(self):
         assigned_homework = Homework.objects.create(
@@ -2745,3 +2883,965 @@ class DashboardTodayUpdatesTests(TestCase):
             ["PastYear Student"],
         )
         self.assertEqual(past_payload["today_notices"], [])
+
+
+class TeacherMobileGranularRBACTests(TestCase):
+    def setUp(self):
+        self.institute = Institute.objects.create(
+            name="Granular RBAC Academy",
+            code="grbac",
+        )
+        self.year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2026-27",
+            start_date="2026-04-01",
+            end_date="2027-03-31",
+            is_active=True,
+        )
+        self.master_user = User.objects.create_user(
+            username="rbac-master",
+            password="pass",
+            first_name="Master",
+            last_name="Admin",
+        )
+        UserProfile.objects.create(
+            user=self.master_user,
+            institute=self.institute,
+            role=UserProfile.Role.INSTITUTE_ADMIN,
+        )
+        UserAccessProfile.objects.create(user=self.master_user, is_master_admin=True)
+
+        self.course = Course.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="Class 10",
+        )
+        self.subject = Subject.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="Mathematics",
+        )
+        self.assigned_batch = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="Div A",
+        )
+        self.assigned_batch.courses.add(self.course)
+        self.unassigned_batch = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="Div B",
+        )
+        self.unassigned_batch.courses.add(self.course)
+
+        self.student_user = User.objects.create_user(
+            username="rbac-stu1",
+            password="pass",
+            first_name="Nisha",
+            last_name="Patel",
+            email="nisha@example.com",
+        )
+        UserProfile.objects.create(
+            user=self.student_user,
+            institute=self.institute,
+            role=UserProfile.Role.STUDENT_PARENT,
+            phone="9876543210",
+        )
+        self.student = StudentProfile.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            user=self.student_user,
+            admission_number="R101",
+            roll_number="1",
+            father_name="Ramesh Patel",
+            mother_name="Meena Patel",
+            address="12 Park Street",
+        )
+        self.session = StudentAcademicSession.objects.create(
+            institute=self.institute,
+            student=self.student,
+            academic_year=self.year,
+            admission_number="R101",
+        )
+        enr = StudentEnrollment.objects.create(
+            student=self.student,
+            academic_session=self.session,
+            batch=self.assigned_batch,
+        )
+        enr.courses.add(self.course)
+        fee_cat = FeeCategory.objects.create(
+            institute=self.institute,
+            name="Tuition",
+            default_amount=Decimal("1000.00"),
+        )
+        FeeInvoice.objects.create(
+            institute=self.institute,
+            student=self.student,
+            academic_session=self.session,
+            category=fee_cat,
+            title="Tuition",
+            amount=Decimal("1000.00"),
+            due_date=date(2026, 8, 1),
+        )
+
+        self.homework = Homework.objects.create(
+            batch=self.assigned_batch,
+            course=self.course,
+            subject=self.subject,
+            title="Existing HW",
+            created_by=self.master_user,
+        )
+        self.notice = Notice.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            title="PTM Notice",
+            message="Attend PTM",
+            audience=Notice.Audience.TEACHERS,
+            push_to_app=True,
+        )
+        self.notice.target_batches.add(self.assigned_batch)
+        self.exam = Exam.objects.create(
+            academic_year=self.year,
+            batch=self.assigned_batch,
+            course=self.course,
+            subject=self.subject,
+            title="Unit Exam",
+            exam_date=date(2026, 7, 15),
+            is_published=False,
+        )
+        self.question = ExamQuestion.objects.create(
+            exam=self.exam,
+            text="1 + 1?",
+            marks=2,
+            order=1,
+        )
+        opt = ExamQuestionOption.objects.create(
+            question=self.question,
+            text="2",
+            is_correct=True,
+            order=1,
+        )
+        self.attempt = ExamAttempt.objects.create(
+            exam=self.exam,
+            academic_session=self.session,
+            student=self.student,
+            started_at=timezone.now(),
+        )
+        ExamQuestionAttempt.objects.create(
+            attempt=self.attempt,
+            question=self.question,
+            selected_option=opt,
+            is_correct=True,
+            marks_awarded=Decimal("2.00"),
+        )
+        ExamResult.objects.create(
+            exam=self.exam,
+            student=self.student,
+            marks_obtained=Decimal("2.00"),
+        )
+        self.class_test = ClassTest.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            course=self.course,
+            batch=self.assigned_batch,
+            subject=self.subject,
+            teacher=self.master_user,
+            title="Baseline Test",
+            test_date=date(2026, 7, 10),
+            max_marks=Decimal("20.00"),
+            created_by=self.master_user,
+        )
+
+    def _create_custom_staff(self, username, role_name, features, *, role=UserProfile.Role.INSTITUTE_ADMIN):
+        user = User.objects.create_user(username=username, password="Password123!")
+        UserProfile.objects.create(user=user, institute=self.institute, role=role)
+        custom_role = save_dynamic_role(
+            institute=self.institute,
+            actor=self.master_user,
+            name=role_name,
+            features=features,
+        )
+        save_user_access_profile(
+            institute=self.institute,
+            target_user=user,
+            actor=self.master_user,
+            is_master_admin=False,
+            custom_role=custom_role,
+            override_role_features=False,
+        )
+        self.assigned_batch.teachers.add(user)
+        return user
+
+    def _headers(self, user):
+        return {"HTTP_AUTHORIZATION": f"Bearer {create_access_token(user)}"}
+
+    def test_custom_role_teacher_app_access_and_login_payload(self):
+        app_user = self._create_custom_staff(
+            "coord_app",
+            "Coordinator App",
+            [
+                "academics.teacher_app_access",
+                "academics.teacher_dashboard_view",
+                "academics.attendance_view",
+                "academics.attendance_mark",
+                "exams.class_test_view",
+            ],
+        )
+        login_resp = self.client.post(
+            reverse("mobile_login"),
+            data=json.dumps({"username": "coord_app", "password": "Password123!"}),
+            content_type="application/json",
+        )
+        self.assertEqual(login_resp.status_code, 200)
+        login_payload = login_resp.json()["user"]
+        self.assertTrue(login_payload["teacher_app_access"])
+        self.assertEqual(login_payload["custom_role_name"], "Coordinator App")
+        self.assertIn("academics.attendance_mark", login_payload["permissions"])
+        self.assertNotIn("exams.exam_create", login_payload["permissions"])
+
+        dash_resp = self.client.get("/api/mobile/teacher/dashboard/", **self._headers(app_user))
+        self.assertEqual(dash_resp.status_code, 200)
+        dash_data = dash_resp.json()
+        self.assertTrue(dash_data["teacher_app_access"])
+        self.assertEqual(dash_data["custom_role_name"], "Coordinator App")
+        quick_keys = {item["key"] for item in dash_data["quick_actions"]}
+        self.assertEqual(quick_keys, {"attendance", "class_tests"})
+
+        # Removing teacher_app_access blocks API access even if TEACHER profile role is set.
+        blocked_user = self._create_custom_staff(
+            "blocked_teacher",
+            "Web Only Teacher",
+            ["academics.is_teacher", "academics.attendance_view"],
+            role=UserProfile.Role.TEACHER,
+        )
+        blocked_login = self.client.post(
+            reverse("mobile_login"),
+            data=json.dumps({"username": "blocked_teacher", "password": "Password123!"}),
+            content_type="application/json",
+        )
+        self.assertEqual(blocked_login.status_code, 200)
+        self.assertFalse(blocked_login.json()["user"]["teacher_app_access"])
+        blocked_dash = self.client.get("/api/mobile/teacher/dashboard/", **self._headers(blocked_user))
+        self.assertEqual(blocked_dash.status_code, 403)
+
+    def test_all_divisions_and_student_profile_section_masking(self):
+        restricted_user = self._create_custom_staff(
+            "parent_only_staff",
+            "Parent Viewer",
+            [
+                "academics.teacher_app_access",
+                "academics.division_students_view",
+                "students.profile_parent_view",
+            ],
+        )
+        classes_resp = self.client.get("/api/mobile/teacher/classes/", **self._headers(restricted_user))
+        self.assertEqual(classes_resp.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in classes_resp.json()["results"]],
+            [self.assigned_batch.pk],
+        )
+
+        detail_resp = self.client.get(
+            f"/api/mobile/teacher/classes/{self.assigned_batch.pk}/students/{self.session.pk}/",
+            **self._headers(restricted_user),
+        )
+        self.assertEqual(detail_resp.status_code, 200)
+        detail = detail_resp.json()
+        self.assertFalse(detail["can_view_academics"])
+        self.assertTrue(detail["can_view_parents"])
+        self.assertFalse(detail["can_view_contact"])
+        self.assertFalse(detail["can_view_fees"])
+        self.assertFalse(detail["health_summary"]["can_view"])
+        self.assertEqual(detail["email"], "")
+        self.assertEqual(detail["phone"], "")
+        self.assertEqual(detail["current_address"], "")
+        self.assertEqual(detail["fee_summary"], {})
+        self.assertEqual(detail["summary"], {})
+        self.assertEqual(detail["parent_details"]["father_name"], "Ramesh Patel")
+
+        all_div_user = self._create_custom_staff(
+            "all_div_staff",
+            "All Divisions Viewer",
+            [
+                "academics.teacher_app_access",
+                "academics.all_divisions_view",
+                "academics.division_students_view",
+            ],
+        )
+        all_classes = self.client.get("/api/mobile/teacher/classes/", **self._headers(all_div_user))
+        self.assertEqual(all_classes.status_code, 200)
+        self.assertEqual(
+            {item["id"] for item in all_classes.json()["results"]},
+            {self.assigned_batch.pk, self.unassigned_batch.pk},
+        )
+
+    def test_attendance_view_vs_mark_vs_update_enforcement(self):
+        today_str = timezone.localdate().isoformat()
+        view_user = self._create_custom_staff(
+            "att_view",
+            "Att View",
+            ["academics.teacher_app_access", "academics.attendance_view"],
+        )
+        get_resp = self.client.get(
+            f"/api/mobile/teacher/attendance/?class_id={self.assigned_batch.pk}&date={today_str}",
+            **self._headers(view_user),
+        )
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertFalse(get_resp.json()["can_mark"])
+        self.assertFalse(get_resp.json()["can_update"])
+
+        post_payload = json.dumps(
+            {
+                "batch_id": self.assigned_batch.pk,
+                "date": today_str,
+                "rows": [
+                    {
+                        "academic_session_id": self.session.pk,
+                        "student_id": self.student.pk,
+                        "status": "PRESENT",
+                    }
+                ],
+            }
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/mobile/teacher/attendance/",
+                data=post_payload,
+                content_type="application/json",
+                **self._headers(view_user),
+            ).status_code,
+            403,
+        )
+
+        # Mark-only can insert a new attendance row, but cannot change an existing saved row.
+        mark_user = self._create_custom_staff(
+            "att_mark",
+            "Att Mark",
+            ["academics.teacher_app_access", "academics.attendance_mark"],
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/mobile/teacher/attendance/",
+                data=post_payload,
+                content_type="application/json",
+                **self._headers(mark_user),
+            ).status_code,
+            200,
+        )
+        update_attempt_payload = json.dumps(
+            {
+                "batch_id": self.assigned_batch.pk,
+                "date": today_str,
+                "rows": [
+                    {
+                        "academic_session_id": self.session.pk,
+                        "student_id": self.student.pk,
+                        "status": "ABSENT",
+                    }
+                ],
+            }
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/mobile/teacher/attendance/",
+                data=update_attempt_payload,
+                content_type="application/json",
+                **self._headers(mark_user),
+            ).status_code,
+            403,
+        )
+
+        # Update-only can modify the existing saved row, but cannot mark a brand new date.
+        update_user = self._create_custom_staff(
+            "att_update",
+            "Att Update",
+            ["academics.teacher_app_access", "academics.attendance_update"],
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/mobile/teacher/attendance/",
+                data=update_attempt_payload,
+                content_type="application/json",
+                **self._headers(update_user),
+            ).status_code,
+            200,
+        )
+        other_day_payload = json.dumps(
+            {
+                "batch_id": self.assigned_batch.pk,
+                "date": (timezone.localdate() - timedelta(days=2)).isoformat(),
+                "rows": [
+                    {
+                        "academic_session_id": self.session.pk,
+                        "student_id": self.student.pk,
+                        "status": "PRESENT",
+                    }
+                ],
+            }
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/mobile/teacher/attendance/",
+                data=other_day_payload,
+                content_type="application/json",
+                **self._headers(update_user),
+            ).status_code,
+            403,
+        )
+
+    def test_homework_notices_exams_class_tests_reports_and_report_card_guards(self):
+        hw_creator = self._create_custom_staff(
+            "hw_creator_mobile",
+            "HW Creator",
+            ["academics.teacher_app_access", "academics.homework_create"],
+        )
+        self.assertEqual(
+            self.client.get("/api/mobile/teacher/assignments/", **self._headers(hw_creator)).status_code,
+            200,
+        )
+        create_hw = self.client.post(
+            "/api/mobile/teacher/assignments/",
+            data=json.dumps({"batch_id": self.assigned_batch.pk, "title": "New HW"}),
+            content_type="application/json",
+            **self._headers(hw_creator),
+        )
+        self.assertEqual(create_hw.status_code, 201)
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/assignments/{self.homework.pk}/",
+                data=json.dumps({"title": "Edited"}),
+                content_type="application/json",
+                **self._headers(hw_creator),
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.delete(
+                f"/api/mobile/teacher/assignments/{self.homework.pk}/",
+                **self._headers(hw_creator),
+            ).status_code,
+            403,
+        )
+
+        # Notice viewer can mark read, but cannot send messages without teacher_messages_send.
+        notice_viewer = self._create_custom_staff(
+            "notice_viewer",
+            "Notice Viewer",
+            ["academics.teacher_app_access", "operations.notices_view"],
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/mobile/teacher/notices/{self.notice.pk}/read/",
+                **self._headers(notice_viewer),
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/mobile/teacher/messages/",
+                data=json.dumps(
+                    {"batch_id": self.assigned_batch.pk, "title": "Msg", "message": "Hi"}
+                ),
+                content_type="application/json",
+                **self._headers(notice_viewer),
+            ).status_code,
+            403,
+        )
+
+        # Exams view-only cannot create/edit/publish/delete; class-test creator without marks cannot save marks.
+        exam_and_ct_user = self._create_custom_staff(
+            "exam_ct_limited",
+            "Exam & CT Limited",
+            [
+                "academics.is_teacher",
+                "academics.teacher_app_access",
+                "exams.exam_view",
+                "exams.class_test_create",
+                "exams.report_card_view",
+                "academics.attendance_view",
+            ],
+        )
+        self.assertEqual(
+            self.client.get("/api/mobile/teacher/exams/", **self._headers(exam_and_ct_user)).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/mobile/teacher/exams/{self.exam.pk}/publish/",
+                **self._headers(exam_and_ct_user),
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/mobile/teacher/class-tests/",
+                data=json.dumps(
+                    {
+                        "course_id": self.course.pk,
+                        "batch_id": self.assigned_batch.pk,
+                        "subject_id": self.subject.pk,
+                        "title": "Created Without Marks Perm",
+                        "max_marks": "20",
+                    }
+                ),
+                content_type="application/json",
+                **self._headers(exam_and_ct_user),
+            ).status_code,
+            201,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/mobile/teacher/class-tests/{self.class_test.pk}/marks/",
+                data=json.dumps(
+                    {"rows": [{"session_id": self.session.pk, "marks_obtained": 15, "is_absent": False}]}
+                ),
+                content_type="application/json",
+                **self._headers(exam_and_ct_user),
+            ).status_code,
+            403,
+        )
+
+        # Attendance report view without export omits export_hooks and rejects ?format=pdf.
+        att_rep = self.client.get(
+            "/api/mobile/teacher/reports/attendance/",
+            **self._headers(exam_and_ct_user),
+        )
+        self.assertEqual(att_rep.status_code, 200)
+        self.assertEqual(att_rep.json()["export_hooks"], {})
+        att_export_denied = self.client.get(
+            "/api/mobile/teacher/reports/attendance/?format=pdf",
+            **self._headers(exam_and_ct_user),
+        )
+        self.assertEqual(att_export_denied.status_code, 403)
+
+        # Report card view-only returns can_enter_marks=False and blocks POST marks.
+        assessment = create_assessment(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.assigned_batch,
+            title="Term 1 RC",
+            created_by=self.master_user,
+        )
+        subj_row = add_assessment_subject(
+            assessment,
+            subject=self.subject,
+            max_marks=Decimal("100"),
+            passing_marks=Decimal("35"),
+            actor=self.master_user,
+        )
+        open_marks_entry(assessment, actor=self.master_user)
+        ReportCardTeacherSubjectAllocation.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            batch=self.assigned_batch,
+            subject=self.subject,
+            teacher=exam_and_ct_user,
+            is_active=True,
+        )
+        rc_detail = self.client.get(
+            f"/api/mobile/report-cards/teacher/assessments/{assessment.pk}/",
+            **self._headers(exam_and_ct_user),
+        )
+        self.assertEqual(rc_detail.status_code, 200)
+        self.assertFalse(rc_detail.json()["meta"]["can_enter_marks"])
+        rc_post_denied = self.client.post(
+            f"/api/mobile/report-cards/teacher/assessments/{assessment.pk}/subjects/{subj_row.pk}/marks/",
+            data=json.dumps(
+                {
+                    "rows": [
+                        {
+                            "academic_session_id": self.session.pk,
+                            "marks_obtained": 80,
+                            "is_absent": False,
+                        }
+                    ]
+                }
+            ),
+            content_type="application/json",
+            **self._headers(exam_and_ct_user),
+        )
+        self.assertEqual(rc_post_denied.status_code, 403)
+
+    def test_audit_fixes_submission_split_report_exports_exam_publish_and_web_rbac(self):
+        # 1. Submission review edit (submission_edit) vs force-submit (submission_update) are enforced separately.
+        sub_edit_user = self._create_custom_staff(
+            "sub_editor",
+            "Submission Editor",
+            features=["academics.teacher_app_access", "exams.submission_edit"],
+        )
+        sub_force_user = self._create_custom_staff(
+            "sub_forcer",
+            "Submission Forcer",
+            features=["academics.teacher_app_access", "exams.submission_update"],
+        )
+        edit_patch_ok = self.client.patch(
+            f"/api/mobile/teacher/submissions/{self.attempt.pk}/review/",
+            data=json.dumps({"answers": []}),
+            content_type="application/json",
+            **self._headers(sub_edit_user),
+        )
+        self.assertEqual(edit_patch_ok.status_code, 200)
+        edit_force_denied = self.client.post(
+            f"/api/mobile/teacher/submissions/{self.attempt.pk}/force-submit/",
+            **self._headers(sub_edit_user),
+        )
+        self.assertEqual(edit_force_denied.status_code, 403)
+
+        force_review_denied = self.client.patch(
+            f"/api/mobile/teacher/submissions/{self.attempt.pk}/review/",
+            data=json.dumps({"answers": []}),
+            content_type="application/json",
+            **self._headers(sub_force_user),
+        )
+        self.assertEqual(force_review_denied.status_code, 403)
+        force_ok = self.client.post(
+            f"/api/mobile/teacher/submissions/{self.attempt.pk}/force-submit/",
+            **self._headers(sub_force_user),
+        )
+        self.assertEqual(force_ok.status_code, 200)
+
+        # 2. reports.view alone cannot export PDF/Excel; reports.attendance_export exports without implying reports.view.
+        reports_view_user = self._create_custom_staff(
+            "reports_view_only",
+            "Reports View Only",
+            features=["academics.teacher_app_access", "reports.view"],
+        )
+        self.assertEqual(
+            self.client.get(
+                "/api/mobile/teacher/reports/attendance/?format=pdf",
+                **self._headers(reports_view_user),
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(
+                "/api/mobile/teacher/reports/results/?format=excel",
+                **self._headers(reports_view_user),
+            ).status_code,
+            403,
+        )
+
+        att_export_user = self._create_custom_staff(
+            "att_exporter",
+            "Attendance Exporter",
+            features=["academics.teacher_app_access", "reports.attendance_export"],
+        )
+        from permissions import user_has_features
+
+        self.assertFalse(user_has_features(att_export_user, ("reports.view",)))
+        att_pdf_ok = self.client.get(
+            "/api/mobile/teacher/reports/attendance/?format=pdf",
+            **self._headers(att_export_user),
+        )
+        self.assertEqual(att_pdf_ok.status_code, 200)
+
+        # 3. Editing an exam without exam_publish/result_publish cannot unpublish or toggle result visibility.
+        published_exam = Exam.objects.create(
+            academic_year=self.year,
+            batch=self.assigned_batch,
+            course=self.course,
+            subject=self.subject,
+            title="Locked Publish Exam",
+            exam_date=date(2026, 7, 20),
+            is_published=True,
+            show_result_after_submit=True,
+        )
+        exam_editor = self._create_custom_staff(
+            "exam_editor_only",
+            "Exam Editor Only",
+            features=["academics.teacher_app_access", "exams.exam_edit"],
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/exams/{published_exam.pk}/",
+                data=json.dumps({"is_published": False}),
+                content_type="application/json",
+                **self._headers(exam_editor),
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/exams/{published_exam.pk}/",
+                data=json.dumps({"show_result_after_submit": False}),
+                content_type="application/json",
+                **self._headers(exam_editor),
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/exams/{published_exam.pk}/",
+                data=json.dumps({"title": "Renamed Safely", "is_published": True}),
+                content_type="application/json",
+                **self._headers(exam_editor),
+            ).status_code,
+            200,
+        )
+        published_exam.refresh_from_db()
+        self.assertEqual(published_exam.title, "Renamed Safely")
+        self.assertTrue(published_exam.is_published)
+
+        # 4. custom_role_name clears when override_role_features=True or is_master_admin=True.
+        sample_role = DynamicRole.objects.create(
+            institute=self.institute,
+            name="Old Stale Role",
+            features=["academics.teacher_app_access", "academics.homework_view"],
+        )
+        override_user = User.objects.create_user(username="override_badge", password="pass")
+        UserProfile.objects.create(user=override_user, institute=self.institute, role=UserProfile.Role.TEACHER)
+        UserAccessProfile.objects.create(
+            user=override_user,
+            custom_role=sample_role,
+            override_role_features=True,
+            granted_features=["academics.teacher_app_access", "academics.homework_view"],
+        )
+        self.assigned_batch.teachers.add(override_user)
+        dash_resp = self.client.get("/api/mobile/teacher/dashboard/", **self._headers(override_user))
+        self.assertEqual(dash_resp.status_code, 200)
+        self.assertIsNone(dash_resp.json()["custom_role_name"])
+
+        # 5. Teacher Web Portal enforces granular features cleanly.
+        ct = ClassTest.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            course=self.course,
+            batch=self.assigned_batch,
+            subject=self.subject,
+            teacher=override_user,
+            title="Web RBAC Quiz",
+            test_date=date(2026, 7, 21),
+            max_marks=Decimal("20"),
+            created_by=override_user,
+        )
+        self.client.force_login(override_user)
+        self.assertEqual(self.client.get(reverse("teacher:homework")).status_code, 200)
+        self.assertEqual(self.client.post(reverse("teacher:homework_delete", args=[self.homework.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("teacher:attendance_export")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("teacher:class_tests") + "?export=excel").status_code, 403)
+        self.assertEqual(self.client.get(reverse("teacher:class_test_export", args=[ct.pk])).status_code, 403)
+
+    def test_p1_split_edit_vs_update_and_class_test_export_api(self):
+        second_batch = Batch.objects.create(
+            institute=self.institute,
+            academic_year=self.year,
+            name="Div B",
+        )
+        second_batch.courses.add(self.course)
+
+        # 1. Homework split: homework_edit (title/due_date/instructions) vs homework_update (batch/attachments).
+        hw_edit_only = self._create_custom_staff(
+            "hw_edit_split",
+            "HW Edit Split",
+            ["academics.teacher_app_access", "academics.homework_edit"],
+        )
+        hw_update_only = self._create_custom_staff(
+            "hw_update_split",
+            "HW Update Split",
+            ["academics.teacher_app_access", "academics.homework_update"],
+        )
+        second_batch.teachers.add(hw_edit_only, hw_update_only)
+
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/assignments/{self.homework.pk}/",
+                data=json.dumps({"title": "Updated HW Title", "instructions": "Page 10"}),
+                content_type="application/json",
+                **self._headers(hw_edit_only),
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/assignments/{self.homework.pk}/",
+                data=json.dumps({"batch_id": second_batch.pk}),
+                content_type="application/json",
+                **self._headers(hw_edit_only),
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/assignments/{self.homework.pk}/",
+                data=json.dumps({"batch_id": second_batch.pk}),
+                content_type="application/json",
+                **self._headers(hw_update_only),
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/assignments/{self.homework.pk}/",
+                data=json.dumps({"title": "Blocked Rename"}),
+                content_type="application/json",
+                **self._headers(hw_update_only),
+            ).status_code,
+            403,
+        )
+
+        # 2. Exam split: exam_edit (title/date/duration/instructions) vs exam_update (mapping/rough_work).
+        exam_edit_only = self._create_custom_staff(
+            "exam_edit_split",
+            "Exam Edit Split",
+            ["academics.teacher_app_access", "exams.exam_edit"],
+        )
+        exam_update_only = self._create_custom_staff(
+            "exam_update_split",
+            "Exam Update Split",
+            ["academics.teacher_app_access", "exams.exam_update"],
+        )
+        second_batch.teachers.add(exam_edit_only, exam_update_only)
+
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/exams/{self.exam.pk}/",
+                data=json.dumps({"title": "Edited Exam Title", "duration_minutes": 45}),
+                content_type="application/json",
+                **self._headers(exam_edit_only),
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/exams/{self.exam.pk}/",
+                data=json.dumps({"allow_rough_work_uploads": False}),
+                content_type="application/json",
+                **self._headers(exam_edit_only),
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/exams/{self.exam.pk}/",
+                data=json.dumps({"allow_rough_work_uploads": False, "batch_id": second_batch.pk}),
+                content_type="application/json",
+                **self._headers(exam_update_only),
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/exams/{self.exam.pk}/",
+                data=json.dumps({"title": "Blocked Exam Rename"}),
+                content_type="application/json",
+                **self._headers(exam_update_only),
+            ).status_code,
+            403,
+        )
+
+        # 3. Question split: question_edit (text/image/option text) vs question_update (marks/order/correct answer).
+        split_q = ExamQuestion.objects.create(
+            exam=self.exam,
+            text="Initial Question?",
+            marks=2,
+            order=5,
+        )
+        opt_labels = ["Alpha", "Beta", "Gamma", "Delta"]
+        for idx, label in enumerate(opt_labels, start=1):
+            ExamQuestionOption.objects.create(
+                question=split_q,
+                text=label,
+                is_correct=(idx == 1),
+                order=idx,
+            )
+
+        q_edit_only = self._create_custom_staff(
+            "q_edit_split",
+            "Question Edit Split",
+            ["academics.teacher_app_access", "exams.question_edit"],
+        )
+        q_update_only = self._create_custom_staff(
+            "q_update_split",
+            "Question Update Split",
+            ["academics.teacher_app_access", "exams.question_update"],
+        )
+        second_batch.teachers.add(q_edit_only, q_update_only)
+
+        q_edit_ok = self.client.patch(
+            f"/api/mobile/teacher/questions/{split_q.pk}/",
+            data=json.dumps(
+                {
+                    "text": "Edited Question Text?",
+                    "options": [
+                        {"text": "Alpha Edited", "is_correct": True, "order": 1},
+                        {"text": "Beta", "is_correct": False, "order": 2},
+                        {"text": "Gamma", "is_correct": False, "order": 3},
+                        {"text": "Delta", "is_correct": False, "order": 4},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            **self._headers(q_edit_only),
+        )
+        self.assertEqual(q_edit_ok.status_code, 200)
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/questions/{split_q.pk}/",
+                data=json.dumps({"marks": 5}),
+                content_type="application/json",
+                **self._headers(q_edit_only),
+            ).status_code,
+            403,
+        )
+
+        q_update_ok = self.client.patch(
+            f"/api/mobile/teacher/questions/{split_q.pk}/",
+            data=json.dumps(
+                {
+                    "marks": 5,
+                    "order": 6,
+                    "options": [
+                        {"text": "Alpha Edited", "is_correct": False, "order": 1},
+                        {"text": "Beta", "is_correct": True, "order": 2},
+                        {"text": "Gamma", "is_correct": False, "order": 3},
+                        {"text": "Delta", "is_correct": False, "order": 4},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            **self._headers(q_update_only),
+        )
+        self.assertEqual(q_update_ok.status_code, 200)
+        self.assertEqual(
+            self.client.patch(
+                f"/api/mobile/teacher/questions/{split_q.pk}/",
+                data=json.dumps({"text": "Blocked Text Change"}),
+                content_type="application/json",
+                **self._headers(q_update_only),
+            ).status_code,
+            403,
+        )
+
+        # 4. Class Test Export mobile endpoint enforces exams.class_test_export cleanly.
+        ct_view_only = self._create_custom_staff(
+            "ct_view_no_export",
+            "CT View Only",
+            ["academics.teacher_app_access", "exams.class_test_view"],
+        )
+        ct_exporter = self._create_custom_staff(
+            "ct_exporter",
+            "CT Exporter",
+            ["academics.teacher_app_access", "exams.class_test_export"],
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/api/mobile/teacher/class-tests/{self.class_test.pk}/export/?format=pdf",
+                **self._headers(ct_view_only),
+            ).status_code,
+            403,
+        )
+        pdf_resp = self.client.get(
+            f"/api/mobile/teacher/class-tests/{self.class_test.pk}/export/?format=pdf",
+            **self._headers(ct_exporter),
+        )
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertIn("application/pdf", pdf_resp.get("Content-Type", ""))
+        self.assertTrue(pdf_resp.content.startswith(b"%PDF"))
+
+        excel_resp = self.client.get(
+            f"/api/mobile/teacher/class-tests/{self.class_test.pk}/export/?format=excel",
+            **self._headers(ct_exporter),
+        )
+        self.assertEqual(excel_resp.status_code, 200)
+        self.assertIn("spreadsheetml", excel_resp.get("Content-Type", ""))
+

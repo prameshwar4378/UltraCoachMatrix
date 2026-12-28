@@ -1340,12 +1340,12 @@
 
     <div class="page-shell">
         <div class="dash-inner">
-            {% has_any_feature request.user "students.view" "students.manage" "students.documents" "students.promotion" as dash_students %}
-            {% has_any_feature request.user "fees.view" "fees.collect" "fees.cancel_refund" as dash_fees %}
+            {% has_any_feature request.user "students.view" "students.create" "students.edit" "students.update" "students.delete" "students.manage" "students.documents" "students.documents_view" "students.promotion" as dash_students %}
+            {% has_any_feature request.user "fees.view" "fees.collect" "fees.cancel_refund" "fees.expense_view" "fees.expense_create" as dash_fees %}
             {% has_any_feature request.user "fees.view" "fees.collect" as dash_fee_categories %}
-            {% has_any_feature request.user "academics.classes" as dash_academics %}
-            {% has_any_feature request.user "academics.attendance_view" "academics.attendance_mark" as dash_attendance %}
-            {% has_any_feature request.user "operations.notices_view" "operations.notices_manage" as dash_notices %}
+            {% has_any_feature request.user "academics.classes" "academics.classes_view" "academics.classes_create" "academics.classes_update" as dash_academics %}
+            {% has_any_feature request.user "academics.attendance_view" "academics.attendance_mark" "academics.attendance_update" as dash_attendance %}
+            {% has_any_feature request.user "operations.notices_view" "operations.notices_create" "operations.notices_edit" "operations.notices_manage" as dash_notices %}
             <section class="topbar">
                 <div class="hero-card">
                     <div class="hero-content">
@@ -1460,7 +1460,7 @@
                     </div>
                 </a>
                 {% endif %}
-                {% if request.user|has_feature:"students.view" or request.user|has_feature:"students.manage" %}
+                {% if dash_students %}
                 <a href="{% url 'institute_admin:enrollment_list' %}" class="quick-action">
                     <div class="quick-icon" style="--quick-color: var(--violet); --quick-soft: var(--violet-soft);">
                         <i class="bi bi-diagram-3"></i>

@@ -49,10 +49,48 @@ def _plain_text_body(html_body):
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-def _send_template_messages(messages):
+def _resolve_institute_email_options(institute, event_flag=None):
+    """Return (should_send, from_email, reply_to, connection) respecting per-institute SMTP config."""
+    default_from = getattr(settings, "DEFAULT_FROM_EMAIL", None)
+    default_reply = _unique_emails([getattr(settings, "EMAIL_REPLY_TO", "")])
+    if not institute:
+        return True, default_from, default_reply, None
+    try:
+        cfg = getattr(institute, "email_config", None)
+    except Exception:
+        cfg = None
+    if not cfg or not cfg.is_enabled:
+        return True, default_from, default_reply, None
+    if event_flag and not getattr(cfg, event_flag, True):
+        return False, default_from, default_reply, None
+    if not (cfg.smtp_host or "").strip() or not (cfg.from_email or "").strip():
+        return True, default_from, default_reply, None
+    from django.core.mail import get_connection
+
+    connection = get_connection(
+        backend="django.core.mail.backends.smtp.EmailBackend",
+        host=cfg.smtp_host.strip(),
+        port=cfg.smtp_port or 587,
+        username=cfg.smtp_username or "",
+        password=cfg.smtp_password or "",
+        use_tls=bool(cfg.use_tls),
+        use_ssl=bool(cfg.use_ssl),
+        timeout=10,
+        fail_silently=False,
+    )
+    reply_to = _unique_emails([cfg.reply_to_email]) or default_reply
+    return True, cfg.formatted_from_email(), reply_to, connection
+
+
+def _send_template_messages(messages, *, institute=None, event_flag=None):
     close_old_connections()
     sent_count = 0
     try:
+        should_send, from_email, reply_to, connection = _resolve_institute_email_options(
+            institute, event_flag=event_flag
+        )
+        if not should_send:
+            return 0
         for payload in messages:
             recipients = _unique_emails(payload.get("to", []))
             if not recipients:
@@ -62,9 +100,10 @@ def _send_template_messages(messages):
                 message = EmailMultiAlternatives(
                     subject=payload["subject"],
                     body=_plain_text_body(html_body),
-                    from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None),
+                    from_email=from_email,
                     to=recipients,
-                    reply_to=_unique_emails([getattr(settings, "EMAIL_REPLY_TO", "")]),
+                    reply_to=reply_to,
+                    connection=connection,
                     headers={
                         "Auto-Submitted": "auto-generated",
                         "X-Auto-Response-Suppress": "All",
@@ -145,7 +184,9 @@ def send_student_welcome(student_id, temporary_password):
                 },
             }
             for recipient in _student_recipients(student)
-        ]
+        ],
+        institute=student.institute,
+        event_flag="send_student_welcome",
     )
 
 
@@ -284,7 +325,9 @@ def _send_payment_email(payment_id, *, updated):
                 },
             }
             for recipient in _student_recipients(invoice.student)
-        ]
+        ],
+        institute=invoice.institute,
+        event_flag="send_payment_receipt",
     )
 
 

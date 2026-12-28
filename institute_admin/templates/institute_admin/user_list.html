@@ -1,4 +1,5 @@
 {% extends "institute_admin/base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Users &amp; Roles{% endblock title %}
 
@@ -100,13 +101,14 @@
         display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
     }
     .table-header h5 { margin: 0; font-weight: 900; color: var(--text); }
-    .table-modern { margin: 0; }
+    .table-modern { margin: 0; width: 100%; min-width: 100%; }
     .table-modern thead th {
         background: #f8fafc; border-bottom: 1px solid var(--border);
         color: #475569; padding: 13px 16px; font-size: .74rem;
         text-transform: uppercase; letter-spacing: .05em; font-weight: 900;
     }
     .table-modern tbody td { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .table-modern tbody tr:hover td { background: rgba(248, 250, 252, 0.78); }
     .user-avatar {
         width: 40px; height: 40px; border-radius: 12px;
         background: linear-gradient(135deg, #2563eb, #7c3aed);
@@ -115,14 +117,189 @@
     }
     .badge-soft {
         display: inline-flex; align-items: center; gap: 5px;
-        padding: 5px 10px; border-radius: 999px; font-size: .75rem; font-weight: 800;
+        padding: 5px 10px; border-radius: 999px; font-size: .75rem; font-weight: 800; line-height: 1.2;
     }
     .badge-master { background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; }
     .badge-role { background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; }
     .badge-custom { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
     .badge-faculty { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
-    .badge-success-soft { background: #dcfce7; color: #166534; }
-    .badge-danger-soft { background: #fee2e2; color: #991b1b; }
+    .badge-success-soft { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .badge-danger-soft { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .badge-neutral-soft { background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; }
+    .role-col-name { width: 15%; min-width: 140px; }
+    .role-col-desc { width: 18%; min-width: 150px; line-height: 1.45; white-space: normal; }
+    .role-col-features { min-width: 240px; }
+    .role-col-users { width: 88px; text-align: center; white-space: nowrap; }
+    .role-col-status { width: 112px; text-align: center; white-space: nowrap; }
+    .role-col-actions { white-space: nowrap; text-align: right; }
+    .rbac-feature-summary {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 7px;
+    }
+    .rbac-feature-count {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: .74rem;
+        font-weight: 800;
+        line-height: 1.2;
+        background: #eef2ff;
+        color: #3730a3;
+        border: 1px solid #c7d2fe;
+        white-space: nowrap;
+    }
+    .rbac-feature-count.is-empty {
+        background: #f1f5f9;
+        color: #64748b;
+        border-color: #cbd5e1;
+    }
+    .rbac-feature-more {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-size: .72rem;
+        font-weight: 700;
+        line-height: 1.2;
+        background: #f8fafc;
+        color: #475569;
+        border: 1px solid #cbd5e1;
+        white-space: nowrap;
+    }
+    .rbac-feature-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        max-width: 100%;
+    }
+    .rbac-feature-chip {
+        display: inline-flex;
+        align-items: center;
+        max-width: 100%;
+        padding: 4px 9px;
+        border-radius: 8px;
+        font-size: .73rem;
+        font-weight: 600;
+        line-height: 1.3;
+        background: #f8fafc;
+        color: #334155;
+        border: 1px solid #e2e8f0;
+        white-space: normal;
+        word-break: break-word;
+    }
+    .rbac-user-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        min-width: 46px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #1e293b;
+        border: 1px solid #e2e8f0;
+        font-size: .77rem;
+        font-weight: 800;
+    }
+    .rbac-action-group {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+    .rbac-action-group form {
+        display: inline-flex;
+        margin: 0;
+    }
+    .rbac-action-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 10px;
+        font-size: .78rem;
+        font-weight: 700;
+        line-height: 1;
+        border: 1px solid transparent;
+        background: #fff;
+        text-decoration: none;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
+    }
+    .rbac-action-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+        text-decoration: none;
+    }
+    .rbac-action-btn:focus-visible {
+        outline: 2px solid rgba(37, 99, 235, 0.45);
+        outline-offset: 2px;
+    }
+    .rbac-action-btn.is-icon-only {
+        width: 34px;
+        padding: 0;
+        font-size: .88rem;
+    }
+    .rbac-action-btn.is-clone {
+        color: #1d4ed8;
+        background: #eff6ff;
+        border-color: #bfdbfe;
+    }
+    .rbac-action-btn.is-clone:hover {
+        color: #1e40af;
+        background: #dbeafe;
+        border-color: #93c5fd;
+    }
+    .rbac-action-btn.is-edit {
+        color: #b45309;
+        background: #fffbeb;
+        border-color: #fde68a;
+    }
+    .rbac-action-btn.is-edit:hover {
+        color: #92400e;
+        background: #fef3c7;
+        border-color: #fcd34d;
+    }
+    .rbac-action-btn.is-toggle {
+        color: #475569;
+        background: #f8fafc;
+        border-color: #cbd5e1;
+    }
+    .rbac-action-btn.is-toggle:hover {
+        color: #0f172a;
+        background: #f1f5f9;
+        border-color: #94a3b8;
+    }
+    .rbac-action-btn.is-activate {
+        color: #15803d;
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+    }
+    .rbac-action-btn.is-activate:hover {
+        color: #166534;
+        background: #dcfce7;
+        border-color: #86efac;
+    }
+    .rbac-action-btn.is-delete {
+        color: #dc2626;
+        background: #fff5f5;
+        border-color: #fecaca;
+    }
+    .rbac-action-btn.is-delete:hover {
+        color: #991b1b;
+        background: #fee2e2;
+        border-color: #fca5a5;
+    }
     .empty-state { padding: 48px 20px; text-align: center; color: var(--muted); }
     .empty-state i { font-size: 2.2rem; display: block; margin-bottom: 8px; color: #94a3b8; }
 </style>
@@ -144,7 +321,8 @@
             <p class="page-subtitle">Create reusable role templates, clone permissions, manage staff accounts, and audit access changes.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            {% if can_manage_roles %}
+            {% has_any_feature request.user "admin.roles" "admin.roles_create" as can_create_roles_btn %}
+            {% if can_create_roles_btn %}
                 <a href="javascript:void(0);"
                    data-url="{% url 'institute_admin:role_create' %}"
                    data-modal-title="Create Dynamic Role Template"
@@ -153,7 +331,8 @@
                     <i class="bi bi-shield-plus me-1"></i> New Role Template
                 </a>
             {% endif %}
-            {% if can_manage_users %}
+            {% has_any_feature request.user "admin.users" "admin.users_create" as can_create_users_btn %}
+            {% if can_create_users_btn %}
                 <a href="javascript:void(0);"
                    data-url="{% url 'institute_admin:user_create' %}"
                    data-modal-title="Create User &amp; Assign Permissions"
@@ -320,31 +499,36 @@
                                     {% endif %}
                                 </td>
                                 <td class="text-end">
-                                    <div class="btn-group">
+                                    <div class="rbac-action-group">
                                         <a href="javascript:void(0);"
                                            data-url="{% url 'institute_admin:user_permissions_view' row.profile.pk %}"
                                            data-modal-title="Effective Permissions"
-                                           class="btn btn-sm btn-outline-primary"
+                                           class="rbac-action-btn is-icon-only is-clone"
                                            onclick="return openRbacWindow(this);"
-                                           title="View Permissions">
+                                           title="View Permissions"
+                                           aria-label="View Permissions">
                                             <i class="bi bi-eye"></i>
                                         </a>
-                                        <a href="javascript:void(0);"
-                                           data-url="{% url 'institute_admin:user_update' row.profile.pk %}"
-                                           data-modal-title="Edit Access"
-                                           class="btn btn-sm btn-outline-warning"
-                                           onclick="return openRbacWindow(this);"
-                                           title="Edit Access">
-                                            <i class="bi bi-pencil-square"></i>
-                                        </a>
+                                        {% if can_edit_users %}
+                                            <a href="javascript:void(0);"
+                                               data-url="{% url 'institute_admin:user_update' row.profile.pk %}"
+                                               data-modal-title="Edit Access"
+                                               class="rbac-action-btn is-icon-only is-edit"
+                                               onclick="return openRbacWindow(this);"
+                                               title="Edit Access"
+                                               aria-label="Edit Access">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </a>
+                                        {% endif %}
                                         {% if row.can_toggle_status %}
                                             <button type="button"
-                                                    class="btn btn-sm {% if row.profile.user.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}"
+                                                    class="rbac-action-btn is-icon-only {% if row.profile.user.is_active %}is-delete{% else %}is-activate{% endif %}"
                                                     data-toggle-url="{% url 'institute_admin:user_toggle_status' row.profile.pk %}"
                                                     data-user-name="{{ row.profile.user.get_full_name|default:row.profile.user.username }}"
                                                     data-action-label="{% if row.profile.user.is_active %}Deactivate{% else %}Activate{% endif %}"
                                                     onclick="openToggleUserModal(this)"
-                                                    title="{% if row.profile.user.is_active %}Deactivate{% else %}Activate{% endif %}">
+                                                    title="{% if row.profile.user.is_active %}Deactivate{% else %}Activate{% endif %}"
+                                                    aria-label="{% if row.profile.user.is_active %}Deactivate{% else %}Activate{% endif %}">
                                                 <i class="bi {% if row.profile.user.is_active %}bi-person-slash{% else %}bi-person-check{% endif %}"></i>
                                             </button>
                                         {% endif %}
@@ -400,76 +584,105 @@
                 <table class="table table-modern align-middle">
                     <thead>
                         <tr>
-                            <th>Role Name</th>
-                            <th>Description</th>
-                            <th>Enabled Features</th>
-                            <th>Users</th>
-                            <th>Status</th>
-                            <th class="text-end">Actions</th>
+                            <th class="role-col-name">Role Name</th>
+                            <th class="role-col-desc">Description</th>
+                            <th class="role-col-features">Enabled Features</th>
+                            <th class="role-col-users">Users</th>
+                            <th class="role-col-status">Status</th>
+                            <th class="role-col-actions text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for r in role_rows %}
                             <tr>
-                                <td><strong>{{ r.role.name }}</strong></td>
-                                <td class="small text-muted">{{ r.role.description|default:"-" }}</td>
-                                <td>
-                                    <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill mb-1">{{ r.feature_count }} feature{{ r.feature_count|pluralize }}</span>
-                                    <div class="small text-muted">
-                                        {% for label in r.feature_preview %}
-                                            <span class="badge bg-light text-dark border me-1">{{ label }}</span>
-                                        {% endfor %}
+                                <td class="role-col-name"><strong>{{ r.role.name }}</strong></td>
+                                <td class="role-col-desc small text-muted">{{ r.role.description|default:"-" }}</td>
+                                <td class="role-col-features">
+                                    <div class="rbac-feature-summary">
+                                        <span class="rbac-feature-count{% if not r.feature_count %} is-empty{% endif %}">
+                                            <i class="bi bi-shield-check"></i>
+                                            {{ r.feature_count }} feature{{ r.feature_count|pluralize }}
+                                        </span>
                                         {% if r.remaining_feature_count %}
-                                            <span class="small text-muted">+{{ r.remaining_feature_count }} more</span>
+                                            <span class="rbac-feature-more">+{{ r.remaining_feature_count }} more</span>
                                         {% endif %}
                                     </div>
-                                </td>
-                                <td><span class="fw-bold">{{ r.role.assigned_user_count }}</span></td>
-                                <td>
-                                    {% if r.role.is_active %}
-                                        <span class="badge-soft badge-success-soft">Active</span>
-                                    {% else %}
-                                        <span class="badge-soft badge-danger-soft">Inactive</span>
+                                    {% if r.feature_preview %}
+                                        <div class="rbac-feature-chips">
+                                            {% for label in r.feature_preview %}
+                                                <span class="rbac-feature-chip">{{ label }}</span>
+                                            {% endfor %}
+                                        </div>
                                     {% endif %}
                                 </td>
-                                <td class="text-end">
-                                    {% if r.can_manage %}
-                                        <div class="btn-group">
-                                            <a href="javascript:void(0);"
-                                               data-url="{% url 'institute_admin:role_create' %}?clone={{ r.role.pk }}"
-                                               data-modal-title="Clone Role: {{ r.role.name }}"
-                                               class="btn btn-sm btn-outline-primary"
-                                               onclick="return openRbacWindow(this);"
-                                               title="Clone Role">
-                                                <i class="bi bi-copy"></i> Clone
-                                            </a>
-                                            <a href="javascript:void(0);"
-                                               data-url="{% url 'institute_admin:role_update' r.role.pk %}"
-                                               data-modal-title="Edit Features: {{ r.role.name }}"
-                                               class="btn btn-sm btn-outline-warning"
-                                               onclick="return openRbacWindow(this);"
-                                               title="Edit Features">
-                                                <i class="bi bi-pencil-square"></i> Edit
-                                            </a>
-                                            <form method="post" action="{% url 'institute_admin:role_toggle_status' r.role.pk %}" class="d-inline m-0">
-                                                {% csrf_token %}
-                                                <input type="hidden" name="next" value="{% url 'institute_admin:user_list' %}?tab=roles">
-                                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Toggle Active/Inactive">
-                                                    <i class="bi {% if r.role.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
-                                                </button>
-                                            </form>
-                                            <button type="button"
-                                                    class="btn btn-sm btn-outline-danger"
-                                                    data-delete-url="{% url 'institute_admin:role_delete' r.role.pk %}"
-                                                    data-role-name="{{ r.role.name }}"
-                                                    data-assigned-count="{{ r.role.assigned_user_count }}"
-                                                    onclick="openDeleteRoleModal(this)"
-                                                    title="Delete Role">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </div>
+                                <td class="role-col-users">
+                                    <span class="rbac-user-count">
+                                        <i class="bi bi-people"></i> {{ r.role.assigned_user_count }}
+                                    </span>
+                                </td>
+                                <td class="role-col-status">
+                                    {% if r.role.is_active %}
+                                        <span class="badge-soft badge-success-soft"><i class="bi bi-check-circle"></i> Active</span>
                                     {% else %}
-                                        <span class="badge bg-light text-muted border">Contains Restricted Permissions</span>
+                                        <span class="badge-soft badge-danger-soft"><i class="bi bi-x-circle"></i> Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td class="role-col-actions text-end">
+                                    {% if r.can_manage %}
+                                        {% if can_create_roles or can_edit_roles or can_delete_roles %}
+                                            <div class="rbac-action-group">
+                                                {% if can_create_roles %}
+                                                    <a href="javascript:void(0);"
+                                                       data-url="{% url 'institute_admin:role_create' %}?clone={{ r.role.pk }}"
+                                                       data-modal-title="Clone Role: {{ r.role.name }}"
+                                                       class="rbac-action-btn is-clone"
+                                                       onclick="return openRbacWindow(this);"
+                                                       title="Clone Role"
+                                                       aria-label="Clone Role">
+                                                        <i class="bi bi-files"></i>
+                                                        <span>Clone</span>
+                                                    </a>
+                                                {% endif %}
+                                                {% if can_edit_roles %}
+                                                    <a href="javascript:void(0);"
+                                                       data-url="{% url 'institute_admin:role_update' r.role.pk %}"
+                                                       data-modal-title="Edit Features: {{ r.role.name }}"
+                                                       class="rbac-action-btn is-edit"
+                                                       onclick="return openRbacWindow(this);"
+                                                       title="Edit Features"
+                                                       aria-label="Edit Features">
+                                                        <i class="bi bi-pencil-square"></i>
+                                                        <span>Edit</span>
+                                                    </a>
+                                                    <form method="post" action="{% url 'institute_admin:role_toggle_status' r.role.pk %}">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="next" value="{% url 'institute_admin:user_list' %}?tab=roles">
+                                                        <button type="submit"
+                                                                class="rbac-action-btn is-icon-only {% if r.role.is_active %}is-toggle{% else %}is-activate{% endif %}"
+                                                                title="{% if r.role.is_active %}Deactivate Role{% else %}Activate Role{% endif %}"
+                                                                aria-label="{% if r.role.is_active %}Deactivate Role{% else %}Activate Role{% endif %}">
+                                                            <i class="bi {% if r.role.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
+                                                        </button>
+                                                    </form>
+                                                {% endif %}
+                                                {% if can_delete_roles %}
+                                                    <button type="button"
+                                                            class="rbac-action-btn is-icon-only is-delete"
+                                                            data-delete-url="{% url 'institute_admin:role_delete' r.role.pk %}"
+                                                            data-role-name="{{ r.role.name }}"
+                                                            data-assigned-count="{{ r.role.assigned_user_count }}"
+                                                            onclick="openDeleteRoleModal(this)"
+                                                            title="Delete Role"
+                                                            aria-label="Delete Role">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                {% endif %}
+                                            </div>
+                                        {% else %}
+                                            <span class="badge-soft badge-neutral-soft">View Only</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="badge-soft badge-neutral-soft">Contains Restricted Permissions</span>
                                     {% endif %}
                                 </td>
                             </tr>

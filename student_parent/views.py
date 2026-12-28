@@ -14,6 +14,13 @@ from django.views.decorators.http import require_http_methods
 from django.views.decorators.http import require_POST
 
 from institute_admin.models import Notice, NoticeRead
+from permissions import (
+    user_has_features,
+    user_has_institute_panel_access,
+    user_has_teacher_app_access,
+    user_is_full_admin,
+    user_is_teaching_faculty,
+)
 from super_admin.decorators import student_parent_required
 from super_admin.mobile_auth import bearer_user
 from super_admin.models import UserProfile
@@ -625,9 +632,30 @@ def _student_for_request(request):
             return None, JsonResponse({"detail": "You can view only your own homework planner."}, status=403)
         return student, None
 
-    if role in [UserProfile.Role.INSTITUTE_ADMIN, UserProfile.Role.TEACHER]:
-        if not profile or not profile.institute_id:
-            return None, JsonResponse({"detail": "No institute is linked to this user."}, status=403)
+    if (
+        profile
+        and profile.institute_id
+        and role not in {UserProfile.Role.SUPER_ADMIN, UserProfile.Role.UCM_PARTNER}
+        and (
+            user_is_full_admin(user)
+            or (
+                (user_has_institute_panel_access(user) or user_has_teacher_app_access(user))
+                and (
+                    user_is_teaching_faculty(user)
+                    or user_has_features(
+                        user,
+                        (
+                            "students.view",
+                            "students.manage",
+                            "academics.attendance_view",
+                            "academics.homework_view",
+                            "academics.division_students_view",
+                        ),
+                    )
+                )
+            )
+        )
+    ):
         if not requested_student_id:
             return None, JsonResponse({"detail": "student_id query parameter is required."}, status=400)
         queryset = StudentProfile.objects.select_related("user", "institute").filter(

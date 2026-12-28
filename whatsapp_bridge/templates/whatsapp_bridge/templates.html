@@ -1,0 +1,80 @@
+{% extends "institute_admin/base.html" %}
+{% block title %}WhatsApp Templates - UltraCoachMatrix{% endblock title %}
+
+{% block content %}
+<main id="main" class="main wa-main">
+  <div class="wa-shell">
+    {% include "whatsapp_bridge/_nav_tabs.html" %}
+
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-4 mb-0" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    <div class="wa-card">
+      <div class="wa-filter-bar">
+        <div class="wa-filter-pills">
+          <a href="{% url 'whatsapp_bridge:template_list' %}" class="btn btn-sm {% if not purpose_filter %}btn-success{% else %}btn-outline-secondary{% endif %} fw-bold rounded-3">All Purposes</a>
+          {% for val, label in purpose_choices %}
+            <a href="?purpose={{ val }}" class="btn btn-sm {% if purpose_filter == val %}btn-success{% else %}btn-outline-secondary{% endif %} fw-bold rounded-3">{{ label }}</a>
+          {% endfor %}
+        </div>
+        {% if can_templates %}
+          <a href="{% url 'whatsapp_bridge:template_create' %}{% if purpose_filter %}?purpose={{ purpose_filter }}{% endif %}" class="wa-btn is-primary">
+            <i class="bi bi-plus-lg"></i><span>Add Template</span>
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="wa-tpl-grid">
+      {% for tpl in templates %}
+        <article class="wa-card wa-tpl-card">
+          <div class="wa-tpl-head">
+            <div style="min-width:0;">
+              <h3 class="wa-card-title">{{ tpl.name }}</h3>
+              <div class="d-flex gap-2 flex-wrap mt-2">
+                <span class="wa-badge is-blue">{{ tpl.get_purpose_display }}</span>
+                {% if tpl.is_default %}<span class="wa-badge is-green"><i class="bi bi-star-fill"></i> Default</span>{% endif %}
+                {% if not tpl.is_active %}<span class="wa-badge is-slate">Inactive</span>{% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div class="wa-tpl-body-wrap">
+            <div class="wa-bubble">{{ tpl.body }}</div>
+          </div>
+
+          {% if can_templates %}
+          <div class="wa-tpl-actions">
+            <a href="{% url 'whatsapp_bridge:template_update' tpl.pk %}" class="btn btn-sm btn-outline-primary fw-bold rounded-3">
+              <i class="bi bi-pencil-square me-1"></i>Edit
+            </a>
+            {% if not tpl.is_default %}
+              <form method="post" action="{% url 'whatsapp_bridge:template_set_default' tpl.pk %}" class="m-0">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-success fw-bold rounded-3">
+                  <i class="bi bi-star me-1"></i>Set Default
+                </button>
+              </form>
+            {% endif %}
+            <form method="post" action="{% url 'whatsapp_bridge:template_delete' tpl.pk %}" class="m-0 ms-auto" onsubmit="return confirm('Delete this WhatsApp template?');">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger fw-bold rounded-3" aria-label="Delete template">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+          </div>
+          {% endif %}
+        </article>
+      {% empty %}
+        <div class="wa-card wa-tpl-empty text-center py-4 text-muted">No WhatsApp templates found for this filter.</div>
+      {% endfor %}
+    </div>
+  </div>
+</main>
+{% endblock content %}

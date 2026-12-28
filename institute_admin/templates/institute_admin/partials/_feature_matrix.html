@@ -17,7 +17,7 @@
     }
     .ucm-perm-search {
         flex: 1 1 210px;
-        max-width: 280px;
+        max-width: 290px;
         position: relative;
     }
     .ucm-perm-search i {
@@ -87,52 +87,140 @@
         color: #4f46e5;
         flex: 0 0 auto;
     }
-    .ucm-perm-item {
-        display: flex;
-        align-items: flex-start;
-        gap: 9px;
-        padding: 8px 10px;
-        border-radius: 10px;
-        border: 1px solid transparent;
-        cursor: pointer;
-        transition: background .15s ease, border-color .15s ease;
-        margin: 0;
+    .ucm-module-box {
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        background: #fbfdff;
+        transition: border-color .15s ease, background .15s ease;
     }
-    .ucm-perm-item:hover {
-        background: #f8fafc;
-        border-color: #e2e8f0;
+    .ucm-module-box.has-active {
+        background: #ffffff;
+        border-color: #cbd5e1;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, .03);
     }
-    .ucm-perm-item.is-checked {
-        background: #f0f9ff;
-        border-color: #bae6fd;
-    }
-    .ucm-perm-item.is-teacher-flag.is-checked {
+    .ucm-module-box.is-teacher-box.has-active {
         background: #fffbeb;
         border-color: #fde68a;
     }
-    .ucm-perm-item input[type="checkbox"] {
-        margin-top: 3px;
-        flex: 0 0 auto;
+    .ucm-module-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
     }
-    .ucm-perm-label {
-        font-size: .84rem;
-        font-weight: 700;
-        color: #1e293b;
+    .ucm-module-title {
+        font-size: .83rem;
+        font-weight: 800;
+        color: #0f172a;
         line-height: 1.3;
     }
-    .ucm-perm-key {
-        display: inline-block;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: .7rem;
-        color: #64748b;
-        margin-top: 2px;
-    }
-    .ucm-perm-hint {
-        display: block;
-        font-size: .74rem;
+    .ucm-module-hint {
+        font-size: .72rem;
         color: #64748b;
         margin-top: 2px;
         line-height: 1.35;
+    }
+    .ucm-toggle-module-btn {
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        color: #475569;
+        border-radius: 999px;
+        font-size: .68rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    .ucm-toggle-module-btn:hover {
+        background: #eef2ff;
+        border-color: #c7d2fe;
+        color: #3730a3;
+    }
+    .ucm-action-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 9px;
+    }
+    .ucm-action-pill {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #475569;
+        font-size: .74rem;
+        font-weight: 700;
+        line-height: 1.1;
+        cursor: pointer;
+        user-select: none;
+        transition: all .14s ease;
+        margin: 0;
+    }
+    .ucm-action-pill:hover {
+        border-color: #94a3b8;
+        background: #f8fafc;
+        color: #0f172a;
+    }
+    .ucm-action-pill input.ucm-feature-checkbox {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+        pointer-events: none;
+    }
+    .ucm-pill-check {
+        display: inline-flex;
+        align-items: center;
+        font-size: .78rem;
+    }
+    .ucm-action-pill.is-disabled {
+        opacity: .68;
+        cursor: not-allowed;
+    }
+    .ucm-action-pill.is-checked.is-tone-view {
+        background: #e0f2fe;
+        border-color: #38bdf8;
+        color: #0369a1;
+    }
+    .ucm-action-pill.is-checked.is-tone-create {
+        background: #dcfce7;
+        border-color: #4ade80;
+        color: #15803d;
+    }
+    .ucm-action-pill.is-checked.is-tone-edit {
+        background: #e0e7ff;
+        border-color: #818cf8;
+        color: #3730a3;
+    }
+    .ucm-action-pill.is-checked.is-tone-update {
+        background: #cffafe;
+        border-color: #22d3ee;
+        color: #0e7490;
+    }
+    .ucm-action-pill.is-checked.is-tone-delete {
+        background: #ffe4e6;
+        border-color: #fb7185;
+        color: #be123c;
+    }
+    .ucm-action-pill.is-checked.is-tone-publish {
+        background: #f3e8ff;
+        border-color: #c084fc;
+        color: #6b21a8;
+    }
+    .ucm-action-pill.is-checked.is-tone-export {
+        background: #ccfbf1;
+        border-color: #2dd4bf;
+        color: #0f766e;
+    }
+    .ucm-action-pill.is-checked.is-tone-toggle {
+        background: #fef3c7;
+        border-color: #fbbf24;
+        color: #92400e;
     }
     .ucm-perm-master-banner {
         display: none;
@@ -161,13 +249,16 @@
     <div class="ucm-perm-toolbar">
         <div class="ucm-perm-search">
             <i class="bi bi-search"></i>
-            <input type="search" class="form-control form-control-sm" id="ucmPermFilterInput" placeholder="Filter features..." autocomplete="off">
+            <input type="search" class="form-control form-control-sm" id="ucmPermFilterInput" placeholder="Filter modules or actions..." autocomplete="off">
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
             <span class="ucm-perm-count-pill">
                 <i class="bi bi-check2-square"></i>
                 <span id="ucmPermSelectedCount">0</span> selected
             </span>
+            <button type="button" class="btn btn-sm btn-outline-info fw-bold" id="ucmPermViewOnlyBtn" title="Enable only read/view permissions">
+                <i class="bi bi-eye me-1"></i>View Only
+            </button>
             <button type="button" class="btn btn-sm btn-outline-primary fw-bold" id="ucmPermSelectAllBtn">
                 Select All
             </button>
@@ -180,7 +271,7 @@
     <div class="ucm-perm-master-banner" id="ucmMasterAdminMatrixBanner">
         <i class="bi bi-shield-check fs-5"></i>
         <span>
-            Master Admin grants unrestricted access across all school modules automatically.
+            Master Admin grants unrestricted access across all school modules and the Teacher App automatically.
             Check <strong>Appear as Teacher / Class Teacher (academics.is_teacher)</strong> below only if this admin should also appear in teacher dropdowns.
         </span>
     </div>
@@ -204,29 +295,57 @@
                     </button>
                 </div>
 
-                {% for feat in group.features %}
-                    <label class="ucm-perm-item{% if feat.key == 'academics.is_teacher' %} is-teacher-flag{% endif %}{% if feat.key in selected_features %} is-checked{% endif %}"
-                           data-perm-item
-                           data-group="{{ group.key }}"
-                           data-search="{{ feat.label|lower }} {{ feat.key|lower }} {{ feat.hint|lower }}">
-                        <input type="checkbox"
-                               class="form-check-input ucm-feature-checkbox"
-                               name="{{ field_name }}"
-                               value="{{ feat.key }}"
-                               data-feature-key="{{ feat.key }}"
-                               data-group="{{ group.key }}"
-                               {% if feat.key in selected_features %}checked{% endif %}>
-                        <span>
-                            <span class="ucm-perm-label">
-                                {{ feat.label }}
-                                {% if feat.key == 'academics.is_teacher' %}
-                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" style="font-size:.66rem;">Teacher Dropdown Flag</span>
-                                {% endif %}
-                            </span>
-                            <span class="ucm-perm-key d-block">{{ feat.key }}</span>
-                            <span class="ucm-perm-hint">{{ feat.hint }}</span>
-                        </span>
-                    </label>
+                {% for mod in group.modules %}
+                    <div class="ucm-module-box{% if mod.id == 'teacher_faculty_flag' %} is-teacher-box{% endif %}"
+                         data-module-box="{{ mod.id }}"
+                         data-group="{{ group.key }}"
+                         data-search="{{ group.label|lower }} {{ mod.label|lower }} {{ mod.hint|lower }}{% for act in mod.actions %} {{ act.short_label|lower }} {{ act.key|lower }}{% endfor %}">
+                        <div class="ucm-module-head">
+                            <div>
+                                <div class="ucm-module-title">
+                                    {{ mod.label }}
+                                    {% if mod.id == 'teacher_faculty_flag' %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" style="font-size:.64rem;">Dropdown Flag</span>
+                                    {% elif mod.id == 'teacher_app_flags' %}
+                                        <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle ms-1" style="font-size:.64rem;">Android App Controls</span>
+                                    {% endif %}
+                                </div>
+                                <div class="ucm-module-hint">{{ mod.hint }}</div>
+                            </div>
+                            {% if mod.actions|length > 1 %}
+                                <button type="button"
+                                        class="ucm-toggle-module-btn"
+                                        data-module-target="{{ mod.id }}"
+                                        title="Toggle all actions for {{ mod.label }}">
+                                    All
+                                </button>
+                            {% endif %}
+                        </div>
+
+                        <div class="ucm-action-row">
+                            {% for act in mod.actions %}
+                                <label class="ucm-action-pill is-tone-{{ act.tone }}{% if act.key in selected_features %} is-checked{% endif %}"
+                                       data-perm-item
+                                       data-group="{{ group.key }}"
+                                       data-module="{{ mod.id }}"
+                                       data-action="{{ act.action }}"
+                                       data-search="{{ mod.label|lower }} {{ act.short_label|lower }} {{ act.label|lower }} {{ act.key|lower }}"
+                                       title="{{ act.label }} ({{ act.key }}) — {{ act.hint }}">
+                                    <input type="checkbox"
+                                           class="form-check-input ucm-feature-checkbox"
+                                           name="{{ field_name }}"
+                                           value="{{ act.key }}"
+                                           data-feature-key="{{ act.key }}"
+                                           data-group="{{ group.key }}"
+                                           data-module="{{ mod.id }}"
+                                           data-action="{{ act.action }}"
+                                           {% if act.key in selected_features %}checked{% endif %}>
+                                    <span class="ucm-pill-check"><i class="bi {{ act.icon }}"></i></span>
+                                    <span class="ucm-pill-text">{{ act.short_label }}</span>
+                                </label>
+                            {% endfor %}
+                        </div>
+                    </div>
                 {% endfor %}
             </div>
         {% empty %}

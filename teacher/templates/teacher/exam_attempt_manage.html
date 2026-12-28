@@ -1,4 +1,5 @@
 {% extends "teacher_base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Manage Exam Attempt{% endblock title %}
 
@@ -330,19 +331,25 @@
             {% endfor %}
         </section>
 
+        {% has_any_feature request.user "exams.submission_update" "exams.marks_entry" "exams.setup" as can_force_submit_attempt %}
+        {% has_any_feature request.user "exams.submission_edit" "exams.marks_entry" "exams.setup" as can_edit_attempt_answers %}
+        {% has_any_feature request.user "exams.submission_delete" "exams.setup" as can_reset_attempt %}
         <div class="sticky-actions">
             <a class="btn btn-light border" href="{% url 'teacher:exam_submissions' exam.pk %}">Cancel</a>
-            {% if not attempt.is_submitted %}
+            {% if not attempt.is_submitted and can_force_submit_attempt %}
                 <button type="submit" name="action" value="force_submit" class="btn btn-warning">
                     <i class="bi bi-send-check"></i> Save & Force Submit
                 </button>
             {% endif %}
-            <button type="submit" name="action" value="save_answers" class="btn btn-primary">
-                <i class="bi bi-check2-circle"></i> Save Answer Changes
-            </button>
+            {% if can_edit_attempt_answers %}
+                <button type="submit" name="action" value="save_answers" class="btn btn-primary">
+                    <i class="bi bi-check2-circle"></i> Save Answer Changes
+                </button>
+            {% endif %}
         </div>
     </form>
 
+    {% if can_reset_attempt %}
     <form method="post"
           action="{% url 'teacher:exam_attempt_reset' exam.pk attempt.pk %}"
           class="mt-3"
@@ -352,5 +359,6 @@
             <i class="bi bi-arrow-counterclockwise"></i> Reset Attempt and Allow Re-attend
         </button>
     </form>
+    {% endif %}
 </main>
 {% endblock content %}

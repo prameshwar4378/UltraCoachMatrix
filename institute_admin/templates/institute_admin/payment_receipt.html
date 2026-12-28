@@ -1,3 +1,4 @@
+{% load rbac_tags %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -278,6 +279,12 @@
 <body>
 <div class="toolbar">
     <button class="btn" onclick="window.print()">Print Receipt</button>
+    {% if request.user|has_feature:"operations.whatsapp_send" %}
+    <form method="post" action="{% url 'whatsapp_bridge:send_payment_receipt_whatsapp' payment.pk %}" style="display:inline;margin:0 0 0 8px;">
+        {% csrf_token %}
+        <button type="submit" class="btn" style="background:#15803d;color:#fff;border-color:#15803d;">Send on WhatsApp</button>
+    </form>
+    {% endif %}
 </div>
 <div class="sheet">
     {% include "institute_admin/partials/receipt_copy.html" with copy_label="Office Copy" copy_type="office" show_due_breakup=False %}

@@ -39,7 +39,8 @@
             <h1 class="rc-hero-title">Report Card Assessments</h1>
             <p class="rc-hero-subtitle">Create and maintain report-card assessments across Classes &amp; Divisions. Assigned teachers enter marks in Android or Web.</p>
         </div>
-        {% if request.user|has_feature:"exams.setup" %}
+        {% has_any_feature request.user "exams.report_card_setup" "exams.setup" as can_rc_setup %}
+        {% if can_rc_setup %}
         <div class="rc-hero-actions">
             <a class="btn btn-light btn-sm rc-btn" href="{% url 'report_card_admin:blueprint_list' %}"><i class="bi bi-layers-half text-success"></i> Class Blueprints ({{ blueprint_count|default:0 }})</a>
             <a class="btn btn-outline-light btn-sm rc-btn" href="{% url 'report_card_admin:allocation_list' %}"><i class="bi bi-person-lines-fill"></i> Teacher Allocations</a>
@@ -75,7 +76,8 @@
         </div>
     </div>
 
-    {% if not blueprint_count and request.user|has_feature:"exams.setup" %}
+    {% has_any_feature request.user "exams.report_card_setup" "exams.setup" as can_rc_blueprint_tip %}
+    {% if not blueprint_count and can_rc_blueprint_tip %}
         <div class="alert alert-success d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-4 mb-3 border-success-subtle">
             <div class="small"><i class="bi bi-magic me-2"></i><strong>Quick Start Tip:</strong> Set up Class Blueprints once to auto-fill subjects and teachers whenever you create a new exam.</div>
             <a href="{% url 'report_card_admin:blueprint_create' %}" class="btn btn-sm btn-success fw-semibold rc-btn">
@@ -187,7 +189,8 @@
                             <td data-label="Actions" class="text-end">
                                 <div class="d-inline-flex flex-wrap gap-1 justify-content-end rc-row-actions">
                                     <a class="btn btn-sm btn-outline-primary rc-btn" href="{% url 'report_card_admin:assessment_classes' assessment.pk %}" title="Command Center / Divisions"><i class="bi bi-grid-3x3-gap"></i> Manage</a>
-                                    {% if request.user|has_feature:"exams.setup" %}
+                                    {% has_any_feature request.user "exams.report_card_setup" "exams.setup" as can_rc_row_setup %}
+                                    {% if can_rc_row_setup %}
                                     <a class="btn btn-sm btn-outline-secondary rc-btn" href="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-url="{% url 'report_card_admin:assessment_update' assessment.pk %}?popup=1" data-ucm-modal="true" data-modal-size="xl" data-modal-title="Edit Assessment" onclick="return openReportCardAssessmentWindow(this);" title="Edit"><i class="bi bi-pencil"></i></a>
                                     <a class="btn btn-sm btn-outline-danger rc-btn" href="{% url 'report_card_admin:assessment_delete' assessment.pk %}" title="Delete"><i class="bi bi-trash"></i></a>
                                     {% endif %}

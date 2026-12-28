@@ -8,8 +8,10 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from permissions import user_has_features, user_has_teacher_app_access
 from student_parent.models import StudentAcademicSession
 from super_admin.models import UserProfile
+from teacher.api.permissions import TeacherAccessExceptionMixin
 
 from .api_serializers import (
     ReportCardAssessmentSerializer,
@@ -46,6 +48,8 @@ logger = logging.getLogger(__name__)
 
 def api_response(data=None, *, message="", status_code=200, meta=None):
     payload = {"success": 200 <= status_code < 400}
+    if status_code == status.HTTP_403_FORBIDDEN and (not data or "code" not in data):
+        payload["code"] = "permission_denied"
     if message:
         payload["message"] = message
         payload["detail"] = message
@@ -155,7 +159,7 @@ def completion_summary_payload(summary):
 
 
 class IsTeacherReportCardUser(BasePermission):
-    message = "This endpoint is available only for teacher accounts."
+    message = "You do not have Teacher Android App access enabled for this account."
 
     def has_permission(self, request, view):
         profile = getattr(request.user, "profile", None)
@@ -164,9 +168,21 @@ class IsTeacherReportCardUser(BasePermission):
             and request.user.is_authenticated
             and request.user.is_active
             and profile
-            and profile.role == UserProfile.Role.TEACHER
             and profile.institute_id
+            and user_has_teacher_app_access(request.user)
         )
+
+
+REPORT_CARD_VIEW_FEATURES = (
+    "exams.report_card_view",
+    "exams.report_card_marks",
+    "exams.marks_entry",
+    "exams.publish",
+)
+REPORT_CARD_MARKS_FEATURES = (
+    "exams.report_card_marks",
+    "exams.marks_entry",
+)
 
 
 class IsStudentParentReportCardUser(BasePermission):
@@ -183,7 +199,7 @@ class IsStudentParentReportCardUser(BasePermission):
         )
 
 
-class TeacherReportCardAPIView(APIView):
+class TeacherReportCardAPIView(TeacherAccessExceptionMixin, APIView):
     permission_classes = [IsAuthenticated, IsTeacherReportCardUser]
 
     def get_assessment(self, assessment_id):
@@ -195,6 +211,11 @@ class TeacherReportCardAPIView(APIView):
 
 class TeacherReportCardAssessmentsAPI(TeacherReportCardAPIView):
     def get(self, request):
+        if not user_has_features(request.user, REPORT_CARD_VIEW_FEATURES):
+            return api_response(
+                message="You do not have permission to view report card assessments.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
         academic_year = get_active_academic_year_for_request(request)
         assessments = list(get_teacher_accessible_assessments(request.user, academic_year=academic_year).annotate(
             subject_count=Count("assessment_subjects", distinct=True),
@@ -211,6 +232,11 @@ class TeacherReportCardAssessmentsAPI(TeacherReportCardAPIView):
 
 class TeacherReportCardAssessmentDetailAPI(TeacherReportCardAPIView):
     def get(self, request, assessment_id):
+        if not user_has_features(request.user, REPORT_CARD_VIEW_FEATURES):
+            return api_response(
+                message="You do not have permission to view report card assessments.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
         assessment = self.get_assessment(assessment_id)
         subjects = list(get_teacher_accessible_assessment_subjects(request.user, assessment))
         summary = attach_teacher_marks_status(assessment, subjects, request.user)
@@ -221,7 +247,10 @@ class TeacherReportCardAssessmentDetailAPI(TeacherReportCardAPIView):
                 "subjects": ReportCardAssessmentSubjectSerializer(subjects, many=True).data,
                 "results": ReportCardStudentResultSerializer(results, many=True).data,
             },
-            meta={"summary": completion_summary_payload(summary)},
+            meta={
+                "summary": completion_summary_payload(summary),
+                "can_enter_marks": user_has_features(request.user, REPORT_CARD_MARKS_FEATURES),
+            },
         )
 
     def patch(self, request, assessment_id):
@@ -231,6 +260,11 @@ class TeacherReportCardAssessmentDetailAPI(TeacherReportCardAPIView):
 
 class TeacherReportCardAssessmentSubjectsAPI(TeacherReportCardAPIView):
     def get(self, request, assessment_id):
+        if not user_has_features(request.user, REPORT_CARD_VIEW_FEATURES):
+            return api_response(
+                message="You do not have permission to view report card subjects.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
         assessment = self.get_assessment(assessment_id)
         subjects = list(get_teacher_accessible_assessment_subjects(request.user, assessment))
         attach_teacher_marks_status(assessment, subjects, request.user)
@@ -266,6 +300,11 @@ class TeacherReportCardMarksGridAPI(TeacherReportCardAPIView):
         return assessment_subject
 
     def get(self, request, assessment_id, assessment_subject_id):
+        if not user_has_features(request.user, REPORT_CARD_VIEW_FEATURES):
+            return api_response(
+                message="You do not have permission to view report card marks.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
         assessment = self.get_assessment(assessment_id)
         assessment_subject = self.get_subject(assessment, assessment_subject_id)
         if not assessment_subject:
@@ -276,7 +315,8 @@ class TeacherReportCardMarksGridAPI(TeacherReportCardAPIView):
                 {
                     "subject": ReportCardAssessmentSubjectSerializer(assessment_subject).data,
                     "rows": ReportCardMarksGridRowSerializer(grid, many=True).data,
-                }
+                },
+                meta={"can_enter_marks": user_has_features(request.user, REPORT_CARD_MARKS_FEATURES)},
             )
         except Exception as error:
             logger.exception(
@@ -291,6 +331,11 @@ class TeacherReportCardMarksGridAPI(TeacherReportCardAPIView):
             )
 
     def post(self, request, assessment_id, assessment_subject_id):
+        if not user_has_features(request.user, REPORT_CARD_MARKS_FEATURES):
+            return api_response(
+                message="You do not have permission to enter or update report card marks.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
         assessment = self.get_assessment(assessment_id)
         assessment_subject = self.get_subject(assessment, assessment_subject_id)
         if not assessment_subject:
@@ -322,6 +367,11 @@ class TeacherReportCardMarksGridAPI(TeacherReportCardAPIView):
 
 class TeacherReportCardCompletionAPI(TeacherReportCardAPIView):
     def get(self, request, assessment_id):
+        if not user_has_features(request.user, REPORT_CARD_VIEW_FEATURES):
+            return api_response(
+                message="You do not have permission to view report card completion.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
         assessment = self.get_assessment(assessment_id)
         subjects = get_teacher_accessible_assessment_subjects(request.user, assessment)
         return api_response({"summary": completion_summary_payload(get_completion_summary(assessment, assessment_subjects=subjects))})

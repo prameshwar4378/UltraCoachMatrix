@@ -1,4 +1,5 @@
 {% extends "teacher_base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Teacher Dashboard{% endblock %}
 
@@ -6,60 +7,134 @@
 <style>
   .teacher-dashboard {
     --ink: #172033;
-    --muted: #647084;
-    --line: #e5eaf2;
+    --muted: #64748b;
+    --line: #e2e8f0;
     --panel: #ffffff;
-    --soft: #f6f8fb;
+    --soft: #f8fafc;
+    --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.05);
     color: var(--ink);
     overflow-x: hidden;
   }
 
   .teacher-dashboard .pagetitle {
-    margin-bottom: 14px;
+    margin-bottom: 18px;
   }
 
   .teacher-dashboard .pagetitle h1 {
-    color: #0d175d;
-    font-size: 24px;
+    color: #0f172a;
+    font-size: 1.5rem;
     font-weight: 800;
-    margin-bottom: 2px;
+    letter-spacing: -0.02em;
+    margin-bottom: 4px;
+  }
+
+  .teacher-dashboard .pagetitle .breadcrumb {
+    margin-bottom: 0;
+    font-size: 0.84rem;
+  }
+
+  .dashboard-section {
+    margin-bottom: 20px;
   }
 
   .dashboard-header {
     background:
-      linear-gradient(135deg, rgba(24, 94, 194, 0.94), rgba(21, 123, 128, 0.92)),
-      radial-gradient(circle at top right, rgba(255, 255, 255, 0.22), transparent 36%);
-    border-radius: 8px;
+      radial-gradient(circle at top right, rgba(255, 255, 255, 0.2), transparent 38%),
+      linear-gradient(135deg, #165bc0 0%, #14747e 100%);
+    border-radius: 16px;
     color: #fff;
-    padding: 24px;
-    box-shadow: 0 18px 40px rgba(23, 32, 51, 0.12);
+    padding: 24px 28px;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12);
+  }
+
+  .dashboard-hero-inner {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px 20px;
+  }
+
+  .dashboard-hero-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .dashboard-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.94);
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin-bottom: 10px;
   }
 
   .dashboard-header h1 {
-    font-size: clamp(1.55rem, 2vw, 2.15rem);
+    font-size: clamp(1.5rem, 2.1vw, 2.05rem);
+    font-weight: 800;
     line-height: 1.15;
     margin: 0;
-    letter-spacing: 0;
+    letter-spacing: -0.02em;
   }
 
   .dashboard-header .subtext {
-    color: rgba(255, 255, 255, 0.78);
-    margin: 8px 0 0;
+    color: rgba(255, 255, 255, 0.84);
+    font-size: 0.92rem;
+    margin: 6px 0 0;
   }
 
   .quick-actions {
+    flex: 0 0 auto;
     display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
   }
 
   .quick-actions .btn {
-    border-radius: 8px;
-    min-height: 42px;
+    border-radius: 10px;
+    min-height: 38px;
+    padding: 0 12px;
+    font-size: 0.84rem;
+    font-weight: 700;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    justify-content: center;
+    gap: 6px;
     white-space: nowrap;
+    transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease;
+  }
+
+  .quick-actions .btn-hero-primary {
+    background: #ffffff;
+    color: #1450a3;
+    border: 1px solid #ffffff;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+  }
+
+  .quick-actions .btn-hero-primary:hover {
+    background: #f8fafc;
+    color: #0f3f85;
+    transform: translateY(-1px);
+  }
+
+  .quick-actions .btn-hero-ghost {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+  }
+
+  .quick-actions .btn-hero-ghost:hover {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.52);
+    color: #ffffff;
+    transform: translateY(-1px);
   }
 
   .metric-card,
@@ -67,16 +142,27 @@
   .batch-card {
     background: var(--panel);
     border: 1px solid var(--line);
-    border-radius: 8px;
-    box-shadow: 0 10px 26px rgba(23, 32, 51, 0.06);
+    box-shadow: var(--shadow-card);
+  }
+
+  .metric-card,
+  .dashboard-panel {
+    border-radius: 14px;
   }
 
   .metric-card {
-    min-height: 126px;
-    padding: 18px;
+    height: 100%;
+    min-height: 132px;
+    padding: 20px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+
+  .metric-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
   }
 
   .metric-top {
@@ -89,131 +175,189 @@
   .metric-icon {
     width: 42px;
     height: 42px;
-    border-radius: 8px;
+    border-radius: 11px;
     display: grid;
     place-items: center;
     font-size: 1.15rem;
+    flex: 0 0 auto;
   }
 
   .metric-label {
     color: var(--muted);
-    font-size: 0.82rem;
-    font-weight: 700;
-    letter-spacing: 0;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
   }
 
   .metric-value {
-    font-size: 1.9rem;
+    font-size: 1.95rem;
     font-weight: 800;
-    line-height: 1;
-    margin-top: 10px;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    margin-top: 8px;
+    color: var(--ink);
   }
 
   .metric-note {
     color: var(--muted);
-    font-size: 0.88rem;
-    margin-top: 8px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    margin-top: 10px;
   }
 
   .tone-blue {
-    background: #e9f2ff;
-    color: #185ec2;
+    background: #eff6ff;
+    color: #1d4ed8;
   }
 
   .tone-green {
-    background: #e8f7ef;
-    color: #18764a;
+    background: #ecfdf5;
+    color: #047857;
   }
 
   .tone-amber {
-    background: #fff4db;
-    color: #996106;
+    background: #fffbeb;
+    color: #b45309;
   }
 
   .tone-red {
-    background: #ffecec;
-    color: #b42318;
+    background: #fef2f2;
+    color: #b91c1c;
   }
 
   .tone-cyan {
-    background: #e7f8fb;
-    color: #157b80;
+    background: #ecfeff;
+    color: #0e7490;
   }
 
   .tone-slate {
-    background: #eef2f7;
-    color: #405069;
+    background: #f1f5f9;
+    color: #334155;
   }
 
   .dashboard-panel {
-    padding: 20px;
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel-body-grow {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
 
   .panel-heading {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 12px;
     margin-bottom: 16px;
   }
 
   .panel-heading h2 {
     font-size: 1.02rem;
-    line-height: 1.2;
+    line-height: 1.25;
     margin: 0;
     font-weight: 800;
+    color: var(--ink);
   }
 
   .panel-link {
-    color: #185ec2;
-    font-size: 0.88rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    color: #1d4ed8;
+    font-size: 0.78rem;
     font-weight: 700;
     text-decoration: none;
     white-space: nowrap;
+    transition: background-color .15s ease, border-color .15s ease;
+  }
+
+  .panel-link:hover {
+    background: #dbeafe;
+    border-color: #bfdbfe;
+    color: #1e40af;
   }
 
   .stat-strip {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .stat-pill {
     background: var(--soft);
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 12px;
+    border-radius: 10px;
+    padding: 12px 9px;
+    text-align: left;
+  }
+
+  .stat-pill.is-success {
+    border-top: 3px solid #10b981;
+  }
+
+  .stat-pill.is-warning {
+    border-top: 3px solid #f59e0b;
+  }
+
+  .stat-pill.is-danger {
+    border-top: 3px solid #ef4444;
+  }
+
+  .stat-pill.is-info {
+    border-top: 3px solid #2563eb;
   }
 
   .stat-pill strong {
     display: block;
-    font-size: 1.35rem;
-    line-height: 1;
+    font-size: 1.38rem;
+    font-weight: 800;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
   }
 
   .stat-pill span {
     color: var(--muted);
     display: block;
-    font-size: 0.78rem;
-    font-weight: 700;
-    margin-top: 7px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    margin-top: 6px;
     text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .attendance-layout {
+    display: flex;
+    align-items: center;
+    gap: 16px;
   }
 
   .attendance-ring {
-    width: 132px;
+    width: 106px;
+    flex: 0 0 106px;
     aspect-ratio: 1;
     border-radius: 50%;
     background:
-      conic-gradient(#18764a calc(var(--rate, 0) * 1%), #edf1f7 0);
+      conic-gradient(#10b981 calc(var(--rate, 0) * 1%), #e9eff6 0);
     display: grid;
     place-items: center;
-    margin: 0 auto 18px;
   }
 
   .attendance-ring-inner {
-    width: 94px;
+    width: 78px;
     aspect-ratio: 1;
     border-radius: 50%;
     background: #fff;
@@ -225,30 +369,101 @@
 
   .attendance-ring-inner strong {
     display: block;
-    font-size: 1.45rem;
-    line-height: 1;
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
   }
 
   .attendance-ring-inner span {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-weight: 700;
+  }
+
+  .attendance-stats-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .attendance-breakdown {
+    display: grid;
+    gap: 7px;
+  }
+
+  .attendance-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 11px;
+    border-radius: 9px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+  }
+
+  .attendance-row-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #475569;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .attendance-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+  }
+
+  .attendance-dot.is-present { background: #10b981; }
+  .attendance-dot.is-absent { background: #ef4444; }
+  .attendance-dot.is-late { background: #f59e0b; }
+
+  .attendance-row strong {
+    font-size: 0.96rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .panel-footer-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #f1f5f9;
   }
 
   .batch-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+    gap: 14px;
   }
 
   .batch-card {
-    padding: 16px;
+    border-radius: 12px;
+    padding: 16px 18px;
+    background: #fcfdff;
+    transition: border-color .16s ease, box-shadow .16s ease;
+  }
+
+  .batch-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
   }
 
   .batch-card h3 {
-    font-size: 1rem;
+    font-size: 0.98rem;
     font-weight: 800;
     margin: 0 0 12px;
+    color: var(--ink);
   }
 
   .batch-meta {
@@ -262,26 +477,33 @@
     background: var(--soft);
     border: 1px solid var(--line);
     border-radius: 999px;
-    color: #405069;
+    color: #475569;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 700;
-    padding: 6px 9px;
+    padding: 5px 10px;
+    line-height: 1.2;
   }
 
   .activity-list {
     display: grid;
-    gap: 12px;
+    gap: 10px;
   }
 
   .activity-item {
+    background: #fcfdff;
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 13px;
+    border-radius: 11px;
+    padding: 13px 14px;
     display: grid;
     gap: 8px;
+    transition: border-color .15s ease;
+  }
+
+  .activity-item:hover {
+    border-color: #cbd5e1;
   }
 
   .activity-title {
@@ -293,8 +515,8 @@
   }
 
   .activity-title strong {
-    font-size: 0.96rem;
-    line-height: 1.25;
+    font-size: 0.94rem;
+    line-height: 1.3;
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -303,16 +525,40 @@
     color: var(--muted);
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 12px;
-    font-size: 0.84rem;
+    gap: 6px 12px;
+    font-size: 0.82rem;
   }
 
   .empty-state {
+    flex: 1 1 auto;
+    display: grid;
+    place-items: center;
+    min-height: 112px;
     border: 1px dashed #cbd5e1;
-    border-radius: 8px;
+    border-radius: 11px;
+    background: #fafcff;
     color: var(--muted);
-    padding: 22px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 20px;
     text-align: center;
+  }
+
+  @media (max-width: 991.98px) {
+    .dashboard-hero-inner {
+      flex-wrap: wrap;
+    }
+
+    .dashboard-hero-copy {
+      flex: 1 1 100%;
+    }
+
+    .quick-actions {
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      width: 100%;
+    }
   }
 
   @media (max-width: 767.98px) {
@@ -320,15 +566,26 @@
       padding: 20px;
     }
 
+    .dashboard-panel {
+      padding: 18px;
+    }
+
+    .attendance-layout {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .attendance-ring {
+      margin: 0 auto;
+    }
+
     .quick-actions .btn {
       flex: 1 1 46%;
-      justify-content: center;
       min-width: 132px;
     }
 
-    .panel-heading {
-      align-items: flex-start;
-      flex-direction: column;
+    .stat-strip {
+      grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
     }
   }
 </style>
@@ -344,46 +601,68 @@
     </nav>
   </div>
 
-  <section class="dashboard-header mb-4">
-    <div class="row g-3 align-items-center">
-      <div class="col-lg-7">
-        <p class="mb-2 fw-semibold text-white-50">Teacher Workspace{% if selected_academic_year %} · {{ selected_academic_year }}{% endif %}</p>
+  <section class="dashboard-header dashboard-section">
+    <div class="dashboard-hero-inner">
+      <div class="dashboard-hero-copy">
+        <span class="dashboard-eyebrow">
+          <i class="bi bi-mortarboard"></i>
+          Teacher Workspace{% if selected_academic_year %} · {{ selected_academic_year }}{% endif %}
+        </span>
         <h1>{{ teacher_name }}</h1>
         <p class="subtext">Assigned divisions, attendance, homework, exams, and results in one place.</p>
       </div>
-      <div class="col-lg-5">
-        <div class="quick-actions justify-content-lg-end">
-          <a class="btn btn-light text-primary fw-bold" href="{% url 'teacher:attendance' %}" title="Attendance">
-            <i class="bi bi-calendar-check"></i>
-            Attendance
-          </a>
-          <a class="btn btn-outline-light fw-bold"
-             href="{% url 'teacher:homework_create' %}"
-             data-ucm-modal="true"
-             data-modal-size="lg"
-             data-modal-title="Create Homework"
-             title="Create homework">
-            <i class="bi bi-journal-plus"></i>
-            Homework
-          </a>
-          <a class="btn btn-outline-light fw-bold" href="{% url 'teacher:exams' %}" title="Exams">
-            <i class="bi bi-file-earmark-text"></i>
-            Exams
-          </a>
-          <a class="btn btn-outline-light fw-bold" href="{% url 'teacher:class_tests' %}" title="Class Tests">
-            <i class="bi bi-clipboard2-check"></i>
-            Class Tests
-          </a>
-          <a class="btn btn-outline-light fw-bold" href="{% url 'teacher:results' %}" title="Results">
-            <i class="bi bi-bar-chart"></i>
-            Results
-          </a>
-        </div>
+      {% has_any_feature request.user "academics.attendance_view" "academics.attendance_mark" "academics.attendance_update" as dash_attendance %}
+      {% has_any_feature request.user "academics.homework_create" "academics.homework" as dash_homework_create %}
+      {% has_any_feature request.user "academics.homework_view" "academics.homework_create" "academics.homework_edit" "academics.homework_update" "academics.homework_delete" "academics.homework" as dash_homework %}
+      {% has_any_feature request.user "exams.exam_view" "exams.exam_create" "exams.exam_edit" "exams.exam_update" "exams.exam_delete" "exams.exam_publish" "exams.question_view" "exams.submission_view" "exams.result_view" "exams.setup" "exams.marks_entry" "exams.publish" as dash_exams %}
+      {% has_any_feature request.user "exams.class_test_view" "exams.class_test_create" "exams.class_test_edit" "exams.class_test_update" "exams.class_test_marks" "exams.class_test_delete" "exams.class_test_export" "exams.marks_entry" "exams.setup" as dash_class_tests %}
+      {% has_any_feature request.user "exams.result_view" "exams.result_publish" "exams.result_update" "exams.publish" "exams.marks_entry" as dash_results %}
+      <div class="quick-actions">
+        {% if dash_attendance %}
+        <a class="btn btn-hero-primary" href="{% url 'teacher:attendance' %}" title="Attendance">
+          <i class="bi bi-calendar-check"></i>
+          Attendance
+        </a>
+        {% endif %}
+        {% if dash_homework_create %}
+        <a class="btn btn-hero-ghost"
+           href="{% url 'teacher:homework_create' %}"
+           data-ucm-modal="true"
+           data-modal-size="lg"
+           data-modal-title="Create Homework"
+           title="Create homework">
+          <i class="bi bi-journal-plus"></i>
+          Homework
+        </a>
+        {% elif dash_homework %}
+        <a class="btn btn-hero-ghost" href="{% url 'teacher:homework' %}" title="Homework">
+          <i class="bi bi-journal-text"></i>
+          Homework
+        </a>
+        {% endif %}
+        {% if dash_exams %}
+        <a class="btn btn-hero-ghost" href="{% url 'teacher:exams' %}" title="Exams">
+          <i class="bi bi-file-earmark-text"></i>
+          Exams
+        </a>
+        {% endif %}
+        {% if dash_class_tests %}
+        <a class="btn btn-hero-ghost" href="{% url 'teacher:class_tests' %}" title="Class Tests">
+          <i class="bi bi-clipboard2-check"></i>
+          Class Tests
+        </a>
+        {% endif %}
+        {% if dash_results %}
+        <a class="btn btn-hero-ghost" href="{% url 'teacher:results' %}" title="Results">
+          <i class="bi bi-bar-chart"></i>
+          Results
+        </a>
+        {% endif %}
       </div>
     </div>
   </section>
 
-  <section class="row g-3 mb-4">
+  <section class="row g-3 dashboard-section">
     <div class="col-6 col-xl-3">
       <div class="metric-card">
         <div>
@@ -434,36 +713,44 @@
     </div>
   </section>
 
-  <section class="row g-3 mb-4">
+  <section class="row g-3 dashboard-section">
     <div class="col-lg-4">
       <div class="dashboard-panel h-100">
         <div class="panel-heading">
           <h2>Today Attendance</h2>
-          <a class="panel-link" href="{% url 'teacher:attendance' %}">Open</a>
+          {% if dash_attendance %}<a class="panel-link" href="{% url 'teacher:attendance' %}">Open <i class="bi bi-arrow-right-short"></i></a>{% endif %}
         </div>
-        <div class="attendance-ring" style="--rate: {{ attendance_rate|default:0 }};">
-          <div class="attendance-ring-inner">
-            <div>
-              <strong>{{ attendance_rate|default:0 }}%</strong>
-              <span>Present</span>
+        <div class="panel-body-grow">
+          <div class="attendance-layout">
+            <div class="attendance-ring" style="--rate: {{ attendance_rate|default:0 }};">
+              <div class="attendance-ring-inner">
+                <div>
+                  <strong>{{ attendance_rate|default:0 }}%</strong>
+                  <span>Present</span>
+                </div>
+              </div>
+            </div>
+            <div class="attendance-stats-wrap">
+              <div class="attendance-breakdown">
+                <div class="attendance-row">
+                  <span class="attendance-row-label"><span class="attendance-dot is-present"></span>Present</span>
+                  <strong>{{ present_today }}</strong>
+                </div>
+                <div class="attendance-row">
+                  <span class="attendance-row-label"><span class="attendance-dot is-absent"></span>Absent</span>
+                  <strong>{{ absent_today }}</strong>
+                </div>
+                <div class="attendance-row">
+                  <span class="attendance-row-label"><span class="attendance-dot is-late"></span>Late</span>
+                  <strong>{{ late_today }}</strong>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-        <div class="stat-strip">
-          <div class="stat-pill">
-            <strong>{{ present_today }}</strong>
-            <span>Present</span>
-          </div>
-          <div class="stat-pill">
-            <strong>{{ absent_today }}</strong>
-            <span>Absent</span>
-          </div>
-          <div class="stat-pill">
-            <strong>{{ late_today }}</strong>
-            <span>Late</span>
-          </div>
+        <div class="panel-footer-meta">
+          <span class="mini-badge"><i class="bi bi-check2-square"></i>{{ today_attendance_count }} records marked today</span>
         </div>
-        <p class="metric-note mb-0 mt-3">{{ today_attendance_count }} records marked today.</p>
       </div>
     </div>
 
@@ -471,23 +758,25 @@
       <div class="dashboard-panel h-100">
         <div class="panel-heading">
           <h2>Homework Pulse</h2>
-          <a class="panel-link" href="{% url 'teacher:homework' %}">View All</a>
+          {% if dash_homework %}<a class="panel-link" href="{% url 'teacher:homework' %}">View All <i class="bi bi-arrow-right-short"></i></a>{% endif %}
         </div>
-        <div class="stat-strip">
-          <div class="stat-pill">
-            <strong>{{ open_homework_count }}</strong>
-            <span>Open</span>
-          </div>
-          <div class="stat-pill">
-            <strong>{{ due_soon_homework_count }}</strong>
-            <span>Due Soon</span>
-          </div>
-          <div class="stat-pill">
-            <strong>{{ overdue_homework_count }}</strong>
-            <span>Overdue</span>
+        <div class="panel-body-grow">
+          <div class="stat-strip">
+            <div class="stat-pill is-info">
+              <strong>{{ open_homework_count }}</strong>
+              <span>Open</span>
+            </div>
+            <div class="stat-pill is-warning">
+              <strong>{{ due_soon_homework_count }}</strong>
+              <span>Due Soon</span>
+            </div>
+            <div class="stat-pill is-danger">
+              <strong>{{ overdue_homework_count }}</strong>
+              <span>Overdue</span>
+            </div>
           </div>
         </div>
-        <div class="mt-3 d-flex flex-wrap gap-2">
+        <div class="panel-footer-meta">
           <span class="mini-badge"><i class="bi bi-journal-plus"></i>{{ homework_count }} total</span>
           <span class="mini-badge"><i class="bi bi-calendar-week"></i>{{ today }} to {{ week_end }}</span>
         </div>
@@ -498,23 +787,25 @@
       <div class="dashboard-panel h-100">
         <div class="panel-heading">
           <h2>Exam Snapshot</h2>
-          <a class="panel-link" href="{% url 'teacher:exams' %}">Manage</a>
+          {% if dash_exams %}<a class="panel-link" href="{% url 'teacher:exams' %}">Manage <i class="bi bi-arrow-right-short"></i></a>{% endif %}
         </div>
-        <div class="stat-strip">
-          <div class="stat-pill">
-            <strong>{{ upcoming_exam_count }}</strong>
-            <span>Upcoming</span>
-          </div>
-          <div class="stat-pill">
-            <strong>{{ draft_exam_count }}</strong>
-            <span>Draft</span>
-          </div>
-          <div class="stat-pill">
-            <strong>{{ result_count }}</strong>
-            <span>Results</span>
+        <div class="panel-body-grow">
+          <div class="stat-strip">
+            <div class="stat-pill is-info">
+              <strong>{{ upcoming_exam_count }}</strong>
+              <span>Upcoming</span>
+            </div>
+            <div class="stat-pill is-warning">
+              <strong>{{ draft_exam_count }}</strong>
+              <span>Draft</span>
+            </div>
+            <div class="stat-pill is-success">
+              <strong>{{ result_count }}</strong>
+              <span>Results</span>
+            </div>
           </div>
         </div>
-        <div class="mt-3 d-flex flex-wrap gap-2">
+        <div class="panel-footer-meta">
           <span class="mini-badge"><i class="bi bi-send-check"></i>{{ submitted_attempt_count }} submitted</span>
           <span class="mini-badge"><i class="bi bi-broadcast"></i>{{ published_exam_count }} published</span>
         </div>
@@ -522,7 +813,7 @@
     </div>
   </section>
 
-  <section class="dashboard-panel mb-4">
+  <section class="dashboard-panel dashboard-section">
     <div class="panel-heading">
       <h2>Assigned Divisions</h2>
       <span class="mini-badge"><i class="bi bi-person-check"></i>{{ batch_count }} active</span>
@@ -552,7 +843,7 @@
       <div class="dashboard-panel h-100">
         <div class="panel-heading">
           <h2>Due Homework</h2>
-          <a class="panel-link" href="{% url 'teacher:homework' %}">View</a>
+          {% if dash_homework %}<a class="panel-link" href="{% url 'teacher:homework' %}">View <i class="bi bi-arrow-right-short"></i></a>{% endif %}
         </div>
         {% if due_homework %}
           <div class="activity-list">
@@ -582,7 +873,7 @@
       <div class="dashboard-panel h-100">
         <div class="panel-heading">
           <h2>Upcoming Exams</h2>
-          <a class="panel-link" href="{% url 'teacher:exams' %}">Open</a>
+          {% if dash_exams %}<a class="panel-link" href="{% url 'teacher:exams' %}">Open <i class="bi bi-arrow-right-short"></i></a>{% endif %}
         </div>
         {% if recent_exams %}
           <div class="activity-list">
@@ -614,7 +905,7 @@
       <div class="dashboard-panel h-100">
         <div class="panel-heading">
           <h2>Recent Results</h2>
-          <a class="panel-link" href="{% url 'teacher:results' %}">Review</a>
+          {% if dash_results %}<a class="panel-link" href="{% url 'teacher:results' %}">Review <i class="bi bi-arrow-right-short"></i></a>{% endif %}
         </div>
         {% if recent_results %}
           <div class="activity-list">

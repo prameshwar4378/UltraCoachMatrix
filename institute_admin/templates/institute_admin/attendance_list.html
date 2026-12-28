@@ -190,7 +190,8 @@
         <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
 
         <div class="quick-panel">
-            {% if request.user|has_feature:"academics.attendance_mark" %}
+            {% has_any_feature request.user "academics.attendance_mark" "academics.attendance_update" as can_save_attendance %}
+            {% if can_save_attendance %}
             <div class="quick-group">
                 <span class="quick-label">Quick Mark</span>
                 <button type="button" class="quick-btn" data-mark-all="{{ present_value }}"><i class="bi bi-check2-circle text-success"></i> All Present</button>
@@ -258,7 +259,7 @@
                         </tbody>
                     </table>
                 </div>
-                {% if attendance_rows and request.user|has_feature:"academics.attendance_mark" %}
+                {% if attendance_rows and can_save_attendance %}
                     <div class="save-bar">
                         <button type="submit" class="btn-main"><i class="bi bi-save2"></i> Save Attendance</button>
                     </div>

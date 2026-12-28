@@ -90,10 +90,14 @@
                                 {% endif %}
                             </td>
                             <td data-label="Action" class="text-end">
-                                {% if item.is_complete %}
-                                    <a class="btn btn-sm btn-outline-secondary rc-btn" href="{% url 'report_card:marks_entry' assessment.pk item.assessment_subject.pk %}"><i class="bi bi-eye"></i> Review</a>
+                                {% if can_enter_marks %}
+                                    {% if item.is_complete %}
+                                        <a class="btn btn-sm btn-outline-secondary rc-btn" href="{% url 'report_card:marks_entry' assessment.pk item.assessment_subject.pk %}"><i class="bi bi-eye"></i> Review</a>
+                                    {% else %}
+                                        <a class="btn btn-sm rc-btn-gradient" href="{% url 'report_card:marks_entry' assessment.pk item.assessment_subject.pk %}"><i class="bi bi-pencil-square"></i> Enter Marks</a>
+                                    {% endif %}
                                 {% else %}
-                                    <a class="btn btn-sm rc-btn-gradient" href="{% url 'report_card:marks_entry' assessment.pk item.assessment_subject.pk %}"><i class="bi bi-pencil-square"></i> Enter Marks</a>
+                                    <span class="text-muted small fw-semibold">View Only</span>
                                 {% endif %}
                             </td>
                         </tr>

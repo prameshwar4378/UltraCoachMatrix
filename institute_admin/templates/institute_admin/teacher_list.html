@@ -1,4 +1,5 @@
 {% extends "institute_admin/base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Teacher Setup{% endblock title %}
 
@@ -661,6 +662,8 @@
             <p class="page-subtitle">Manage teacher access, contact details, specialization and workload limits.</p>
         </div>
 
+        {% has_any_feature request.user "admin.users_create" "admin.users" as can_create_teacher %}
+        {% if can_create_teacher %}
         <a href="javascript:void(0);"
            data-url="{% url 'institute_admin:teacher_create' %}"
            data-modal-title="Create Teacher"
@@ -668,6 +671,7 @@
            onclick="return openTeacherWindow(this);">
             <i class="bi bi-plus-circle"></i> New Teacher
         </a>
+        {% endif %}
     </div>
 
     {% if messages %}
@@ -819,7 +823,10 @@
                         </td>
 
                         <td class="text-end">
+                            {% has_any_feature request.user "admin.users_edit" "admin.users_update" "admin.users" as can_edit_teacher %}
+                            {% has_any_feature request.user "admin.users_delete" "admin.users" as can_delete_teacher %}
                             <div class="btn-group">
+                                {% if can_edit_teacher %}
                                 <a href="javascript:void(0);"
                                    class="btn btn-sm btn-outline-warning action-btn"
                                    data-url="{% url 'institute_admin:teacher_update' teacher.pk %}"
@@ -828,6 +835,8 @@
                                    title="Edit">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
+                                {% endif %}
+                                {% if can_delete_teacher %}
                                 <button type="button"
                                         class="btn btn-sm btn-outline-danger action-btn"
                                         data-delete-url="{% url 'institute_admin:teacher_delete' teacher.pk %}"
@@ -836,6 +845,10 @@
                                         title="Delete">
                                     <i class="bi bi-trash"></i>
                                 </button>
+                                {% endif %}
+                                {% if not can_edit_teacher and not can_delete_teacher %}
+                                <span class="badge bg-light text-muted border">View Only</span>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>

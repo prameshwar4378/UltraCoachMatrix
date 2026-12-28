@@ -3,6 +3,38 @@
 {% block title %}Dynamic Role Templates{% endblock title %}
 
 {% block content %}
+<style>
+    .table-roles-modern { margin: 0; width: 100%; min-width: 100%; }
+    .rbac-role-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: .75rem;
+        font-weight: 800;
+        line-height: 1.2;
+    }
+    .rbac-role-pill.is-count { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; }
+    .rbac-role-pill.is-active { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .rbac-role-pill.is-inactive { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .rbac-role-pill.is-muted { background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; }
+    .rbac-action-group { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+    .rbac-action-group form { display: inline-flex; margin: 0; }
+    .rbac-action-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        height: 34px; padding: 0 12px; border-radius: 10px; font-size: .78rem; font-weight: 700;
+        line-height: 1; border: 1px solid transparent; text-decoration: none; cursor: pointer;
+        transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
+    }
+    .rbac-action-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(15, 23, 42, .08); text-decoration: none; }
+    .rbac-action-btn.is-clone { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; }
+    .rbac-action-btn.is-clone:hover { color: #1e40af; background: #dbeafe; border-color: #93c5fd; }
+    .rbac-action-btn.is-edit { color: #b45309; background: #fffbeb; border-color: #fde68a; }
+    .rbac-action-btn.is-edit:hover { color: #92400e; background: #fef3c7; border-color: #fcd34d; }
+    .rbac-action-btn.is-delete { color: #dc2626; background: #fff5f5; border-color: #fecaca; }
+    .rbac-action-btn.is-delete:hover { color: #991b1b; background: #fee2e2; border-color: #fca5a5; }
+</style>
 <main id="main" class="main">
     <div class="pagetitle d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
@@ -21,9 +53,11 @@
                     <i class="bi bi-people me-1"></i> Users Directory
                 </a>
             {% endif %}
-            <a href="{% url 'institute_admin:role_create' %}" class="btn btn-primary fw-bold">
-                <i class="bi bi-shield-plus me-1"></i> New Role Template
-            </a>
+            {% if can_create_roles %}
+                <a href="{% url 'institute_admin:role_create' %}" class="btn btn-primary fw-bold">
+                    <i class="bi bi-shield-plus me-1"></i> New Role Template
+                </a>
+            {% endif %}
         </div>
     </div>
 
@@ -35,7 +69,7 @@
 
     <div class="card border-0 shadow-sm rounded-4">
         <div class="table-responsive">
-            <table class="table align-middle mb-0">
+            <table class="table table-roles-modern align-middle mb-0">
                 <thead class="table-light">
                     <tr>
                         <th>Role Name</th>
@@ -51,23 +85,47 @@
                         <tr>
                             <td><strong>{{ r.role.name }}</strong></td>
                             <td class="small text-muted">{{ r.role.description|default:"-" }}</td>
-                            <td><span class="badge bg-primary-subtle text-primary-emphasis">{{ r.feature_count }} / {{ total_feature_count }}</span></td>
-                            <td>{{ r.role.assigned_user_count }}</td>
+                            <td>
+                                <span class="rbac-role-pill is-count">
+                                    <i class="bi bi-shield-check"></i> {{ r.feature_count }} / {{ total_feature_count }} features
+                                </span>
+                            </td>
+                            <td><span class="fw-bold">{{ r.role.assigned_user_count }}</span></td>
                             <td>
                                 {% if r.role.is_active %}
-                                    <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+                                    <span class="rbac-role-pill is-active"><i class="bi bi-check-circle"></i> Active</span>
                                 {% else %}
-                                    <span class="badge bg-danger-subtle text-danger-emphasis">Inactive</span>
+                                    <span class="rbac-role-pill is-inactive"><i class="bi bi-x-circle"></i> Inactive</span>
                                 {% endif %}
                             </td>
                             <td class="text-end">
                                 {% if r.can_manage %}
-                                    <a href="{% url 'institute_admin:role_create' %}?clone={{ r.role.pk }}" class="btn btn-sm btn-outline-primary">Clone</a>
-                                    <a href="{% url 'institute_admin:role_update' r.role.pk %}" class="btn btn-sm btn-outline-warning">Edit Features</a>
-                                    <form method="post" action="{% url 'institute_admin:role_delete' r.role.pk %}" class="d-inline" onsubmit="return confirm('Delete this role template? Assigned users remain safe.');">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-                                    </form>
+                                    {% if can_create_roles or can_edit_roles or can_delete_roles %}
+                                        <div class="rbac-action-group">
+                                            {% if can_create_roles %}
+                                                <a href="{% url 'institute_admin:role_create' %}?clone={{ r.role.pk }}" class="rbac-action-btn is-clone" title="Clone Role">
+                                                    <i class="bi bi-files"></i> Clone
+                                                </a>
+                                            {% endif %}
+                                            {% if can_edit_roles %}
+                                                <a href="{% url 'institute_admin:role_update' r.role.pk %}" class="rbac-action-btn is-edit" title="Edit Features">
+                                                    <i class="bi bi-pencil-square"></i> Edit Features
+                                                </a>
+                                            {% endif %}
+                                            {% if can_delete_roles %}
+                                                <form method="post" action="{% url 'institute_admin:role_delete' r.role.pk %}" onsubmit="return confirm('Delete this role template? Assigned users remain safe.');">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="rbac-action-btn is-delete" title="Delete Role">
+                                                        <i class="bi bi-trash"></i> Delete
+                                                    </button>
+                                                </form>
+                                            {% endif %}
+                                        </div>
+                                    {% else %}
+                                        <span class="rbac-role-pill is-muted">View Only</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="rbac-role-pill is-muted">Contains Restricted Permissions</span>
                                 {% endif %}
                             </td>
                         </tr>

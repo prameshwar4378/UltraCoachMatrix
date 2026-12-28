@@ -1,4 +1,5 @@
 {% extends "teacher_base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Teacher Homework{% endblock title %}
 
@@ -50,6 +51,8 @@
             <h2 class="page-title">Homework Planner</h2>
             <p class="page-subtitle">Create work for assigned divisions with separate subject and class details.</p>
         </div>
+        {% has_any_feature request.user "academics.homework_create" "academics.homework" as can_create_homework %}
+        {% if can_create_homework %}
         <a href="javascript:void(0);"
            data-url="{% url 'teacher:homework_create' %}"
            data-modal-title="Create Homework"
@@ -57,6 +60,7 @@
            onclick="return openHomeworkWindow(this);">
             <i class="bi bi-plus-circle"></i> New Homework
         </a>
+        {% endif %}
     </div>
 
     {% if messages %}
@@ -161,13 +165,22 @@
                             {% endif %}
                         </td>
                         <td class="text-end">
+                            {% has_any_feature request.user "academics.homework_edit" "academics.homework_update" "academics.homework" as can_edit_homework %}
+                            {% has_any_feature request.user "academics.homework_delete" "academics.homework" as can_delete_homework %}
+                            {% if can_edit_homework %}
                             <a href="javascript:void(0);"
                                data-url="{% url 'teacher:homework_update' homework.pk %}"
                                data-modal-title="Edit Homework"
                                class="btn btn-sm btn-outline-warning action-btn"
                                onclick="return openHomeworkWindow(this);"
                                title="Edit"><i class="bi bi-pencil-square"></i></a>
+                            {% endif %}
+                            {% if can_delete_homework %}
                             <button type="button" class="btn btn-sm btn-outline-danger action-btn" data-delete-url="{% url 'teacher:homework_delete' homework.pk %}" data-homework-title="{{ homework.title }}" onclick="openDeleteHomeworkModal(this)" title="Delete"><i class="bi bi-trash"></i></button>
+                            {% endif %}
+                            {% if not can_edit_homework and not can_delete_homework %}
+                            <span class="badge bg-light text-muted border">View Only</span>
+                            {% endif %}
                         </td>
                     </tr>
                     {% empty %}

@@ -788,14 +788,18 @@
         </div>
 
         <div class="toolbar-actions">
+            {% has_any_feature request.user "operations.front_office_export" "operations.front_office_view" "operations.front_office_manage" as can_export_leads %}
+            {% has_any_feature request.user "operations.front_office_create" "operations.front_office_manage" as can_create_leads %}
+            {% if can_export_leads %}
             <button type="button"
                     class="btn btn-export"
                     data-bs-toggle="modal"
                     data-bs-target="#leadExportModal">
                 <i class="bi bi-download"></i> Export
             </button>
+            {% endif %}
 
-            {% if request.user|has_feature:"operations.front_office_manage" %}
+            {% if can_create_leads %}
             <a href="javascript:void(0);"
                data-url="{% url 'institute_admin:lead_create' %}"
                data-modal-title="Add Lead"
@@ -961,9 +965,12 @@
                                 </td>
 
                                 <td class="text-end text-nowrap">
-                                    {% if request.user|has_feature:"operations.front_office_manage" %}
+                                    {% has_any_feature request.user "operations.front_office_update" "operations.front_office_create" "operations.front_office_manage" as can_convert_leads %}
+                                    {% has_any_feature request.user "operations.front_office_edit" "operations.front_office_update" "operations.front_office_manage" as can_edit_leads %}
+                                    {% has_any_feature request.user "operations.front_office_delete" "operations.front_office_manage" as can_delete_leads %}
+                                    {% if can_convert_leads or can_edit_leads or can_delete_leads %}
                                     <div class="lead-action-wrap">
-                                        {% if lead.status != "CONVERTED" and not lead.converted_student %}
+                                        {% if can_convert_leads and lead.status != "CONVERTED" and not lead.converted_student %}
                                             {% if lead.interested_class and lead.interested_batch %}
                                                 <button
                                                     type="button"
@@ -986,6 +993,7 @@
                                             {% endif %}
                                         {% endif %}
 
+                                        {% if can_edit_leads %}
                                         <a href="javascript:void(0);"
                                            data-url="{% url 'institute_admin:lead_update' lead.pk %}"
                                            data-modal-title="Edit Lead"
@@ -994,7 +1002,9 @@
                                            title="Edit">
                                             <i class="bi bi-pencil-square"></i>
                                         </a>
+                                        {% endif %}
 
+                                        {% if can_delete_leads %}
                                         <button type="button"
                                                 class="btn btn-sm btn-outline-danger action-btn"
                                                 data-delete-url="{% url 'institute_admin:lead_delete' lead.pk %}"
@@ -1003,6 +1013,7 @@
                                                 title="Delete">
                                             <i class="bi bi-trash"></i>
                                         </button>
+                                        {% endif %}
                                     </div>
                                     {% else %}
                                         <span class="text-muted small">View only</span>
@@ -1016,7 +1027,8 @@
                                         <i class="bi bi-people"></i>
                                         <h5>No Leads Found</h5>
                                         <p>New enquiries and admission leads will appear here.</p>
-                                        {% if request.user|has_feature:"operations.front_office_manage" %}
+                                        {% has_any_feature request.user "operations.front_office_create" "operations.front_office_manage" as can_create_leads_empty %}
+                                        {% if can_create_leads_empty %}
                                         <a href="javascript:void(0);"
                                            data-url="{% url 'institute_admin:lead_create' %}"
                                            data-modal-title="Add Lead"

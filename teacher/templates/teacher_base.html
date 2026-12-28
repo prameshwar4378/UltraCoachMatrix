@@ -154,42 +154,57 @@
             </a>
         </li>
 
+        {% has_any_feature request.user "academics.attendance_view" "academics.attendance_mark" "academics.attendance_update" as nav_attendance %}
+        {% if nav_attendance %}
         <li class="nav-item">
             <a class="nav-link {% if current_url != 'attendance' %}collapsed{% endif %}" href="{% url 'teacher:attendance' %}">
                 <i class="bi bi-check2-square"></i>
                 <span>Attendance</span>
             </a>
         </li>
+        {% endif %}
 
+        {% has_any_feature request.user "academics.homework_view" "academics.homework_create" "academics.homework_edit" "academics.homework_update" "academics.homework_delete" "academics.homework" as nav_homework %}
+        {% if nav_homework %}
         <li class="nav-item">
             <a class="nav-link {% if current_url != 'homework' and current_url != 'homework_create' %}collapsed{% endif %}" href="{% url 'teacher:homework' %}">
                 <i class="bi bi-pencil-square"></i>
                 <span>Homework</span>
             </a>
         </li>
+        {% endif %}
 
+        {% has_any_feature request.user "operations.notices_view" "operations.notices_manage" as nav_notices %}
+        {% if nav_notices %}
         <li class="nav-item">
             <a class="nav-link {% if current_url != 'notices' %}collapsed{% endif %}" href="{% url 'teacher:notices' %}">
                 <i class="bi bi-megaphone"></i>
                 <span>Notices</span>
             </a>
         </li>
+        {% endif %}
 
+        {% has_any_feature request.user "exams.exam_view" "exams.exam_create" "exams.exam_edit" "exams.exam_update" "exams.exam_delete" "exams.exam_publish" "exams.question_view" "exams.submission_view" "exams.result_view" "exams.setup" "exams.marks_entry" "exams.publish" as nav_exams %}
+        {% if nav_exams %}
         <li class="nav-item">
             <a class="nav-link {% if current_url != 'exams' and current_url != 'exam_create' and current_url != 'exam_update' and current_url != 'exam_questions' and current_url != 'exam_question_create' and current_url != 'exam_question_update' and current_url != 'exam_submissions' %}collapsed{% endif %}" href="{% url 'teacher:exams' %}">
                 <i class="bi bi-file-earmark-text"></i>
                 <span>Exams</span>
             </a>
         </li>
+        {% endif %}
 
+        {% has_any_feature request.user "exams.class_test_view" "exams.class_test_create" "exams.class_test_edit" "exams.class_test_update" "exams.class_test_marks" "exams.class_test_delete" "exams.class_test_export" "exams.marks_entry" "exams.setup" as nav_class_tests %}
+        {% if nav_class_tests %}
         <li class="nav-item">
             <a class="nav-link {% if current_url != 'class_tests' and current_url != 'class_test_create' and current_url != 'class_test_update' and current_url != 'class_test_marks' %}collapsed{% endif %}" href="{% url 'teacher:class_tests' %}">
                 <i class="bi bi-clipboard2-check"></i>
                 <span>Class Tests</span>
             </a>
         </li>
+        {% endif %}
 
-        {% has_any_feature request.user "students.health_view" "students.health_manage" as nav_health_records %}
+        {% has_any_feature request.user "students.health_view" "students.health_create" "students.health_edit" "students.health_update" "students.health_delete" "students.health_export" "students.health_manage" as nav_health_records %}
         {% if nav_health_records %}
         <li class="nav-item">
             <a class="nav-link {% if current_url != 'health_records' and current_url != 'health_record_create' and current_url != 'health_record_edit' and current_url != 'health_records_bulk_entry' %}collapsed{% endif %}" href="{% url 'teacher:health_records' %}">
@@ -199,19 +214,25 @@
         </li>
         {% endif %}
 
+        {% has_any_feature request.user "exams.report_card_view" "exams.report_card_marks" "exams.report_card_setup" "exams.report_card_publish" "exams.marks_entry" "exams.setup" "exams.publish" as nav_report_cards %}
+        {% if nav_report_cards %}
         <li class="nav-item">
             <a class="nav-link {% if request.resolver_match.namespace != 'report_card' %}collapsed{% endif %}" href="{% url 'report_card:assessment_list' %}">
                 <i class="bi bi-journal-check"></i>
                 <span>Report Cards</span>
             </a>
         </li>
+        {% endif %}
 
+        {% has_any_feature request.user "exams.result_view" "exams.result_publish" "exams.result_update" "exams.publish" "exams.marks_entry" as nav_results %}
+        {% if nav_results %}
         <li class="nav-item">
             <a class="nav-link {% if current_url != 'results' %}collapsed{% endif %}" href="{% url 'teacher:results' %}">
                 <i class="bi bi-bar-chart-line"></i>
                 <span>Results</span>
             </a>
         </li>
+        {% endif %}
         
         <li class="nav-item">
             <a class="nav-link collapsed" href="#" data-bs-toggle="modal" data-bs-target="#logout_model" data-toggle="modal" data-target="#logout_model">

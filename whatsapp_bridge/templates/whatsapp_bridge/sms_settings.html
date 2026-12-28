@@ -1,0 +1,412 @@
+{% extends "institute_admin/base.html" %}
+{% block title %}Text SMS Configuration - UltraCoachMatrix{% endblock title %}
+
+{% block content %}
+<main id="main" class="main sm-main">
+  <div class="sm-shell">
+    <style>
+      .sm-main { padding: 18px 22px 44px; }
+      .sm-shell {
+        --sm-primary: #ea580c;
+        --sm-primary-dark: #c2410c;
+        --sm-soft: #fff7ed;
+        --sm-border: #fed7aa;
+        --sm-ink: #0f172a;
+        --sm-ink-2: #334155;
+        --sm-muted: #64748b;
+        --sm-line: #e2e8f0;
+        --sm-line-soft: #f1f5f9;
+        --sm-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 28px rgba(15, 23, 42, .045);
+        width: 100%;
+        max-width: 1380px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        color: var(--sm-ink);
+        min-width: 0;
+      }
+      .sm-shell, .sm-shell * { box-sizing: border-box; }
+      .sm-hero {
+        border-radius: 20px; padding: 22px 26px; color: #fff;
+        background:
+          radial-gradient(ellipse 55% 110% at 95% 0%, rgba(253, 224, 71, .3), transparent 60%),
+          linear-gradient(135deg, #9a3412 0%, #ea580c 58%, #f59e0b 100%);
+        box-shadow: 0 14px 32px rgba(154, 52, 18, .22);
+        display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      }
+      .sm-hero-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+      .sm-hero-ico {
+        width: 48px; height: 48px; border-radius: 14px;
+        background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .28);
+        display: grid; place-items: center; font-size: 1.45rem; flex: 0 0 auto;
+      }
+      .sm-hero h1 { margin: 0; font-size: clamp(1.2rem, 2vw, 1.58rem); font-weight: 800; letter-spacing: -.025em; color: #fff; }
+      .sm-hero p { margin: 3px 0 0; font-size: .82rem; color: rgba(255, 247, 237, .9); }
+      .sm-status-pill {
+        display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px;
+        border-radius: 999px; font-size: .74rem; font-weight: 800; white-space: nowrap;
+        background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .32); color: #fff;
+      }
+      .sm-grid { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(0, .98fr); gap: 18px; align-items: stretch; }
+      .sm-stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; width: 100%; }
+      .sm-card {
+        background: #fff; border: 1px solid var(--sm-line); border-radius: 18px; padding: 20px 22px;
+        box-shadow: var(--sm-shadow); display: flex; flex-direction: column; gap: 16px;
+        min-width: 0; width: 100%; height: auto;
+      }
+      .sm-card-head {
+        display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+        padding-bottom: 14px; border-bottom: 1px solid var(--sm-line-soft);
+      }
+      .sm-head-group { display: flex; align-items: center; gap: 11px; min-width: 0; }
+      .sm-head-ico {
+        width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+        font-size: 1.05rem; flex: 0 0 auto; background: var(--sm-soft); color: var(--sm-primary-dark);
+      }
+      .sm-head-ico.is-slate { background: #f1f5f9; color: #475569; }
+      .sm-title { margin: 0; font-size: .98rem; font-weight: 800; color: var(--sm-ink); }
+      .sm-sub { margin: 2px 0 0; font-size: .76rem; color: var(--sm-muted); }
+      .sm-enable-box {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px;
+        padding: 14px 16px; border-radius: 14px; background: #f8fafc; border: 1px solid var(--sm-line);
+      }
+      .sm-enable-box.is-on { background: var(--sm-soft); border-color: var(--sm-border); }
+      .sm-shell .form-control, .sm-shell .form-select {
+        border-radius: 10px; border-color: #cbd5e1; font-size: .84rem; min-height: 40px;
+      }
+      .sm-shell .form-control:focus, .sm-shell .form-select:focus {
+        border-color: #ea580c; box-shadow: 0 0 0 3px rgba(234, 88, 12, .14);
+      }
+      .sm-shell .form-switch .form-check-input { width: 2.7rem; height: 1.4rem; cursor: pointer; }
+      .sm-shell .form-check-input:checked { background-color: #ea580c; border-color: #ea580c; }
+      .sm-label { font-size: .78rem; font-weight: 700; color: var(--sm-ink-2); margin-bottom: 6px; display: block; }
+      .sm-help { font-size: .71rem; color: var(--sm-muted); margin-top: 4px; display: block; }
+      .sm-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+        height: 38px; padding: 0 16px; border-radius: 10px; font-size: .81rem; font-weight: 700;
+        border: 1px solid transparent; cursor: pointer; white-space: nowrap;
+        background: linear-gradient(135deg, #ea580c, #d97706); color: #fff;
+        box-shadow: 0 6px 16px rgba(234, 88, 12, .24);
+      }
+      .sm-btn:hover { color: #fff; box-shadow: 0 8px 20px rgba(234, 88, 12, .32); }
+      .sm-btn.is-soft {
+        background: #fff7ed; border-color: #fed7aa; color: #c2410c; box-shadow: none;
+      }
+      .sm-btn.is-soft:hover { background: #ffedd5; }
+      .sm-phone-group { display: flex; flex: 1 1 200px; min-width: 0; border-radius: 10px; overflow: hidden; border: 1px solid #cbd5e1; background: #fff; }
+      .sm-phone-group:focus-within { border-color: #ea580c; box-shadow: 0 0 0 3px rgba(234, 88, 12, .14); }
+      .sm-phone-prefix {
+        display: inline-flex; align-items: center; padding: 0 11px;
+        background: #f1f5f9; border-right: 1px solid #e2e8f0;
+        font-size: .79rem; font-weight: 800; color: #475569; white-space: nowrap;
+      }
+      .sm-phone-group input { border: 0; box-shadow: none !important; font-size: .84rem; padding: 8px 11px; height: 38px; width: 100%; min-width: 0; outline: none; }
+      .sm-test-panel {
+        margin-top: auto; padding: 15px 16px; border-radius: 14px;
+        background: #f8fafc; border: 1px solid var(--sm-line); display: grid; gap: 10px;
+      }
+      .sm-foot {
+        margin-top: auto; padding-top: 14px; border-top: 1px solid var(--sm-line-soft);
+        display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      }
+      .sm-tabs {
+        display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+        background: #fff; padding: 6px; border-radius: 14px; border: 1px solid var(--sm-line);
+        box-shadow: 0 4px 12px rgba(15, 23, 42, .03); width: fit-content; max-width: 100%;
+      }
+      .sm-tab-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+        padding: 8px 15px; border-radius: 10px; border: 0; background: transparent;
+        font-size: .81rem; font-weight: 700; color: var(--sm-ink-2);
+        cursor: pointer; transition: background .15s ease, color .15s ease; white-space: nowrap;
+      }
+      .sm-tab-btn:hover { background: var(--sm-soft); color: var(--sm-primary-dark); }
+      .sm-tab-btn.is-active {
+        background: linear-gradient(135deg, #ea580c, #d97706); color: #fff;
+        box-shadow: 0 6px 14px rgba(234, 88, 12, .24);
+      }
+      .sm-table-wrap {
+        width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+        border: 1px solid var(--sm-line-soft); border-radius: 12px;
+      }
+      .sm-table-wrap table { margin-bottom: 0; min-width: 540px; }
+      .sm-table-wrap thead th {
+        font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em;
+        color: var(--sm-muted); padding: 10px 12px; border-bottom-color: var(--sm-line);
+      }
+      .sm-table-wrap tbody td {
+        padding: 10px 12px; font-size: .81rem; color: var(--sm-ink-2); vertical-align: top;
+        border-color: var(--sm-line-soft);
+      }
+      .sm-table-wrap tbody tr:last-child td { border-bottom: 0; }
+      .sm-code {
+        display: inline-block; padding: 1px 6px; border-radius: 6px;
+        background: #f1f5f9; border: 1px solid #e2e8f0; color: #0f172a;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: .76rem; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; word-break: break-word;
+      }
+      .sm-tip {
+        padding: 12px 14px; border-radius: 12px; background: var(--sm-soft);
+        border: 1px solid var(--sm-border); border-left: 3px solid var(--sm-primary);
+        font-size: .81rem; color: var(--sm-ink-2); line-height: 1.48; overflow-wrap: anywhere;
+      }
+      @media (max-width: 1040px) {
+        .sm-grid { grid-template-columns: minmax(0, 1fr); }
+      }
+      @media (max-width: 767.98px) {
+        .sm-main { padding: 14px 12px 36px; }
+        .sm-hero { padding: 18px; border-radius: 16px; }
+        .sm-card { padding: 16px; border-radius: 15px; }
+        .sm-tabs { width: 100%; }
+        .sm-tab-btn { flex: 1 1 0; padding: 8px 10px; font-size: .79rem; }
+      }
+      @media (max-width: 575.98px) {
+        .sm-hero-left { align-items: flex-start; }
+        .sm-hero-ico { width: 42px; height: 42px; font-size: 1.25rem; }
+        .sm-btn { width: 100%; }
+        .sm-foot { flex-direction: column; align-items: stretch; }
+        .sm-test-panel .d-flex { flex-direction: column; }
+      }
+    </style>
+
+    <div class="sm-hero">
+      <div class="sm-hero-left">
+        <div class="sm-hero-ico"><i class="bi bi-chat-dots"></i></div>
+        <div>
+          <h1>Text SMS Configuration</h1>
+          <p>Manage your SMS gateway, sender ID, DLT template IDs, and alert preferences.</p>
+        </div>
+      </div>
+      <span class="sm-status-pill">
+        <i class="bi {% if config.is_enabled %}bi-check-circle-fill{% else %}bi-pause-circle{% endif %}"></i>
+        {% if config.is_enabled %}{{ config.get_provider_display }} Enabled{% else %}SMS Disabled{% endif %}
+      </span>
+    </div>
+
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-4 mb-0" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    <div class="sm-tabs" role="tablist" aria-label="Text SMS configuration tabs">
+      <button type="button" class="sm-tab-btn is-active" data-sm-tab="config" role="tab" aria-selected="true">
+        <i class="bi bi-sliders"></i> Configuration
+      </button>
+      <button type="button" class="sm-tab-btn" data-sm-tab="help" role="tab" aria-selected="false">
+        <i class="bi bi-question-circle"></i> Setup Help
+      </button>
+    </div>
+
+    <div id="smTabConfig">
+    <form method="post" class="sm-grid" novalidate>
+      {% csrf_token %}
+      <!-- Left: SMS Gateway & Credentials -->
+      <div class="sm-card">
+        <div class="sm-card-head">
+          <div class="sm-head-group">
+            <span class="sm-head-ico"><i class="bi bi-broadcast-pin"></i></span>
+            <div>
+              <h2 class="sm-title">SMS Gateway &amp; Sender</h2>
+              <p class="sm-sub">Connect MSG91, Textlocal, Twilio, or a custom HTTP gateway.</p>
+            </div>
+          </div>
+        </div>
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger py-2 px-3 small rounded-3 mb-0">{{ form.non_field_errors|join:", " }}</div>
+        {% endif %}
+
+        <div class="sm-enable-box {% if config.is_enabled %}is-on{% endif %}" id="smEnableBox">
+          <div>
+            <label class="fw-bold small d-block mb-0" for="{{ form.is_enabled.id_for_label }}">{{ form.is_enabled.label }}</label>
+            <small class="text-muted">Pause or enable outgoing SMS alerts for your school.</small>
+          </div>
+          <div class="form-check form-switch m-0">{{ form.is_enabled }}</div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label class="sm-label" for="{{ form.provider.id_for_label }}">{{ form.provider.label }}</label>
+            {{ form.provider }}{{ form.provider.errors }}
+          </div>
+          <div class="col-md-4">
+            <label class="sm-label" for="{{ form.sender_id.id_for_label }}">{{ form.sender_id.label }}</label>
+            {{ form.sender_id }}{{ form.sender_id.errors }}
+          </div>
+          <div class="col-md-3">
+            <label class="sm-label" for="{{ form.default_country_code.id_for_label }}">{{ form.default_country_code.label }}</label>
+            {{ form.default_country_code }}{{ form.default_country_code.errors }}
+          </div>
+          <div class="col-md-6">
+            <label class="sm-label" for="{{ form.dlt_entity_id.id_for_label }}">{{ form.dlt_entity_id.label }}</label>
+            {{ form.dlt_entity_id }}{{ form.dlt_entity_id.errors }}
+            <span class="sm-help">Required for India DLT routes.</span>
+          </div>
+          <div class="col-md-6">
+            <label class="sm-label" for="{{ form.api_url.id_for_label }}">{{ form.api_url.label }}</label>
+            {{ form.api_url }}{{ form.api_url.errors }}
+            <span class="sm-help">Optional override; required for Custom HTTP.</span>
+          </div>
+          <div class="col-md-6">
+            <label class="sm-label" for="{{ form.api_key.id_for_label }}">{{ form.api_key.label }}</label>
+            {{ form.api_key }}{{ form.api_key.errors }}
+            <span class="sm-help">
+              {% if has_saved_key %}<span class="text-success fw-semibold"><i class="bi bi-shield-check"></i> Saved.</span> Leave blank to keep it.{% else %}Auth key or Twilio Account SID.{% endif %}
+            </span>
+          </div>
+          <div class="col-md-6">
+            <label class="sm-label" for="{{ form.api_secret.id_for_label }}">{{ form.api_secret.label }}</label>
+            {{ form.api_secret }}{{ form.api_secret.errors }}
+            <span class="sm-help">
+              {% if has_saved_secret %}<span class="text-success fw-semibold"><i class="bi bi-shield-check"></i> Saved.</span> Leave blank to keep it.{% else %}Required for Twilio (Auth Token).{% endif %}
+            </span>
+          </div>
+        </div>
+
+        <div class="sm-foot">
+          <span class="small text-muted">
+            {% if config.updated_at %}Last updated {{ config.updated_at|date:"d M Y, H:i" }}{% endif %}
+          </span>
+          {% if can_manage %}
+            <button type="submit" class="sm-btn"><i class="bi bi-check2-circle"></i> Save SMS Settings</button>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Right: Delivery Modes, DLT Template IDs & Test SMS -->
+      <div class="sm-card">
+        <div class="sm-card-head">
+          <div class="sm-head-group">
+            <span class="sm-head-ico is-slate"><i class="bi bi-file-earmark-code"></i></span>
+            <div>
+              <h2 class="sm-title">Templates &amp; Delivery Modes</h2>
+              <p class="sm-sub">Map approved DLT template IDs for transactional SMS alerts.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="sm-label" for="{{ form.send_mode_admission.id_for_label }}">{{ form.send_mode_admission.label }}</label>
+            {{ form.send_mode_admission }}{{ form.send_mode_admission.errors }}
+          </div>
+          <div class="col-md-6">
+            <label class="sm-label" for="{{ form.dlt_template_admission.id_for_label }}">{{ form.dlt_template_admission.label }}</label>
+            {{ form.dlt_template_admission }}{{ form.dlt_template_admission.errors }}
+          </div>
+          <div class="col-md-6">
+            <label class="sm-label" for="{{ form.send_mode_fee_received.id_for_label }}">{{ form.send_mode_fee_received.label }}</label>
+            {{ form.send_mode_fee_received }}{{ form.send_mode_fee_received.errors }}
+          </div>
+          <div class="col-md-6">
+            <label class="sm-label" for="{{ form.dlt_template_fee_received.id_for_label }}">{{ form.dlt_template_fee_received.label }}</label>
+            {{ form.dlt_template_fee_received }}{{ form.dlt_template_fee_received.errors }}
+          </div>
+        </div>
+
+        {% if config.last_test_status %}
+          <div class="alert {% if config.last_test_status == 'SUCCESS' %}alert-success{% else %}alert-danger{% endif %} rounded-3 py-2 px-3 small mb-0">
+            <strong>Last Test: {{ config.last_test_status }}</strong>
+            {% if config.last_tested_at %} · {{ config.last_tested_at|date:"d M Y, H:i" }}{% endif %}
+            {% if config.last_test_error %}<div class="mt-1">{{ config.last_test_error }}</div>{% endif %}
+          </div>
+        {% endif %}
+
+        {% if can_manage %}
+        <div class="sm-test-panel">
+          <div class="fw-bold small"><i class="bi bi-send-check me-1" style="color:#ea580c;"></i>Send Test SMS</div>
+          <span class="sm-help mt-0">Save your gateway credentials first, then send a quick verification SMS.</span>
+          <div class="d-flex gap-2 flex-wrap">
+            <div class="sm-phone-group">
+              <span class="sm-phone-prefix">+{{ config.default_country_code|default:"91" }}</span>
+              <input type="text" form="smTestForm" name="test_phone" inputmode="numeric" placeholder="Enter 10-digit mobile number" required>
+            </div>
+            <button type="submit" form="smTestForm" class="sm-btn is-soft"><i class="bi bi-send"></i> Send Test</button>
+          </div>
+          <input type="text" form="smTestForm" name="test_message" class="form-control" placeholder="Optional custom test SMS text...">
+        </div>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if can_manage %}
+    <form id="smTestForm" method="post" action="{% url 'whatsapp_bridge:sms_test_send' %}" class="d-none">
+      {% csrf_token %}
+    </form>
+    {% endif %}
+    </div>
+
+    <div id="smTabHelp" class="d-none">
+      <div class="sm-stack">
+        <div class="sm-card">
+          <div class="sm-card-head">
+            <div class="sm-head-group">
+              <span class="sm-head-ico"><i class="bi bi-list-check"></i></span>
+              <div>
+                <h2 class="sm-title">Field-by-Field SMS Setup Guide</h2>
+                <p class="sm-sub">What to enter for each SMS gateway setting.</p>
+              </div>
+            </div>
+          </div>
+          <div class="sm-table-wrap">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th style="width:24%;">Field</th>
+                  <th style="width:48%;">What to Enter</th>
+                  <th style="width:28%;">Example</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td class="fw-bold">SMS Provider</td><td>Choose the SMS gateway account registered for your school.</td><td><span class="sm-code">MSG91</span> / <span class="sm-code">Twilio</span></td></tr>
+                <tr><td class="fw-bold">Sender ID / Header</td><td>Your DLT-approved 6-letter header (or Twilio sender phone number).</td><td><span class="sm-code">UCMEDU</span></td></tr>
+                <tr><td class="fw-bold">Country Code</td><td>Digits only, prepended automatically to 10-digit mobile numbers.</td><td><span class="sm-code">91</span></td></tr>
+                <tr><td class="fw-bold">DLT Entity ID</td><td>Principal Entity ID issued by your DLT portal (required for India SMS).</td><td><span class="sm-code">1201159000000000000</span></td></tr>
+                <tr><td class="fw-bold">Gateway Endpoint URL</td><td>Leave blank for standard MSG91/Textlocal/Twilio endpoints; required for <strong>Custom HTTP Gateway</strong>.</td><td><span class="sm-code">https://api.example.com/sms</span></td></tr>
+                <tr><td class="fw-bold">API Key / Account SID</td><td>Provider Auth Key (MSG91 / Textlocal / Custom) or Account SID (Twilio).</td><td>Saved securely</td></tr>
+                <tr><td class="fw-bold">API Secret / Auth Token</td><td>Required for Twilio (Auth Token). Optional for other providers.</td><td>Leave blank to keep saved</td></tr>
+                <tr><td class="fw-bold">DLT Template IDs</td><td>Approved template IDs from your DLT portal for Admission and Fee Receipt alerts.</td><td><span class="sm-code">1207160000000000000</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="sm-tip">
+            <strong>Tip:</strong> Always click <strong>Save SMS Settings</strong> before clicking <strong>Send Test</strong>. Blank API Key/Secret fields keep your previously saved credentials.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  const toggle = document.getElementById("{{ form.is_enabled.id_for_label }}");
+  const box = document.getElementById("smEnableBox");
+  if (toggle && box) {
+    toggle.addEventListener("change", function () {
+      box.classList.toggle("is-on", toggle.checked);
+    });
+  }
+  const tabs = Array.from(document.querySelectorAll("[data-sm-tab]"));
+  const configPane = document.getElementById("smTabConfig");
+  const helpPane = document.getElementById("smTabHelp");
+  function activate(tabName) {
+    tabs.forEach(function (btn) {
+      const active = btn.dataset.smTab === tabName;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    if (configPane) configPane.classList.toggle("d-none", tabName !== "config");
+    if (helpPane) helpPane.classList.toggle("d-none", tabName !== "help");
+  }
+  tabs.forEach(function (btn) {
+    btn.addEventListener("click", function () { activate(btn.dataset.smTab); });
+  });
+})();
+</script>
+{% endblock content %}

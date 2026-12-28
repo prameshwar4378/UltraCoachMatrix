@@ -161,6 +161,7 @@ class StudentDetailSerializer(StudentSerializer):
     parent_details = serializers.SerializerMethodField()
     guardians = serializers.SerializerMethodField()
     fee_summary = serializers.SerializerMethodField()
+    health_summary = serializers.SerializerMethodField()
     summary = serializers.SerializerMethodField()
 
     def get_profile_image_url(self, session):
@@ -292,8 +293,55 @@ class StudentDetailSerializer(StudentSerializer):
     def get_fee_summary(self, _session):
         return self.context.get("fee_summary", {})
 
+    def get_health_summary(self, _session):
+        return self.context.get("health_summary", {})
+
     def get_summary(self, _session):
         return self.context.get("summary", {})
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        can_academics = self.context.get("can_view_academics", True)
+        can_parents = self.context.get("can_view_parents", True)
+        can_contact = self.context.get("can_view_contact", True)
+        can_fees = self.context.get("can_view_fees", True)
+        data["can_view_academics"] = bool(can_academics)
+        data["can_view_parents"] = bool(can_parents)
+        data["can_view_contact"] = bool(can_contact)
+        data["can_view_fees"] = bool(can_fees)
+        if not can_academics:
+            for key in (
+                "courses",
+                "admission_class",
+                "current_class",
+                "division",
+                "medium",
+                "joined_on",
+                "student_status",
+                "session_status",
+                "pen_no",
+                "appar_id",
+                "gr_number",
+                "previous_school_name",
+                "previous_class",
+            ):
+                data[key] = [] if key == "courses" else ""
+            data["summary"] = {}
+        if not can_contact:
+            for key in (
+                "email",
+                "phone",
+                "emergency_contact_number",
+                "current_address",
+                "permanent_address",
+            ):
+                data[key] = ""
+        if not can_parents:
+            data["parent_details"] = {}
+            data["guardians"] = []
+        if not can_fees:
+            data["fee_summary"] = {}
+        return data
 
 
 class AttendanceRowSerializer(serializers.Serializer):

@@ -5,6 +5,7 @@ from rest_framework.response import Response
 
 from django.contrib.auth import authenticate
 from django.db.models import Sum
+from permissions import user_has_features, user_has_institute_panel_access, user_is_full_admin
 from super_admin.mobile_auth import create_access_token, create_refresh_token
 from super_admin.subscription_access import institute_access_status
 from institute_admin.models import Course, Batch, Notice
@@ -89,6 +90,18 @@ def dashboard_summary(request):
 
     if not institute:
         return Response({"detail": "No institute associated with user."}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not (
+        user_is_full_admin(request.user)
+        or (
+            user_has_institute_panel_access(request.user)
+            and user_has_features(request.user, ("reports.view", "students.view", "fees.view"))
+        )
+    ):
+        return Response(
+            {"detail": "You do not have permission to view the institute dashboard summary."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
     active_students = StudentProfile.objects.filter(institute=institute, is_active=True).count()
     active_batches = Batch.objects.filter(institute=institute).count()

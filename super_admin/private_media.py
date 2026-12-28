@@ -200,12 +200,21 @@ def _can_access_model_file(user, path):
         return None
 
     def _check_global_template():
+        doc_features = (
+            "admin.settings",
+            "students.documents",
+            "students.documents_view",
+            "students.documents_create",
+            "students.documents_update",
+            "fees.collect",
+            "fees.view",
+        )
         global_template = InstituteGlobalPrintTemplate.objects.filter(html_file=path).first()
         if global_template:
-            return bool(profile and profile.institute_id and (user_is_full_admin(user) or user_has_features(user, ("admin.settings", "students.documents", "fees.collect", "fees.view"))))
+            return bool(profile and profile.institute_id and (user_is_full_admin(user) or user_has_features(user, doc_features)))
         global_template_preview = InstituteGlobalPrintTemplate.objects.filter(preview_image=path).first()
         if global_template_preview:
-            return bool(profile and profile.institute_id and (user_is_full_admin(user) or user_has_features(user, ("admin.settings", "students.documents", "fees.collect", "fees.view"))))
+            return bool(profile and profile.institute_id and (user_is_full_admin(user) or user_has_features(user, doc_features)))
         return None
 
     def _check_background_job():

@@ -1,4 +1,5 @@
 {% extends base_template %}
+{% load rbac_tags %}
 
 {% block title %}Enter Marks - {{ class_test.title }}{% endblock title %}
 
@@ -156,16 +157,28 @@
         <span><i class="bi bi-award"></i> Out of {{ class_test.max_marks_display }} Marks</span>
       </div>
     </div>
+    {% has_any_feature request.user "exams.class_test_export" "exams.marks_entry" "exams.setup" as can_export_class_test %}
+    {% has_any_feature request.user "exams.class_test_edit" "exams.class_test_update" "exams.setup" as can_edit_class_test_teacher %}
+    {% has_any_feature request.user "exams.class_test_edit" "exams.class_test_update" "exams.setup" "exams.marks_entry" as can_edit_class_test_admin %}
+    {% has_any_feature request.user "exams.class_test_marks" "exams.class_test_update" "exams.marks_entry" "exams.setup" as can_save_class_test_marks %}
     <div class="ct-marks-actions">
+      {% if can_export_class_test %}
       <a href="{% url export_url_name class_test.pk %}?format=pdf" class="ct-marks-banner-btn ct-marks-banner-btn-pdf">
         <i class="bi bi-file-earmark-pdf"></i><span>Export PDF (A4)</span>
       </a>
       <a href="{% url export_url_name class_test.pk %}?format=excel" class="ct-marks-banner-btn ct-marks-banner-btn-excel">
         <i class="bi bi-file-earmark-excel"></i><span>Export Excel</span>
       </a>
+      {% endif %}
+      {% if portal == "institute_admin" and can_edit_class_test_admin %}
       <a href="{% url update_url_name class_test.pk %}" class="ct-marks-banner-btn ct-marks-banner-btn-white">
         <i class="bi bi-pencil"></i><span>Edit Test</span>
       </a>
+      {% elif portal != "institute_admin" and can_edit_class_test_teacher %}
+      <a href="{% url update_url_name class_test.pk %}" class="ct-marks-banner-btn ct-marks-banner-btn-white">
+        <i class="bi bi-pencil"></i><span>Edit Test</span>
+      </a>
+      {% endif %}
       <a href="{% url list_url_name %}" class="ct-marks-banner-btn">
         <i class="bi bi-arrow-left"></i><span>All Class Tests</span>
       </a>
@@ -281,7 +294,7 @@
           </tbody>
         </table>
       </div>
-      {% if student_rows %}
+      {% if student_rows and can_save_class_test_marks %}
       <div class="card-footer bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
         <span class="small text-muted">Tip: Typing <strong>NA</strong> automatically checks Absent; entering <strong>0</strong> is accepted for both present and absent students.</span>
         <button type="submit" class="ct-btn-save">

@@ -16,14 +16,17 @@ from permissions import (
     ALL_FEATURE_KEYS,
     FEATURE_GROUPS,
     FEATURE_LABELS,
+    STARTER_ROLE_DEFINITIONS,
+    expand_implied_features,
     get_teaching_faculty_profiles,
     get_user_access_profile,
     normalize_feature_list,
     user_active_feature_set,
+    user_effective_feature_set,
     user_is_full_admin,
     user_is_teaching_faculty,
 )
-from permissions.service import save_dynamic_role, save_user_access_profile
+from permissions.service import ensure_starter_roles_for_institute, save_dynamic_role, save_user_access_profile
 from super_admin.models import DynamicRole, Institute, UserAccessProfile, UserProfile
 from student_parent.models import (
     GuardianProfile,
@@ -1078,6 +1081,7 @@ class TeacherForm(forms.Form):
             },
         )
         if not UserAccessProfile.objects.filter(user=user).exists():
+            ensure_starter_roles_for_institute(self.institute, only_if_empty=True)
             teacher_role = DynamicRole.objects.filter(
                 institute=self.institute,
                 name__iexact="Teacher",
@@ -1093,19 +1097,20 @@ class TeacherForm(forms.Form):
                     job_title="Teacher",
                 )
             else:
+                starter_teacher_features = next(
+                    (
+                        list(item["features"])
+                        for item in STARTER_ROLE_DEFINITIONS
+                        if item["name"].lower() == "teacher"
+                    ),
+                    [],
+                )
                 UserAccessProfile.objects.create(
                     user=user,
                     is_master_admin=False,
                     custom_role=None,
                     override_role_features=True,
-                    granted_features=[
-                        "academics.is_teacher",
-                        "academics.attendance_view",
-                        "academics.attendance_mark",
-                        "academics.homework",
-                        "exams.marks_entry",
-                        "operations.notices_view",
-                    ],
+                    granted_features=starter_teacher_features,
                     job_title="Teacher",
                 )
         return teacher
@@ -1144,7 +1149,7 @@ class DynamicRoleForm(forms.Form):
         self.actor = actor
         self.request = request
         self.actor_is_full = user_is_full_admin(actor) if actor else True
-        self.actor_features = set(ALL_FEATURE_KEYS) if self.actor_is_full else user_active_feature_set(actor)
+        self.actor_features = set(ALL_FEATURE_KEYS) if self.actor_is_full else user_effective_feature_set(actor)
 
         initial = kwargs.pop("initial", {})
         if role:
@@ -1185,7 +1190,7 @@ class DynamicRoleForm(forms.Form):
         )
         normalized = normalize_feature_list(raw_values)
         if not self.actor_is_full:
-            unauthorized = set(normalized) - self.actor_features
+            unauthorized = expand_implied_features(normalized) - self.actor_features
             if unauthorized:
                 raise ValidationError(
                     "You cannot grant permissions outside your own access: "
@@ -1255,7 +1260,7 @@ class InstituteUserForm(forms.Form):
         self.actor = actor
         self.request = request
         self.actor_is_full = user_is_full_admin(actor) if actor else True
-        self.actor_features = set(ALL_FEATURE_KEYS) if self.actor_is_full else user_active_feature_set(actor)
+        self.actor_features = set(ALL_FEATURE_KEYS) if self.actor_is_full else user_effective_feature_set(actor)
 
         initial = kwargs.pop("initial", {})
         if profile:
@@ -1299,7 +1304,7 @@ class InstituteUserForm(forms.Form):
                 allowed_role_ids = [
                     r.pk
                     for r in roles_qs
-                    if set(normalize_feature_list(r.features)).issubset(self.actor_features)
+                    if expand_implied_features(normalize_feature_list(r.features)).issubset(self.actor_features)
                 ]
                 roles_qs = roles_qs.filter(pk__in=allowed_role_ids)
             elif profile:
@@ -1339,7 +1344,7 @@ class InstituteUserForm(forms.Form):
         if role and self.institute and role.institute_id and role.institute_id != self.institute.pk:
             raise ValidationError("Selected role belongs to another institute.")
         if role and not self.actor_is_full:
-            if not set(normalize_feature_list(role.features)).issubset(self.actor_features):
+            if not expand_implied_features(normalize_feature_list(role.features)).issubset(self.actor_features):
                 raise ValidationError("You cannot assign a role containing permissions you do not hold.")
         return role
 
@@ -1351,7 +1356,7 @@ class InstituteUserForm(forms.Form):
         )
         normalized = normalize_feature_list(raw_values)
         if not self.actor_is_full:
-            unauthorized = set(normalized) - self.actor_features
+            unauthorized = expand_implied_features(normalized) - self.actor_features
             if unauthorized:
                 raise ValidationError(
                     "You cannot grant permissions you do not hold: " + ", ".join(sorted(unauthorized))

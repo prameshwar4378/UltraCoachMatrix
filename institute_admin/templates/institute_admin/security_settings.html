@@ -1654,7 +1654,8 @@
         </div>
     </section>
 
-    {% if request.user|has_feature:"admin.users" %}
+    {% has_any_feature request.user "admin.users_view" "admin.users_create" "admin.users_edit" "admin.users_update" "admin.users_delete" "admin.users" as can_view_security_users %}
+    {% if can_view_security_users %}
     <!-- Step 3: Full-Width Institute Account Access Directory -->
     <section class="sec-panel" id="accountsPanel">
         <div class="sec-panel-head">

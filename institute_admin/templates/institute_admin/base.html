@@ -44,8 +44,8 @@
     </script>
     {% include "includes/ucm_loader.html" %}
 <!-- ======= Header ======= -->
-{% has_any_feature request.user "students.view" "students.manage" "students.documents" "students.promotion" "fees.view" "fees.collect" as nav_global_student_search %}
-{% has_any_feature request.user "students.view" "students.manage" "students.documents" "students.promotion" as nav_global_student_dir %}
+{% has_any_feature request.user "students.view" "students.create" "students.edit" "students.update" "students.delete" "students.manage" "students.documents" "students.documents_view" "students.documents_create" "students.documents_update" "students.documents_delete" "students.promotion" "fees.view" "fees.collect" as nav_global_student_search %}
+{% has_any_feature request.user "students.view" "students.create" "students.edit" "students.update" "students.delete" "students.manage" "students.documents" "students.documents_view" "students.documents_create" "students.documents_update" "students.documents_delete" "students.promotion" as nav_global_student_dir %}
 <header id="header" class="header fixed-top d-flex align-items-center">
 
     <div class="d-flex align-items-center justify-content-between">
@@ -264,26 +264,27 @@
     </div>
 
     {% with current_url=request.resolver_match.url_name current_ns=request.resolver_match.namespace %}
-    {% has_any_feature request.user "students.view" "students.manage" "students.documents" "students.promotion" as nav_students %}
-    {% has_any_feature request.user "students.health_view" "students.health_manage" as nav_health_records %}
-    {% has_any_feature request.user "students.view" "students.manage" as nav_enrollments %}
-    {% has_any_feature request.user "academics.classes" as nav_academics_core %}
-    {% has_any_feature request.user "academics.classes" "academics.timetable" as nav_divisions %}
-    {% has_any_feature request.user "operations.front_office_view" "operations.front_office_manage" as nav_front_office %}
-    {% has_any_feature request.user "admin.users" "admin.roles" "admin.audit_logs" as nav_staff_access %}
-    {% has_any_feature request.user "academics.attendance_view" "academics.attendance_mark" as nav_attendance %}
-    {% has_any_feature request.user "academics.homework" as nav_homework %}
-    {% has_any_feature request.user "exams.setup" "exams.publish" as nav_online_exams %}
-    {% has_any_feature request.user "exams.setup" "exams.marks_entry" as nav_class_tests %}
-    {% has_any_feature request.user "exams.publish" as nav_exam_results %}
-    {% has_any_feature request.user "exams.setup" "exams.marks_entry" "exams.publish" as nav_report_cards %}
-    {% has_any_feature request.user "fees.view" "fees.collect" "fees.cancel_refund" as nav_fees %}
-    {% has_any_feature request.user "fees.view" "fees.collect" as nav_fee_cat_exp %}
-    {% has_any_feature request.user "fees.view" "fees.cancel_refund" as nav_expense_bin %}
-    {% has_any_feature request.user "operations.notices_view" "operations.notices_manage" as nav_notices %}
-    {% has_any_feature request.user "reports.view" as nav_reports %}
+    {% has_any_feature request.user "students.view" "students.create" "students.edit" "students.update" "students.delete" "students.manage" "students.documents" "students.documents_view" "students.documents_create" "students.documents_update" "students.documents_delete" "students.promotion" as nav_students %}
+    {% has_any_feature request.user "students.health_view" "students.health_create" "students.health_edit" "students.health_update" "students.health_delete" "students.health_export" "students.health_manage" as nav_health_records %}
+    {% has_any_feature request.user "students.view" "students.create" "students.edit" "students.update" "students.delete" "students.manage" as nav_enrollments %}
+    {% has_any_feature request.user "academics.classes" "academics.classes_view" "academics.classes_create" "academics.classes_update" "academics.classes_delete" as nav_academics_core %}
+    {% has_any_feature request.user "academics.classes" "academics.classes_view" "academics.classes_create" "academics.classes_update" "academics.classes_delete" "academics.timetable" "academics.timetable_view" "academics.timetable_update" as nav_divisions %}
+    {% has_any_feature request.user "operations.front_office_view" "operations.front_office_create" "operations.front_office_edit" "operations.front_office_update" "operations.front_office_delete" "operations.front_office_export" "operations.front_office_manage" as nav_front_office %}
+    {% has_any_feature request.user "admin.users" "admin.users_view" "admin.users_create" "admin.users_edit" "admin.users_update" "admin.users_delete" "admin.roles" "admin.roles_view" "admin.roles_create" "admin.roles_edit" "admin.roles_delete" "admin.audit_logs" as nav_staff_access %}
+    {% has_any_feature request.user "academics.attendance_view" "academics.attendance_mark" "academics.attendance_update" "academics.attendance_export" as nav_attendance %}
+    {% has_any_feature request.user "academics.homework" "academics.homework_view" "academics.homework_create" "academics.homework_edit" "academics.homework_update" "academics.homework_delete" as nav_homework %}
+    {% has_any_feature request.user "exams.setup" "exams.publish" "exams.exam_view" "exams.exam_create" "exams.exam_edit" "exams.exam_update" "exams.exam_delete" "exams.exam_publish" "exams.question_view" "exams.question_create" "exams.question_edit" "exams.question_update" "exams.question_delete" "exams.submission_view" "exams.submission_edit" "exams.submission_update" "exams.submission_delete" as nav_online_exams %}
+    {% has_any_feature request.user "exams.setup" "exams.marks_entry" "exams.class_test_view" "exams.class_test_create" "exams.class_test_edit" "exams.class_test_marks" "exams.class_test_delete" "exams.class_test_export" as nav_class_tests %}
+    {% has_any_feature request.user "exams.publish" "exams.result_view" "exams.result_publish" "exams.result_update" as nav_exam_results %}
+    {% has_any_feature request.user "exams.setup" "exams.marks_entry" "exams.publish" "exams.report_card_view" "exams.report_card_marks" "exams.report_card_setup" "exams.report_card_publish" as nav_report_cards %}
+    {% has_any_feature request.user "fees.view" "fees.collect" "fees.cancel_refund" "fees.expense_view" "fees.expense_create" "fees.expense_edit" "fees.expense_delete" as nav_fees %}
+    {% has_any_feature request.user "fees.view" "fees.collect" "fees.expense_view" "fees.expense_create" "fees.expense_edit" as nav_fee_cat_exp %}
+    {% has_any_feature request.user "fees.view" "fees.cancel_refund" "fees.expense_view" "fees.expense_delete" as nav_expense_bin %}
+    {% has_any_feature request.user "operations.notices_view" "operations.notices_create" "operations.notices_edit" "operations.notices_delete" "operations.notices_manage" as nav_notices %}
+    {% has_any_feature request.user "operations.whatsapp_view" "operations.whatsapp_manage" "operations.whatsapp_templates" "operations.whatsapp_send" as nav_whatsapp %}
+    {% has_any_feature request.user "reports.view" "reports.attendance_export" "reports.results_export" "reports.export" as nav_reports %}
     {% has_any_feature request.user "admin.settings" as nav_admin_settings %}
-    {% has_any_feature request.user "admin.settings" "academics.classes" as nav_sessions %}
+    {% has_any_feature request.user "admin.settings" "academics.classes" "academics.classes_view" "academics.classes_create" "academics.classes_update" as nav_sessions %}
     <ul class="sidebar-nav" id="sidebar-nav">
         <li class="sidebar-section-label">Core</li>
 
@@ -394,14 +395,16 @@
                             <i class="bi bi-person-badge" style="font-size:15px;"></i><span>All Users & Roles</span>
                         </a>
                     </li>
-                    {% if request.user|has_feature:"admin.roles" %}
+                    {% has_any_feature request.user "admin.roles" "admin.roles_view" as nav_sub_roles %}
+                    {% if nav_sub_roles %}
                     <li>
                         <a href="{% url 'institute_admin:role_list' %}" class="menu-indigo{% if current_url == 'role_list' or current_url == 'role_create' or current_url == 'role_update' %} active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-shield-check" style="font-size:15px;"></i><span>Role Templates</span>
                         </a>
                     </li>
                     {% endif %}
-                    {% if request.user|has_feature:"admin.users" %}
+                    {% has_any_feature request.user "admin.users" "admin.users_view" as nav_sub_users %}
+                    {% if nav_sub_users %}
                     <li>
                         <a href="{% url 'institute_admin:teacher_list' %}" class="menu-violet{% if current_url == 'teacher_list' or current_url == 'teacher_create' or current_url == 'teacher_update' or current_url == 'teacher_delete' %} active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-person-workspace" style="font-size:15px;"></i><span>Teachers</span>
@@ -488,7 +491,8 @@
                             <i class="bi bi-clipboard2-data" style="font-size:15px;"></i><span>Report Cards</span>
                         </a>
                     </li>
-                    {% if request.user|has_feature:"exams.setup" %}
+                    {% has_any_feature request.user "exams.setup" "exams.report_card_setup" as nav_rc_blueprints %}
+                    {% if nav_rc_blueprints %}
                     <li>
                         <a href="{% url 'report_card_admin:blueprint_list' %}" class="menu-emerald {% if current_ns == 'report_card_admin' and current_url == 'blueprint_list' or current_ns == 'report_card_admin' and current_url == 'blueprint_create' or current_ns == 'report_card_admin' and current_url == 'blueprint_update' %}active{% endif %}" style="text-decoration:none;">
                             <i class="bi bi-layers-half" style="font-size:15px;"></i><span>Class Blueprints</span>
@@ -566,6 +570,49 @@
                     <span>Notices</span>
                 </a>
             </li>
+        {% endif %}
+
+        {% if nav_whatsapp or nav_admin_settings %}
+        <li class="nav-item ucm-has-submenu menu-green">
+            <a class="nav-link {% if current_ns == 'whatsapp_bridge' %}is-active-parent{% else %}collapsed{% endif %}"
+               data-bs-target="#notifications-nav"
+               data-bs-toggle="collapse"
+               href="#"
+               aria-expanded="{% if current_ns == 'whatsapp_bridge' %}true{% else %}false{% endif %}"
+               data-nav-title="Notifications"
+               aria-label="Notifications">
+                <i class="bi bi-bell"></i>
+                <span>Notifications</span>
+                <span class="ucm-chevron-badge ms-auto"><i class="bi bi-chevron-down"></i></span>
+            </a>
+            <ul id="notifications-nav" class="nav-content collapse {% if current_ns == 'whatsapp_bridge' %}show{% endif %}">
+                {% if nav_whatsapp %}
+                <li>
+                    <a href="{% url 'whatsapp_bridge:dashboard' %}"
+                       class="menu-green{% if current_ns == 'whatsapp_bridge' and current_url != 'email_settings' and current_url != 'sms_settings' %} active{% endif %}"
+                       style="text-decoration:none;">
+                        <i class="bi bi-whatsapp" style="font-size:15px;"></i><span>WhatsApp Bridge</span>
+                    </a>
+                </li>
+                {% endif %}
+                {% if nav_admin_settings or nav_whatsapp %}
+                <li>
+                    <a href="{% url 'whatsapp_bridge:email_settings' %}"
+                       class="menu-blue{% if current_ns == 'whatsapp_bridge' and current_url == 'email_settings' %} active{% endif %}"
+                       style="text-decoration:none;">
+                        <i class="bi bi-envelope-at" style="font-size:15px;"></i><span>Email (SMTP)</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'whatsapp_bridge:sms_settings' %}"
+                       class="menu-orange{% if current_ns == 'whatsapp_bridge' and current_url == 'sms_settings' %} active{% endif %}"
+                       style="text-decoration:none;">
+                        <i class="bi bi-chat-dots" style="font-size:15px;"></i><span>Text SMS</span>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </li>
         {% endif %}
 
         {% if nav_reports %}

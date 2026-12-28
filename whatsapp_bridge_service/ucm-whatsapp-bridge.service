@@ -1,0 +1,15 @@
+[Unit]
+Description=UltraCoachMatrix Multi-Tenant WhatsApp Bridge Sidecar
+After=network.target
+
+[Service]
+Type=simple
+User=ultracoachmatrix
+WorkingDirectory=/home/ultracoachmatrix/ultracoachmatrix/whatsapp_bridge_service
+ExecStart=/usr/bin/node /home/ultracoachmatrix/ultracoachmatrix/whatsapp_bridge_service/server.js
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

@@ -1,4 +1,5 @@
 {% extends "teacher_base.html" %}
+{% load rbac_tags %}
 
 {% block title %}Teacher Attendance{% endblock title %}
 
@@ -101,11 +102,14 @@
         <div>
             <h2 class="hero-title">Attendance Control Desk</h2>
             <p class="hero-subtitle">Pick a division, mark students quickly, and save the whole day in one action.</p>
+            {% has_any_feature request.user "academics.attendance_export" "reports.attendance_export" "reports.export" as can_export_attendance %}
+            {% if can_export_attendance %}
             <div class="mt-3">
                 <button type="button" class="btn-export" data-bs-toggle="modal" data-bs-target="#attendanceExportModal">
                     <i class="bi bi-download"></i> Export Records
                 </button>
             </div>
+            {% endif %}
         </div>
         <div class="hero-ring" style="--rate: {{ rate_today }};">
             <div class="hero-ring-inner">
@@ -159,13 +163,20 @@
         <input type="hidden" name="batch" value="{{ selected_batch.pk|default:'' }}">
         <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
 
+        {% has_any_feature request.user "academics.attendance_mark" "academics.attendance_update" as can_save_attendance %}
         <div class="quick-panel">
+            {% if can_save_attendance %}
             <div class="quick-group">
                 <span class="quick-label">Quick Mark</span>
                 <button type="button" class="quick-btn" data-mark-all="{{ present_value }}"><i class="bi bi-check2-circle text-success"></i> All Present</button>
                 <button type="button" class="quick-btn" data-mark-all="{{ absent_value }}"><i class="bi bi-x-circle text-danger"></i> All Absent</button>
                 <button type="button" class="quick-btn" data-mark-all="{{ late_value }}"><i class="bi bi-clock text-warning"></i> All Late</button>
             </div>
+            {% else %}
+            <div class="quick-group">
+                <span class="badge bg-light text-muted border">View Only</span>
+            </div>
+            {% endif %}
             <div class="quick-group">
                 <span class="quick-label">Find</span>
                 <input type="search" class="form-control" id="studentSearch" placeholder="Search student..." style="min-width:240px;">
@@ -226,7 +237,7 @@
                         </tbody>
                     </table>
                 </div>
-                {% if attendance_rows %}
+                {% if attendance_rows and can_save_attendance %}
                     <div class="save-bar">
                         <button type="submit" class="btn-main"><i class="bi bi-save2"></i> Save Attendance</button>
                     </div>
@@ -274,6 +285,7 @@
     </form>
 </main>
 
+{% if can_export_attendance %}
 <div class="modal fade export-modal" id="attendanceExportModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" data-backdrop="static" data-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
@@ -372,6 +384,7 @@
         </div>
     </div>
 </div>
+{% endif %}
 
 <script>
     document.querySelectorAll("[data-mark-all]").forEach(function (button) {

@@ -1,0 +1,190 @@
+{% extends "institute_admin/base.html" %}
+{% block title %}WhatsApp Message Logs - UltraCoachMatrix{% endblock title %}
+
+{% block content %}
+<main id="main" class="main wa-main">
+  <div class="wa-shell">
+    {% include "whatsapp_bridge/_nav_tabs.html" %}
+
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-4 mb-0" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    <section class="wa-kpi-grid">
+      <div class="wa-kpi">
+        <div>
+          <span class="wa-kpi-label">Total Logs</span>
+          <strong class="wa-kpi-val">{{ stats.total|default:0 }}</strong>
+        </div>
+        <span class="wa-kpi-ico"><i class="bi bi-chat-square-text"></i></span>
+      </div>
+      <div class="wa-kpi">
+        <div>
+          <span class="wa-kpi-label">Sent</span>
+          <strong class="wa-kpi-val" style="color:#15803d;">{{ stats.sent|default:0 }}</strong>
+        </div>
+        <span class="wa-kpi-ico is-green"><i class="bi bi-check2-all"></i></span>
+      </div>
+      <div class="wa-kpi">
+        <div>
+          <span class="wa-kpi-label">Pending Manual</span>
+          <strong class="wa-kpi-val" style="color:#b45309;">{{ stats.pending|default:0 }}</strong>
+        </div>
+        <span class="wa-kpi-ico is-amber"><i class="bi bi-hourglass-split"></i></span>
+      </div>
+      <div class="wa-kpi">
+        <div>
+          <span class="wa-kpi-label">Failed</span>
+          <strong class="wa-kpi-val" style="color:#be123c;">{{ stats.failed|default:0 }}</strong>
+        </div>
+        <span class="wa-kpi-ico is-rose"><i class="bi bi-exclamation-circle"></i></span>
+      </div>
+    </section>
+
+    <div class="wa-card">
+      <form method="get" class="row g-2 align-items-end">
+        <div class="col-12 col-sm-6 col-md-3">
+          <label class="form-label small fw-bold mb-1">Status</label>
+          <select name="status" class="form-select form-select-sm">
+            <option value="">All Status</option>
+            {% for val, label in status_choices %}
+              <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+          <label class="form-label small fw-bold mb-1">Purpose</label>
+          <select name="purpose" class="form-select form-select-sm">
+            <option value="">All Purposes</option>
+            {% for val, label in purpose_choices %}
+              <option value="{{ val }}" {% if purpose_filter == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label small fw-bold mb-1">Search</label>
+          <input type="text" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Phone, name, admission no, message...">
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm fw-bold flex-fill">Filter</button>
+          {% if can_send %}
+            <button type="button" class="btn btn-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#waComposeModal" title="Compose Manual Message">
+              <i class="bi bi-send-plus"></i>
+            </button>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+
+    <div class="wa-card">
+      <div class="wa-table-wrap is-wide">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Date</th>
+              <th>Purpose</th>
+              <th>Recipient</th>
+              <th>Message Preview</th>
+              <th>Mode</th>
+              <th>Status</th>
+              {% if can_send %}<th class="text-end">Actions</th>{% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in page_obj.object_list %}
+              <tr>
+                <td class="text-nowrap">
+                  <div>{{ log.created_at|date:"d M Y, H:i" }}</div>
+                  {% if log.status == 'PENDING' and log.scheduled_for %}
+                    <div class="text-primary fw-semibold" style="font-size:.72rem;"><i class="bi bi-clock me-1"></i>Scheduled: {{ log.scheduled_for|date:"d M, H:i" }}</div>
+                  {% endif %}
+                </td>
+                <td class="fw-semibold text-nowrap">{{ log.get_purpose_display }}</td>
+                <td>
+                  <div class="fw-bold">{{ log.recipient_name|default:"-" }}</div>
+                  <div class="text-muted">+{{ log.recipient_phone }}</div>
+                </td>
+                <td style="max-width:340px;">
+                  <div class="text-truncate">{{ log.rendered_body }}</div>
+                  {% if log.error_message %}
+                    <div class="text-danger mt-1" style="font-size:.72rem;">{{ log.error_message }}</div>
+                  {% endif %}
+                </td>
+                <td><span class="wa-badge is-blue">{{ log.get_trigger_mode_display }}</span></td>
+                <td>
+                  <span class="wa-badge {% if log.status == 'SENT' %}is-green{% elif log.status == 'PENDING' %}is-amber{% elif log.status == 'FAILED' %}is-red{% else %}is-slate{% endif %}">
+                    {{ log.get_status_display }}
+                  </span>
+                </td>
+                {% if can_send %}
+                  <td class="text-end text-nowrap">
+                    {% if log.status != 'SENT' %}
+                      <form method="post" action="{% url 'whatsapp_bridge:message_send_now' log.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-success fw-bold py-0 px-2">
+                          <i class="bi bi-send me-1"></i>{% if log.status == 'FAILED' %}Retry{% else %}Send{% endif %}
+                        </button>
+                      </form>
+                    {% endif %}
+                    {% if log.status == 'PENDING' or log.status == 'FAILED' %}
+                      <form method="post" action="{% url 'whatsapp_bridge:message_cancel' log.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-secondary fw-bold py-0 px-2">Cancel</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                {% endif %}
+              </tr>
+            {% empty %}
+              <tr><td colspan="7" class="text-center text-muted py-4">No WhatsApp message logs match your filter.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if page_obj.paginator.num_pages > 1 %}
+        <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap pt-3 small">
+          <span class="text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+          <div class="d-flex gap-2">
+            {% if page_obj.has_previous %}
+              <a href="?page={{ page_obj.previous_page_number }}&status={{ status_filter }}&purpose={{ purpose_filter }}&q={{ search }}" class="btn btn-sm btn-outline-secondary">Previous</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+              <a href="?page={{ page_obj.next_page_number }}&status={{ status_filter }}&purpose={{ purpose_filter }}&q={{ search }}" class="btn btn-sm btn-outline-secondary">Next</a>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</main>
+
+{% if can_send %}
+<div class="modal fade" id="waComposeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'whatsapp_bridge:compose_manual_send' %}" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-whatsapp text-success me-2"></i>Send Manual WhatsApp Message</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body d-grid gap-3">
+        <div><label class="form-label fw-bold small">{{ compose_form.phone.label }} *</label>{{ compose_form.phone }}</div>
+        <div><label class="form-label fw-bold small">{{ compose_form.recipient_name.label }}</label>{{ compose_form.recipient_name }}</div>
+        <div><label class="form-label fw-bold small">{{ compose_form.purpose.label }}</label>{{ compose_form.purpose }}</div>
+        <div><label class="form-label fw-bold small">{{ compose_form.message.label }} *</label>{{ compose_form.message }}</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" data-bs-dismiss="modal">Close</button>
+        <button type="submit" class="btn btn-success btn-sm fw-bold px-3"><i class="bi bi-send me-1"></i>Send Now</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock content %}

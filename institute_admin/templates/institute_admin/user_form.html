@@ -237,9 +237,16 @@
                         if (isMaster && !isTeacherKey) {
                             cb.checked = true;
                         }
-                        const label = cb.closest("[data-perm-item]");
-                        if (label) label.classList.toggle("is-checked", cb.checked);
+                        const pill = cb.closest("[data-perm-item]");
+                        if (pill) {
+                            pill.classList.toggle("is-checked", cb.checked);
+                            pill.classList.toggle("is-disabled", cb.disabled);
+                        }
                         if (cb.checked) selected += 1;
+                    });
+                    matrix.querySelectorAll("[data-module-box]").forEach(function (box) {
+                        const anyChecked = Array.from(box.querySelectorAll(".ucm-feature-checkbox")).some(function (c) { return c.checked; });
+                        box.classList.toggle("has-active", anyChecked);
                     });
 
                     if (countEl) countEl.textContent = String(selected);
@@ -297,8 +304,24 @@
                     }
                 });
 
+                function syncModuleDependencies(changedCb) {
+                    const modId = changedCb.dataset.module;
+                    if (!modId) return;
+                    const modBoxes = checkboxes.filter(function (c) { return c.dataset.module === modId && !c.disabled; });
+                    const hasWrite = modBoxes.some(function (c) { return c.dataset.action !== "view" && c.dataset.action !== "toggle"; });
+                    if (!hasWrite) return;
+                    const viewBoxes = modBoxes.filter(function (c) { return c.dataset.action === "view"; });
+                    const nonViewBoxes = modBoxes.filter(function (c) { return c.dataset.action !== "view"; });
+                    if (changedCb.dataset.action !== "view" && changedCb.checked) {
+                        viewBoxes.forEach(function (v) { v.checked = true; });
+                    } else if (changedCb.dataset.action === "view" && !changedCb.checked) {
+                        nonViewBoxes.forEach(function (nv) { nv.checked = false; });
+                    }
+                }
+
                 checkboxes.forEach(function (cb) {
                     cb.addEventListener("change", function () {
+                        syncModuleDependencies(cb);
                         if (roleSelect && roleSelect.value && !(masterCheckbox && masterCheckbox.checked)) {
                             const presetSet = new Set(rolePresets[roleSelect.value] || []);
                             if (overrideCheckbox) overrideCheckbox.checked = !sameSet(currentCheckedSet(), presetSet);
@@ -307,10 +330,18 @@
                     });
                 });
 
+                document.getElementById("ucmPermViewOnlyBtn")?.addEventListener("click", function () {
+                    checkboxes.forEach(function (cb) {
+                        if (cb.disabled) return;
+                        cb.checked = cb.dataset.action === "view" || cb.value === "academics.teacher_app_access";
+                    });
+                    refreshVisualState();
+                });
+
                 document.getElementById("ucmPermSelectAllBtn")?.addEventListener("click", function () {
                     checkboxes.forEach(function (cb) {
-                        const card = cb.closest("[data-perm-item]");
-                        if (!cb.disabled && (!card || card.style.display !== "none")) cb.checked = true;
+                        const modBox = cb.closest("[data-module-box]");
+                        if (!cb.disabled && (!modBox || modBox.style.display !== "none")) cb.checked = true;
                     });
                     refreshVisualState();
                 });
@@ -320,6 +351,17 @@
                         if (!cb.disabled) cb.checked = false;
                     });
                     refreshVisualState();
+                });
+
+                matrix.querySelectorAll(".ucm-toggle-module-btn").forEach(function (btn) {
+                    btn.addEventListener("click", function () {
+                        const modId = btn.dataset.moduleTarget;
+                        const modBoxes = checkboxes.filter(function (cb) { return cb.dataset.module === modId && !cb.disabled; });
+                        if (!modBoxes.length) return;
+                        const allChecked = modBoxes.every(function (cb) { return cb.checked; });
+                        modBoxes.forEach(function (cb) { cb.checked = !allChecked; });
+                        refreshVisualState();
+                    });
                 });
 
                 matrix.querySelectorAll(".ucm-toggle-group-btn").forEach(function (btn) {
@@ -337,9 +379,9 @@
                     const q = (filterInput.value || "").trim().toLowerCase();
                     matrix.querySelectorAll("[data-group-card]").forEach(function (card) {
                         let anyVisible = false;
-                        card.querySelectorAll("[data-perm-item]").forEach(function (item) {
-                            const match = !q || (item.dataset.search || "").includes(q);
-                            item.style.display = match ? "" : "none";
+                        card.querySelectorAll("[data-module-box]").forEach(function (box) {
+                            const match = !q || (box.dataset.search || "").includes(q);
+                            box.style.display = match ? "" : "none";
                             if (match) anyVisible = true;
                         });
                         card.style.display = anyVisible ? "" : "none";

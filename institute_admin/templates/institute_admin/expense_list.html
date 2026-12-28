@@ -823,7 +823,11 @@
         </div>
 
         <div class="toolbar-actions">
-            {% if request.user|has_feature:"fees.view" or request.user|has_feature:"fees.cancel_refund" %}
+            {% has_any_feature request.user "fees.expense_view" "fees.expense_delete" "fees.view" "fees.cancel_refund" as can_view_expense_bin %}
+            {% has_any_feature request.user "fees.expense_create" "fees.collect" as can_create_expense %}
+            {% has_any_feature request.user "fees.expense_edit" "fees.collect" as can_edit_expense %}
+            {% has_any_feature request.user "fees.expense_delete" "fees.cancel_refund" as can_delete_expense %}
+            {% if can_view_expense_bin %}
             <a href="{% url 'institute_admin:expense_bin_list' %}" class="btn btn-export">
                 <i class="bi bi-archive"></i> Expense Bin
             </a>
@@ -833,7 +837,7 @@
                 <i class="bi bi-download"></i> Export
             </button>
 
-            {% if request.user|has_feature:"fees.collect" %}
+            {% if can_create_expense %}
             <a href="{% url 'institute_admin:expense_create' %}"
                data-url="{% url 'institute_admin:expense_create' %}"
                data-ucm-modal="true"
@@ -971,7 +975,9 @@
 
                                 <td class="text-end text-nowrap">
                                     <div class="expense-action-wrap">
-                                        {% if request.user|has_feature:"fees.collect" %}
+                                        {% has_any_feature request.user "fees.expense_edit" "fees.collect" as can_edit_expense_row %}
+                                        {% has_any_feature request.user "fees.expense_delete" "fees.cancel_refund" as can_delete_expense_row %}
+                                        {% if can_edit_expense_row %}
                                         <a href="{% url 'institute_admin:expense_update' expense.pk %}"
                                            data-url="{% url 'institute_admin:expense_update' expense.pk %}"
                                            data-ucm-modal="true"
@@ -984,7 +990,7 @@
                                         </a>
                                         {% endif %}
 
-                                        {% if request.user|has_feature:"fees.cancel_refund" %}
+                                        {% if can_delete_expense_row %}
                                         <button type="button"
                                                 class="btn btn-sm btn-outline-danger action-btn"
                                                 data-delete-url="{% url 'institute_admin:expense_delete' expense.pk %}"
@@ -1004,7 +1010,8 @@
                                         <i class="bi bi-graph-down-arrow"></i>
                                         <h5>No Expenses Found</h5>
                                         <p>Institute spending records will appear here.</p>
-                                        {% if request.user|has_feature:"fees.collect" %}
+                                        {% has_any_feature request.user "fees.expense_create" "fees.collect" as can_create_expense_empty %}
+                                        {% if can_create_expense_empty %}
                                         <a href="{% url 'institute_admin:expense_create' %}"
                                            data-url="{% url 'institute_admin:expense_create' %}"
                                            data-ucm-modal="true"

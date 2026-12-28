@@ -3,6 +3,7 @@
 from .decorators import access_denied_response, feature_required, master_admin_required
 from .mixins import FeatureRequiredMixin
 from .registry import (
+    ACTION_BADGE_META,
     ALL_FEATURE_KEYS,
     ALL_FEATURE_KEY_SET,
     FEATURE_GROUP_BY_KEY,
@@ -11,8 +12,13 @@ from .registry import (
     FEATURE_LABELS,
     INSTITUTE_PANEL_FEATURE_KEYS,
     LEGACY_ACCOUNTANT_FEATURES,
+    LEGACY_BUNDLE_KEYS,
     LEGACY_TEACHER_FEATURES,
     STARTER_ROLE_DEFINITIONS,
+    TEACHER_PORTAL_OPTIONAL_FEATURES,
+    build_matrix_module_groups,
+    expand_for_matrix_selection,
+    expand_implied_features,
     normalize_feature_list,
 )
 from .resolvers import (
@@ -23,14 +29,17 @@ from .resolvers import (
     get_user_access_profile,
     get_user_profile,
     user_active_feature_set,
+    user_effective_feature_set,
     user_has_features,
     user_has_institute_panel_access,
+    user_has_teacher_app_access,
     user_is_full_admin,
     user_is_teaching_faculty,
     user_role_display,
 )
 
 __all__ = [
+    "ACTION_BADGE_META",
     "ALL_FEATURE_KEYS",
     "ALL_FEATURE_KEY_SET",
     "FEATURE_GROUP_BY_KEY",
@@ -40,10 +49,15 @@ __all__ = [
     "FeatureRequiredMixin",
     "INSTITUTE_PANEL_FEATURE_KEYS",
     "LEGACY_ACCOUNTANT_FEATURES",
+    "LEGACY_BUNDLE_KEYS",
     "LEGACY_TEACHER_FEATURES",
     "STARTER_ROLE_DEFINITIONS",
+    "TEACHER_PORTAL_OPTIONAL_FEATURES",
     "access_denied_response",
+    "build_matrix_module_groups",
     "describe_required_features",
+    "expand_for_matrix_selection",
+    "expand_implied_features",
     "feature_required",
     "get_teaching_faculty_profiles",
     "get_teaching_faculty_user_ids",
@@ -53,8 +67,10 @@ __all__ = [
     "master_admin_required",
     "normalize_feature_list",
     "user_active_feature_set",
+    "user_effective_feature_set",
     "user_has_features",
     "user_has_institute_panel_access",
+    "user_has_teacher_app_access",
     "user_is_full_admin",
     "user_is_teaching_faculty",
     "user_role_display",

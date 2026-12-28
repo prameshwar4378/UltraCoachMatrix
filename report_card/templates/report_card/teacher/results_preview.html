@@ -89,7 +89,8 @@
                                     <li>{{ warning }}</li>
                                 {% endfor %}
                             </ul>
-                            {% if "No active grade rules are configured. Results can generate, but grade fields may remain blank." in warning_messages and request.user|has_feature:"exams.setup" %}
+                            {% has_any_feature request.user "exams.report_card_setup" "exams.setup" as can_rc_setup %}
+                            {% if "No active grade rules are configured. Results can generate, but grade fields may remain blank." in warning_messages and can_rc_setup %}
                                 <a class="btn btn-sm btn-outline-primary rc-btn mt-2" href="{% url 'report_card_admin:grade_rule_list' %}">
                                     <i class="bi bi-award me-1"></i> Create Default Grade Rules
                                 </a>

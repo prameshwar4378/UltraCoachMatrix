@@ -1,4 +1,5 @@
 {% extends base_template %}
+{% load rbac_tags %}
 
 {% block title %}Class Tests{% endblock title %}
 
@@ -348,21 +349,40 @@
     </nav>
   </div>
 
+  {% has_any_feature request.user "exams.class_test_export" "exams.setup" "exams.marks_entry" as can_export_class_tests %}
+  {% has_any_feature request.user "exams.class_test_create" "exams.setup" as can_create_class_test_teacher %}
+  {% has_any_feature request.user "exams.class_test_create" "exams.setup" "exams.marks_entry" as can_create_class_test_admin %}
+  {% has_any_feature request.user "exams.class_test_marks" "exams.class_test_update" "exams.marks_entry" "exams.setup" as can_enter_class_test_marks %}
+  {% has_any_feature request.user "exams.class_test_edit" "exams.class_test_update" "exams.setup" as can_edit_class_test_teacher %}
+  {% has_any_feature request.user "exams.class_test_edit" "exams.class_test_update" "exams.setup" "exams.marks_entry" as can_edit_class_test_admin %}
+  {% has_any_feature request.user "exams.class_test_delete" "exams.setup" as can_delete_class_test_teacher %}
+  {% has_any_feature request.user "exams.class_test_delete" "exams.setup" "exams.marks_entry" as can_delete_class_test_admin %}
+
   <div class="ct-toolbar d-flex flex-wrap justify-content-between align-items-center gap-3">
     <div>
       <h2>Class Test Dashboard</h2>
       <p>Manage class &amp; division tests, out-of marks, and student scores separately from exams. Session: <strong>{{ selected_academic_year.name|default:"-" }}</strong></p>
     </div>
     <div class="ct-toolbar-actions">
+      {% if can_export_class_tests %}
       <a href="?export=pdf&course={{ course_filter|urlencode }}&batch={{ batch_filter|urlencode }}&subject={{ subject_filter|urlencode }}&teacher={{ teacher_filter|urlencode }}&status={{ status_filter|urlencode }}&search={{ search_query|urlencode }}" class="ct-toolbar-btn ct-toolbar-btn-glass ct-toolbar-btn-pdf">
         <i class="bi bi-file-earmark-pdf"></i><span>Export PDF (A4)</span>
       </a>
       <a href="?export=excel&course={{ course_filter|urlencode }}&batch={{ batch_filter|urlencode }}&subject={{ subject_filter|urlencode }}&teacher={{ teacher_filter|urlencode }}&status={{ status_filter|urlencode }}&search={{ search_query|urlencode }}" class="ct-toolbar-btn ct-toolbar-btn-glass ct-toolbar-btn-excel">
         <i class="bi bi-file-earmark-excel"></i><span>Export Excel</span>
       </a>
-      <a href="{% url create_url_name %}" class="ct-toolbar-btn ct-toolbar-btn-primary">
-        <i class="bi bi-plus-circle-fill"></i><span>New Class Test</span>
-      </a>
+      {% endif %}
+      {% if portal == "institute_admin" %}
+        {% if can_create_class_test_admin %}
+        <a href="{% url create_url_name %}" class="ct-toolbar-btn ct-toolbar-btn-primary">
+          <i class="bi bi-plus-circle-fill"></i><span>New Class Test</span>
+        </a>
+        {% endif %}
+      {% elif can_create_class_test_teacher %}
+        <a href="{% url create_url_name %}" class="ct-toolbar-btn ct-toolbar-btn-primary">
+          <i class="bi bi-plus-circle-fill"></i><span>New Class Test</span>
+        </a>
+      {% endif %}
     </div>
   </div>
 
@@ -503,9 +523,12 @@
               </td>
               <td class="text-end ct-actions-cell">
                 <div class="ct-row-actions">
+                  {% if can_enter_class_test_marks %}
                   <a href="{% url marks_url_name test.pk %}" class="ct-btn-marks">
                     <i class="bi bi-pencil-square"></i><span>Enter Marks</span>
                   </a>
+                  {% endif %}
+                  {% if can_export_class_tests %}
                   <span class="ct-action-divider" aria-hidden="true"></span>
                   <a href="{% url export_url_name test.pk %}?format=pdf" class="ct-action-icon ct-action-pdf" title="Export PDF (A4 Landscape)" aria-label="Export PDF (A4 Landscape)">
                     <i class="bi bi-file-earmark-pdf"></i>
@@ -513,16 +536,49 @@
                   <a href="{% url export_url_name test.pk %}?format=excel" class="ct-action-icon ct-action-excel" title="Export Excel (A4 Landscape)" aria-label="Export Excel (A4 Landscape)">
                     <i class="bi bi-file-earmark-excel"></i>
                   </a>
-                  <span class="ct-action-divider" aria-hidden="true"></span>
-                  <a href="{% url update_url_name test.pk %}" class="ct-action-icon ct-action-edit" title="Edit Test" aria-label="Edit Test">
-                    <i class="bi bi-pencil"></i>
-                  </a>
-                  <form method="post" action="{% url delete_url_name test.pk %}" class="ct-inline-form" onsubmit="return confirm('Delete class test {{ test.title|escapejs }} and all its entered marks?');">
-                    {% csrf_token %}
-                    <button type="submit" class="ct-action-icon ct-action-delete" title="Delete Test" aria-label="Delete Test">
-                      <i class="bi bi-trash"></i>
-                    </button>
-                  </form>
+                  {% endif %}
+                  {% if portal == "institute_admin" %}
+                    {% if can_edit_class_test_admin or can_delete_class_test_admin %}
+                    <span class="ct-action-divider" aria-hidden="true"></span>
+                    {% endif %}
+                    {% if can_edit_class_test_admin %}
+                    <a href="{% url update_url_name test.pk %}" class="ct-action-icon ct-action-edit" title="Edit Test" aria-label="Edit Test">
+                      <i class="bi bi-pencil"></i>
+                    </a>
+                    {% endif %}
+                    {% if can_delete_class_test_admin %}
+                    <form method="post" action="{% url delete_url_name test.pk %}" class="ct-inline-form" onsubmit="return confirm('Delete class test {{ test.title|escapejs }} and all its entered marks?');">
+                      {% csrf_token %}
+                      <button type="submit" class="ct-action-icon ct-action-delete" title="Delete Test" aria-label="Delete Test">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </form>
+                    {% endif %}
+                  {% else %}
+                    {% if can_edit_class_test_teacher or can_delete_class_test_teacher %}
+                    <span class="ct-action-divider" aria-hidden="true"></span>
+                    {% endif %}
+                    {% if can_edit_class_test_teacher %}
+                    <a href="{% url update_url_name test.pk %}" class="ct-action-icon ct-action-edit" title="Edit Test" aria-label="Edit Test">
+                      <i class="bi bi-pencil"></i>
+                    </a>
+                    {% endif %}
+                    {% if can_delete_class_test_teacher %}
+                    <form method="post" action="{% url delete_url_name test.pk %}" class="ct-inline-form" onsubmit="return confirm('Delete class test {{ test.title|escapejs }} and all its entered marks?');">
+                      {% csrf_token %}
+                      <button type="submit" class="ct-action-icon ct-action-delete" title="Delete Test" aria-label="Delete Test">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </form>
+                    {% endif %}
+                  {% endif %}
+                  {% if portal == "institute_admin" %}
+                    {% if not can_enter_class_test_marks and not can_export_class_tests and not can_edit_class_test_admin and not can_delete_class_test_admin %}
+                    <span class="badge bg-light text-muted border">View Only</span>
+                    {% endif %}
+                  {% elif not can_enter_class_test_marks and not can_export_class_tests and not can_edit_class_test_teacher and not can_delete_class_test_teacher %}
+                    <span class="badge bg-light text-muted border">View Only</span>
+                  {% endif %}
                 </div>
               </td>
             </tr>
@@ -532,11 +588,19 @@
               <td colspan="8" class="text-center py-5 text-muted">
                 <i class="bi bi-clipboard2-x fs-2 d-block mb-2"></i>
                 No class tests found for the selected filters.
+                {% if portal == "institute_admin" and can_create_class_test_admin %}
                 <div class="mt-3">
                   <a href="{% url create_url_name %}" class="ct-btn-marks">
                     <i class="bi bi-plus-circle"></i><span>Create First Class Test</span>
                   </a>
                 </div>
+                {% elif portal != "institute_admin" and can_create_class_test_teacher %}
+                <div class="mt-3">
+                  <a href="{% url create_url_name %}" class="ct-btn-marks">
+                    <i class="bi bi-plus-circle"></i><span>Create First Class Test</span>
+                  </a>
+                </div>
+                {% endif %}
               </td>
             </tr>
           {% endfor %}

@@ -571,7 +571,7 @@ def _merge_posted_matrix_rows(initial_rows, raw_json):
     return merged
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_assessment_bulk_setup(request, assessment_id):
     """Unified one-screen matrix editor for subjects, marks columns, custom weightage, and teachers."""
     assessment = _get_admin_assessment(request, assessment_id)
@@ -734,7 +734,7 @@ def admin_assessment_bulk_setup(request, assessment_id):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def admin_assessment_apply_blueprint(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -800,7 +800,7 @@ def admin_assessment_apply_blueprint(request, assessment_id):
     return redirect(next_url)
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def admin_assessment_save_blueprint(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -838,15 +838,15 @@ def admin_assessment_save_blueprint(request, assessment_id):
     return redirect(next_url)
 
 
-@feature_required("exams.setup", "exams.publish")
+@feature_required("exams.report_card_setup", "exams.report_card_publish", "exams.setup", "exams.publish")
 @require_POST
 def admin_assessment_group_action(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     action = (request.POST.get("action") or "").strip()
-    if action in {"generate_all", "publish_all"} and not user_has_features(request.user, ("exams.publish",)):
-        return access_denied_response(request, ("exams.publish",))
-    if action in {"apply_default_grades", "open_single", "open_all"} and not user_has_features(request.user, ("exams.setup",)):
-        return access_denied_response(request, ("exams.setup",))
+    if action in {"generate_all", "publish_all"} and not user_has_features(request.user, ("exams.report_card_publish", "exams.publish")):
+        return access_denied_response(request, ("exams.report_card_publish", "exams.publish"))
+    if action in {"apply_default_grades", "open_single", "open_all"} and not user_has_features(request.user, ("exams.report_card_setup", "exams.setup")):
+        return access_denied_response(request, ("exams.report_card_setup", "exams.setup"))
     siblings = [item for item in sibling_assessments_queryset(assessment) if admin_can_manage_assessment(request.user, item)]
     next_url = request.POST.get("next") or reverse("report_card_admin:assessment_classes", args=[assessment.pk])
 
@@ -926,7 +926,7 @@ def admin_assessment_group_action(request, assessment_id):
     return redirect(next_url)
 
 
-@feature_required("exams.publish")
+@feature_required("exams.report_card_publish", "exams.publish")
 def admin_results_bulk_pdf_download(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     results = list(get_generated_results(assessment).order_by("rank", "student_name_snapshot"))
@@ -937,7 +937,7 @@ def admin_results_bulk_pdf_download(request, assessment_id):
     return assessment_results_bulk_pdf_response(assessment, results, download=download)
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_blueprint_list(request):
     institute = _admin_institute(request)
     academic_year = get_admin_academic_year_for_request(request)
@@ -1063,7 +1063,7 @@ def _render_blueprint_form(request, form, *, blueprint=None, page_title="Create 
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_blueprint_create(request):
     institute = _admin_institute(request)
     academic_year = get_admin_academic_year_for_request(request)
@@ -1092,7 +1092,7 @@ def admin_blueprint_create(request):
     return _render_blueprint_form(request, form, page_title="Create Class Subject Blueprint")
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_blueprint_update(request, blueprint_id):
     institute = _admin_institute(request)
     blueprint = get_object_or_404(ReportCardClassBlueprint, pk=blueprint_id, institute=institute)
@@ -1132,7 +1132,7 @@ def admin_blueprint_update(request, blueprint_id):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def admin_blueprint_delete(request, blueprint_id):
     institute = _admin_institute(request)
@@ -1143,7 +1143,7 @@ def admin_blueprint_delete(request, blueprint_id):
     return redirect("report_card_admin:blueprint_list")
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def admin_quick_add_subject(request):
     """Create or reactivate an active-session Subject inline from Blueprint Builder or Bulk Setup."""
@@ -1196,7 +1196,7 @@ def admin_quick_add_subject(request):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def allocation_copy(request):
     """Copy teacher-subject allocations cleanly from one division to sibling division(s)."""
     institute = _admin_institute(request)

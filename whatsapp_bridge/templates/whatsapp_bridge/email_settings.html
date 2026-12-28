@@ -1,0 +1,598 @@
+{% extends "institute_admin/base.html" %}
+{% block title %}Email (SMTP) Configuration - UltraCoachMatrix{% endblock title %}
+
+{% block content %}
+<main id="main" class="main em-main">
+  <div class="em-shell">
+    <style>
+      .em-main { padding: 18px 22px 44px; }
+      .em-shell {
+        --em-primary: #2563eb;
+        --em-primary-dark: #1d4ed8;
+        --em-soft: #eff6ff;
+        --em-border: #bfdbfe;
+        --em-ink: #0f172a;
+        --em-ink-2: #334155;
+        --em-muted: #64748b;
+        --em-line: #e2e8f0;
+        --em-line-soft: #f1f5f9;
+        --em-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 28px rgba(15, 23, 42, .045);
+        width: 100%;
+        max-width: 1380px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        color: var(--em-ink);
+        min-width: 0;
+      }
+      .em-shell, .em-shell * { box-sizing: border-box; }
+      .em-hero {
+        border-radius: 20px; padding: 22px 26px; color: #fff;
+        background:
+          radial-gradient(ellipse 55% 110% at 95% 0%, rgba(56, 189, 248, .35), transparent 60%),
+          linear-gradient(135deg, #1e3a8a 0%, #2563eb 58%, #0284c7 100%);
+        box-shadow: 0 14px 32px rgba(30, 58, 138, .22);
+        display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      }
+      .em-hero-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+      .em-hero-ico {
+        width: 48px; height: 48px; border-radius: 14px;
+        background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .28);
+        display: grid; place-items: center; font-size: 1.45rem; flex: 0 0 auto;
+      }
+      .em-hero h1 { margin: 0; font-size: clamp(1.2rem, 2vw, 1.58rem); font-weight: 800; letter-spacing: -.025em; color: #fff; }
+      .em-hero p { margin: 3px 0 0; font-size: .82rem; color: rgba(239, 246, 255, .88); }
+      .em-status-pill {
+        display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px;
+        border-radius: 999px; font-size: .74rem; font-weight: 800; white-space: nowrap;
+        background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .32); color: #fff;
+      }
+      .em-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .95fr); gap: 18px; align-items: stretch; }
+      .em-stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; width: 100%; }
+      .em-card {
+        background: #fff; border: 1px solid var(--em-line); border-radius: 18px; padding: 20px 22px;
+        box-shadow: var(--em-shadow); display: flex; flex-direction: column; gap: 16px;
+        min-width: 0; width: 100%; height: auto;
+      }
+      .em-card-head {
+        display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+        padding-bottom: 14px; border-bottom: 1px solid var(--em-line-soft);
+      }
+      .em-head-group { display: flex; align-items: center; gap: 11px; min-width: 0; }
+      .em-head-ico {
+        width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+        font-size: 1.05rem; flex: 0 0 auto; background: var(--em-soft); color: var(--em-primary-dark);
+      }
+      .em-head-ico.is-slate { background: #f1f5f9; color: #475569; }
+      .em-title { margin: 0; font-size: .98rem; font-weight: 800; color: var(--em-ink); }
+      .em-sub { margin: 2px 0 0; font-size: .76rem; color: var(--em-muted); }
+      .em-enable-box {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px;
+        padding: 14px 16px; border-radius: 14px; background: #f8fafc; border: 1px solid var(--em-line);
+      }
+      .em-enable-box.is-on { background: var(--em-soft); border-color: var(--em-border); }
+      .em-toggle-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 13px 15px; border-radius: 12px; background: #f8fafc; border: 1px solid var(--em-line-soft);
+      }
+      .em-shell .form-control, .em-shell .form-select {
+        border-radius: 10px; border-color: #cbd5e1; font-size: .84rem; min-height: 40px;
+      }
+      .em-shell .form-control:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .13); }
+      .em-shell .form-switch .form-check-input { width: 2.7rem; height: 1.4rem; cursor: pointer; }
+      .em-shell .form-check-input:checked { background-color: #2563eb; border-color: #2563eb; }
+      .em-label { font-size: .78rem; font-weight: 700; color: var(--em-ink-2); margin-bottom: 6px; display: block; }
+      .em-help { font-size: .71rem; color: var(--em-muted); margin-top: 4px; display: block; }
+      .em-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+        height: 38px; padding: 0 16px; border-radius: 10px; font-size: .81rem; font-weight: 700;
+        border: 1px solid transparent; cursor: pointer; white-space: nowrap;
+        background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff;
+        box-shadow: 0 6px 16px rgba(37, 99, 235, .24);
+      }
+      .em-btn:hover { color: #fff; box-shadow: 0 8px 20px rgba(37, 99, 235, .32); }
+      .em-btn.is-soft {
+        background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; box-shadow: none;
+      }
+      .em-btn.is-soft:hover { background: #dbeafe; }
+      .em-test-panel {
+        margin-top: auto; padding: 15px 16px; border-radius: 14px;
+        background: #f8fafc; border: 1px solid var(--em-line); display: grid; gap: 10px;
+      }
+      .em-foot {
+        margin-top: auto; padding-top: 14px; border-top: 1px solid var(--em-line-soft);
+        display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      }
+      .em-tabs {
+        display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+        background: #fff; padding: 6px; border-radius: 14px; border: 1px solid var(--em-line);
+        box-shadow: 0 4px 12px rgba(15, 23, 42, .03); width: fit-content; max-width: 100%;
+      }
+      .em-tab-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+        padding: 8px 15px; border-radius: 10px; border: 0; background: transparent;
+        font-size: .81rem; font-weight: 700; color: var(--em-ink-2);
+        cursor: pointer; transition: background .15s ease, color .15s ease; white-space: nowrap;
+      }
+      .em-tab-btn:hover { background: var(--em-soft); color: var(--em-primary-dark); }
+      .em-tab-btn.is-active {
+        background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff;
+        box-shadow: 0 6px 14px rgba(37, 99, 235, .24);
+      }
+      .em-help-grid {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;
+        align-items: stretch; width: 100%; min-width: 0;
+      }
+      .em-tips-grid {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
+        align-items: stretch; width: 100%; min-width: 0;
+      }
+      .em-table-wrap {
+        width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+        border: 1px solid var(--em-line-soft); border-radius: 12px;
+      }
+      .em-table-wrap table { margin-bottom: 0; min-width: 540px; }
+      .em-table-wrap.is-compact table { min-width: 440px; }
+      .em-table-wrap thead th {
+        font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em;
+        color: var(--em-muted); padding: 10px 12px; border-bottom-color: var(--em-line);
+      }
+      .em-table-wrap tbody td {
+        padding: 10px 12px; font-size: .81rem; color: var(--em-ink-2); vertical-align: top;
+        border-color: var(--em-line-soft);
+      }
+      .em-table-wrap tbody tr:last-child td { border-bottom: 0; }
+      .em-step { display: flex; align-items: flex-start; gap: 11px; line-height: 1.48; color: var(--em-ink-2); }
+      .em-step-num {
+        width: 26px; height: 26px; border-radius: 999px; flex: 0 0 auto;
+        display: grid; place-items: center; font-size: .76rem; font-weight: 800;
+        background: var(--em-soft); color: var(--em-primary-dark); border: 1px solid var(--em-border);
+      }
+      .em-tip {
+        padding: 14px 16px; border-radius: 13px; background: #f8fafc;
+        border: 1px solid var(--em-line); border-left: 3px solid var(--em-primary);
+        font-size: .81rem; color: var(--em-ink-2); line-height: 1.5;
+        min-width: 0; overflow-wrap: anywhere;
+      }
+      .em-tip.is-warn { background: #fffbeb; border-color: #fde68a; border-left: 3px solid #d97706; }
+      .em-tip strong { color: var(--em-ink); display: block; margin-bottom: 4px; font-size: .83rem; }
+      .em-tip-inline { margin-top: 2px; background: var(--em-soft); border-color: var(--em-border); border-left: 3px solid #0284c7; }
+      .em-tip-inline strong { display: inline; margin-bottom: 0; }
+      .em-code {
+        display: inline-block; padding: 1px 6px; border-radius: 6px;
+        background: #f1f5f9; border: 1px solid #e2e8f0; color: #0f172a;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: .76rem; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; word-break: break-word;
+      }
+      @media (max-width: 1040px) {
+        .em-grid, .em-help-grid { grid-template-columns: minmax(0, 1fr); }
+      }
+      @media (max-width: 767.98px) {
+        .em-main { padding: 14px 12px 36px; }
+        .em-hero { padding: 18px; border-radius: 16px; }
+        .em-card { padding: 16px; border-radius: 15px; }
+        .em-tips-grid { grid-template-columns: minmax(0, 1fr); }
+        .em-tabs { width: 100%; }
+        .em-tab-btn { flex: 1 1 0; padding: 8px 10px; font-size: .79rem; }
+      }
+      @media (max-width: 575.98px) {
+        .em-hero-left { align-items: flex-start; }
+        .em-hero-ico { width: 42px; height: 42px; font-size: 1.25rem; }
+        .em-btn { width: 100%; }
+        .em-foot { flex-direction: column; align-items: stretch; }
+        .em-test-panel .d-flex { flex-direction: column; }
+      }
+    </style>
+
+    <div class="em-hero">
+      <div class="em-hero-left">
+        <div class="em-hero-ico"><i class="bi bi-envelope-at"></i></div>
+        <div>
+          <h1>Email (SMTP) Configuration</h1>
+          <p>Customize your school sender email, SMTP server, and automated email preferences.</p>
+        </div>
+      </div>
+      <span class="em-status-pill">
+        <i class="bi {% if config.is_enabled %}bi-check-circle-fill{% else %}bi-pause-circle{% endif %}"></i>
+        {% if config.is_enabled %}Custom SMTP Active{% else %}Using Default Mailer{% endif %}
+      </span>
+    </div>
+
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-4 mb-0" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    <div class="em-tabs" role="tablist" aria-label="Email configuration tabs">
+      <button type="button" class="em-tab-btn is-active" data-em-tab="config" role="tab" aria-selected="true">
+        <i class="bi bi-sliders"></i> Configuration
+      </button>
+      <button type="button" class="em-tab-btn" data-em-tab="help" role="tab" aria-selected="false">
+        <i class="bi bi-question-circle"></i> Setup Help
+      </button>
+    </div>
+
+    <div id="emTabConfig">
+    <form method="post" class="em-grid" novalidate>
+      {% csrf_token %}
+      <!-- Left: SMTP Credentials & Sender Identity -->
+      <div class="em-card">
+        <div class="em-card-head">
+          <div class="em-head-group">
+            <span class="em-head-ico"><i class="bi bi-hdd-network"></i></span>
+            <div>
+              <h2 class="em-title">Sender &amp; SMTP Server</h2>
+              <p class="em-sub">Leave disabled to continue using the default system email sender.</p>
+            </div>
+          </div>
+        </div>
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger py-2 px-3 small rounded-3 mb-0">{{ form.non_field_errors|join:", " }}</div>
+        {% endif %}
+
+        <div class="em-enable-box {% if config.is_enabled %}is-on{% endif %}" id="emEnableBox">
+          <div>
+            <label class="fw-bold small d-block mb-0" for="{{ form.is_enabled.id_for_label }}">{{ form.is_enabled.label }}</label>
+            <small class="text-muted">Use your school's own SMTP email for outgoing messages.</small>
+          </div>
+          <div class="form-check form-switch m-0">{{ form.is_enabled }}</div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="em-label" for="{{ form.sender_name.id_for_label }}">{{ form.sender_name.label }}</label>
+            {{ form.sender_name }}{{ form.sender_name.errors }}
+          </div>
+          <div class="col-md-6">
+            <label class="em-label" for="{{ form.from_email.id_for_label }}">{{ form.from_email.label }}</label>
+            {{ form.from_email }}{{ form.from_email.errors }}
+          </div>
+          <div class="col-md-12">
+            <label class="em-label" for="{{ form.reply_to_email.id_for_label }}">{{ form.reply_to_email.label }}</label>
+            {{ form.reply_to_email }}{{ form.reply_to_email.errors }}
+          </div>
+          <div class="col-md-8">
+            <label class="em-label" for="{{ form.smtp_host.id_for_label }}">{{ form.smtp_host.label }}</label>
+            {{ form.smtp_host }}{{ form.smtp_host.errors }}
+          </div>
+          <div class="col-md-4">
+            <label class="em-label" for="{{ form.smtp_port.id_for_label }}">{{ form.smtp_port.label }}</label>
+            {{ form.smtp_port }}{{ form.smtp_port.errors }}
+          </div>
+          <div class="col-md-6">
+            <label class="em-label" for="{{ form.smtp_username.id_for_label }}">{{ form.smtp_username.label }}</label>
+            {{ form.smtp_username }}{{ form.smtp_username.errors }}
+          </div>
+          <div class="col-md-6">
+            <label class="em-label" for="{{ form.smtp_password.id_for_label }}">{{ form.smtp_password.label }}</label>
+            {{ form.smtp_password }}{{ form.smtp_password.errors }}
+            <span class="em-help">
+              {% if has_saved_password %}
+                <span class="text-success fw-semibold"><i class="bi bi-shield-check"></i> Password saved.</span> Leave blank to keep it.
+              {% else %}
+                Use an App Password for Gmail / Workspace accounts.
+              {% endif %}
+            </span>
+          </div>
+          <div class="col-md-6">
+            <div class="em-toggle-row">
+              <label class="small fw-semibold mb-0" for="{{ form.use_tls.id_for_label }}">{{ form.use_tls.label }}</label>
+              <div class="form-check form-switch m-0">{{ form.use_tls }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="em-toggle-row">
+              <label class="small fw-semibold mb-0" for="{{ form.use_ssl.id_for_label }}">{{ form.use_ssl.label }}</label>
+              <div class="form-check form-switch m-0">{{ form.use_ssl }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="em-foot">
+          <span class="small text-muted">
+            {% if config.updated_at %}Last updated {{ config.updated_at|date:"d M Y, H:i" }}{% endif %}
+          </span>
+          {% if can_manage %}
+            <button type="submit" class="em-btn"><i class="bi bi-check2-circle"></i> Save Email Settings</button>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Right: Notification Triggers & Test Email -->
+      <div class="em-card">
+        <div class="em-card-head">
+          <div class="em-head-group">
+            <span class="em-head-ico is-slate"><i class="bi bi-toggles"></i></span>
+            <div>
+              <h2 class="em-title">Email Alerts &amp; Verification</h2>
+              <p class="em-sub">Choose which automated emails use this sender.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-grid gap-3">
+          <div class="em-toggle-row">
+            <div>
+              <label class="fw-bold small d-block mb-0" for="{{ form.send_student_welcome.id_for_label }}">{{ form.send_student_welcome.label }}</label>
+              <small class="text-muted">Sent when a new student admission is saved.</small>
+            </div>
+            <div class="form-check form-switch m-0">{{ form.send_student_welcome }}</div>
+          </div>
+
+          <div class="em-toggle-row">
+            <div>
+              <label class="fw-bold small d-block mb-0" for="{{ form.send_payment_receipt.id_for_label }}">{{ form.send_payment_receipt.label }}</label>
+              <small class="text-muted">Sent when a fee payment receipt is recorded.</small>
+            </div>
+            <div class="form-check form-switch m-0">{{ form.send_payment_receipt }}</div>
+          </div>
+        </div>
+
+        {% if config.last_test_status %}
+          <div class="alert {% if config.last_test_status == 'SUCCESS' %}alert-success{% else %}alert-danger{% endif %} rounded-3 py-2 px-3 small mb-0">
+            <strong>Last Test: {{ config.last_test_status }}</strong>
+            {% if config.last_tested_at %} · {{ config.last_tested_at|date:"d M Y, H:i" }}{% endif %}
+            {% if config.last_test_error %}<div class="mt-1">{{ config.last_test_error }}</div>{% endif %}
+          </div>
+        {% endif %}
+
+        {% if can_manage %}
+        <div class="em-test-panel">
+          <div class="fw-bold small"><i class="bi bi-send-check text-primary me-1"></i>Send Test Email</div>
+          <span class="em-help mt-0">Save your SMTP settings first, then send a test email to verify delivery.</span>
+          <div class="d-flex gap-2 flex-wrap">
+            <input type="email" form="emTestForm" name="test_email" class="form-control" style="flex:1 1 200px;" placeholder="Enter test email address" required>
+            <button type="submit" form="emTestForm" class="em-btn is-soft"><i class="bi bi-send"></i> Send Test</button>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if can_manage %}
+    <form id="emTestForm" method="post" action="{% url 'whatsapp_bridge:email_test_send' %}" class="d-none">
+      {% csrf_token %}
+    </form>
+    {% endif %}
+    </div>
+
+    <!-- Setup Help Tab -->
+    <div id="emTabHelp" class="d-none">
+      <div class="em-stack">
+        <div class="em-card">
+          <div class="em-card-head">
+            <div class="em-head-group">
+              <span class="em-head-ico"><i class="bi bi-list-check"></i></span>
+              <div>
+                <h2 class="em-title">Field-by-Field Information Guide</h2>
+                <p class="em-sub">What to enter in each box on the Configuration tab.</p>
+              </div>
+            </div>
+          </div>
+          <div class="em-table-wrap">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th style="width:22%;">Field</th>
+                  <th style="width:48%;">What to Enter</th>
+                  <th style="width:30%;">Example</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="fw-bold">Enable Custom Email</td>
+                  <td>Turn <strong>ON</strong> to send emails through your school account. Keep <strong>OFF</strong> to use the default system sender.</td>
+                  <td><span class="em-code">ON</span></td>
+                </tr>
+                <tr>
+                  <td class="fw-bold">Sender Name</td>
+                  <td>Display name parents see in their inbox before your email address.</td>
+                  <td><span class="em-code">Bright Future Academy</span></td>
+                </tr>
+                <tr>
+                  <td class="fw-bold">From Email</td>
+                  <td>The email address that sends messages. For Gmail, it should match your SMTP Username.</td>
+                  <td><span class="em-code">office@yourschool.com</span></td>
+                </tr>
+                <tr>
+                  <td class="fw-bold">Reply-To Email</td>
+                  <td>Optional email where parent replies should go (useful if From Email is a noreply address).</td>
+                  <td><span class="em-code">principal@yourschool.com</span></td>
+                </tr>
+                <tr>
+                  <td class="fw-bold">SMTP Host</td>
+                  <td>Outgoing mail server address from your email provider.</td>
+                  <td><span class="em-code">smtp.gmail.com</span></td>
+                </tr>
+                <tr>
+                  <td class="fw-bold">SMTP Port</td>
+                  <td>Port number for encrypted sending. Use <strong>587</strong> with TLS or <strong>465</strong> with SSL.</td>
+                  <td><span class="em-code">587</span> or <span class="em-code">465</span></td>
+                </tr>
+                <tr>
+                  <td class="fw-bold">SMTP Username</td>
+                  <td>Full login email address for your mailbox account.</td>
+                  <td><span class="em-code">office@yourschool.com</span></td>
+                </tr>
+                <tr>
+                  <td class="fw-bold">SMTP / App Password</td>
+                  <td>Your provider's SMTP password or <strong>16-character App Password</strong> (not your regular Gmail login password). Leave blank when updating other fields to keep the saved password.</td>
+                  <td><span class="em-code">abcd efgh ijkl mnop</span> (no spaces)</td>
+                </tr>
+                <tr>
+                  <td class="fw-bold">Use TLS / Use SSL</td>
+                  <td>Enable <strong>only one</strong>: TLS for port <strong>587</strong>, or SSL for port <strong>465</strong>. Never turn both ON together.</td>
+                  <td>TLS ON + Port <span class="em-code">587</span></td>
+                </tr>
+                <tr>
+                  <td class="fw-bold">Student Admission / Fee Receipt Toggles</td>
+                  <td>Control which automated emails are sent using this custom email configuration.</td>
+                  <td><span class="em-code">ON</span> for active alerts</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="em-help-grid">
+          <div class="em-card">
+            <div class="em-card-head">
+              <div class="em-head-group">
+                <span class="em-head-ico"><i class="bi bi-server"></i></span>
+                <div>
+                  <h2 class="em-title">Popular Email Provider Settings</h2>
+                  <p class="em-sub">Copy the matching host, port, and security option.</p>
+                </div>
+              </div>
+            </div>
+            <div class="em-table-wrap is-compact">
+              <table class="table table-sm align-middle mb-0 small">
+                <thead class="table-light">
+                  <tr>
+                    <th>Provider</th>
+                    <th>SMTP Host</th>
+                    <th>Port</th>
+                    <th>Security</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="fw-bold">Gmail / Google Workspace</td>
+                    <td><span class="em-code">smtp.gmail.com</span></td>
+                    <td><span class="em-code">587</span> / <span class="em-code">465</span></td>
+                    <td>TLS (587) or SSL (465)</td>
+                  </tr>
+                  <tr>
+                    <td class="fw-bold">Zoho Mail</td>
+                    <td><span class="em-code">smtp.zoho.in</span> (or <span class="em-code">.com</span>)</td>
+                    <td><span class="em-code">587</span> / <span class="em-code">465</span></td>
+                    <td>TLS (587) or SSL (465)</td>
+                  </tr>
+                  <tr>
+                    <td class="fw-bold">Outlook / Microsoft 365</td>
+                    <td><span class="em-code">smtp.office365.com</span></td>
+                    <td><span class="em-code">587</span></td>
+                    <td>TLS</td>
+                  </tr>
+                  <tr>
+                    <td class="fw-bold">Hostinger Email</td>
+                    <td><span class="em-code">smtp.hostinger.com</span></td>
+                    <td><span class="em-code">465</span> / <span class="em-code">587</span></td>
+                    <td>SSL (465) or TLS (587)</td>
+                  </tr>
+                  <tr>
+                    <td class="fw-bold">cPanel / Custom Domain</td>
+                    <td><span class="em-code">mail.yourdomain.com</span></td>
+                    <td><span class="em-code">465</span> / <span class="em-code">587</span></td>
+                    <td>SSL (465) or TLS (587)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="em-tip em-tip-inline">
+              <strong>Always save before testing:</strong> Click <strong>Save Email Settings</strong> first, then enter your own email in <strong>Send Test Email</strong> to verify delivery.
+            </div>
+          </div>
+
+          <div class="em-card">
+            <div class="em-card-head">
+              <div class="em-head-group">
+                <span class="em-head-ico is-slate"><i class="bi bi-google"></i></span>
+                <div>
+                  <h2 class="em-title">Gmail Setup Steps (App Password)</h2>
+                  <p class="em-sub">Google blocks regular account passwords for SMTP.</p>
+                </div>
+              </div>
+            </div>
+            <div class="d-grid gap-3 small">
+              <div class="em-step">
+                <span class="em-step-num">1</span>
+                <div>Open your Google Account and go to <strong>Security</strong>.</div>
+              </div>
+              <div class="em-step">
+                <span class="em-step-num">2</span>
+                <div>Turn on <strong>2-Step Verification</strong> (required to create an App Password).</div>
+              </div>
+              <div class="em-step">
+                <span class="em-step-num">3</span>
+                <div>Search for <strong>App passwords</strong>, create one named <span class="em-code">School Portal</span>, and copy the generated 16-character password.</div>
+              </div>
+              <div class="em-step">
+                <span class="em-step-num">4</span>
+                <div>Paste it into <strong>SMTP / App Password</strong> <strong>without spaces</strong>, enter <span class="em-code">smtp.gmail.com</span>, try Port <span class="em-code">587</span> with <strong>Use TLS</strong> (or Port <span class="em-code">465</span> with <strong>Use SSL</strong>).</div>
+              </div>
+              <div class="em-step">
+                <span class="em-step-num">5</span>
+                <div>Click <strong>Save Email Settings</strong>, then click <strong>Send Test</strong> with your own email address.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="em-card">
+          <div class="em-card-head">
+            <div class="em-head-group">
+              <span class="em-head-ico is-slate"><i class="bi bi-wrench-adjustable"></i></span>
+              <div>
+                <h2 class="em-title">Common Errors &amp; Quick Fixes</h2>
+                <p class="em-sub">Solutions for the most frequent test email errors.</p>
+              </div>
+            </div>
+          </div>
+          <div class="em-tips-grid">
+            <div class="em-tip is-warn">
+              <strong>Connection unexpectedly closed</strong>
+              Switch to Port <span class="em-code">465</span> with <strong>Use SSL ON</strong> and <strong>Use TLS OFF</strong>. On some networks, port 587 is blocked or inspected by antivirus/firewall. Also verify you are using a 16-character App Password instead of your normal login password.
+            </div>
+            <div class="em-tip">
+              <strong>535 / Username and Password not accepted</strong>
+              Confirm <strong>SMTP Username</strong> is the full email address, re-generate the App Password, and paste all 16 characters with <strong>no spaces</strong>.
+            </div>
+            <div class="em-tip">
+              <strong>Enable either TLS or SSL, not both</strong>
+              Turn OFF <strong>Use SSL</strong> when using port <span class="em-code">587</span>, or turn OFF <strong>Use TLS</strong> when using port <span class="em-code">465</span>.
+            </div>
+            <div class="em-tip">
+              <strong>Timed out / cannot reach host</strong>
+              Verify the <strong>SMTP Host</strong> spelling (no <span class="em-code">https://</span> or spaces) and confirm your server or internet allows outgoing SMTP on port 465 or 587.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  const toggle = document.getElementById("{{ form.is_enabled.id_for_label }}");
+  const box = document.getElementById("emEnableBox");
+  if (toggle && box) {
+    toggle.addEventListener("change", function () {
+      box.classList.toggle("is-on", toggle.checked);
+    });
+  }
+  const tabs = Array.from(document.querySelectorAll("[data-em-tab]"));
+  const configPane = document.getElementById("emTabConfig");
+  const helpPane = document.getElementById("emTabHelp");
+  function activate(tabName) {
+    tabs.forEach(function (btn) {
+      const active = btn.dataset.emTab === tabName;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    if (configPane) configPane.classList.toggle("d-none", tabName !== "config");
+    if (helpPane) helpPane.classList.toggle("d-none", tabName !== "help");
+  }
+  tabs.forEach(function (btn) {
+    btn.addEventListener("click", function () { activate(btn.dataset.emTab); });
+  });
+})();
+</script>
+{% endblock content %}

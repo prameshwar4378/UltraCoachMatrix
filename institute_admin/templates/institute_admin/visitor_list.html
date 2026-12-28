@@ -632,14 +632,18 @@
         </div>
 
         <div class="toolbar-actions">
+            {% has_any_feature request.user "operations.front_office_export" "operations.front_office_view" "operations.front_office_manage" as can_export_visitors %}
+            {% has_any_feature request.user "operations.front_office_create" "operations.front_office_manage" as can_create_visitors %}
+            {% if can_export_visitors %}
             <button type="button"
                     class="btn btn-export"
                     data-bs-toggle="modal"
                     data-bs-target="#visitorExportModal">
                 <i class="bi bi-download"></i> Export
             </button>
+            {% endif %}
 
-            {% if request.user|has_feature:"operations.front_office_manage" %}
+            {% if can_create_visitors %}
             <a href="javascript:void(0);"
                data-url="{% url 'institute_admin:visitor_create' %}"
                data-modal-title="Add Visitor"
@@ -794,8 +798,11 @@
                                 </td>
 
                                 <td class="text-end text-nowrap">
-                                    {% if request.user|has_feature:"operations.front_office_manage" %}
+                                    {% has_any_feature request.user "operations.front_office_edit" "operations.front_office_update" "operations.front_office_manage" as can_edit_visitors %}
+                                    {% has_any_feature request.user "operations.front_office_delete" "operations.front_office_manage" as can_delete_visitors %}
+                                    {% if can_edit_visitors or can_delete_visitors %}
                                     <div class="visitor-action-wrap">
+                                        {% if can_edit_visitors %}
                                         <a href="javascript:void(0);"
                                            data-url="{% url 'institute_admin:visitor_update' visitor.pk %}"
                                            data-modal-title="Edit Visitor"
@@ -804,7 +811,9 @@
                                            title="Edit">
                                             <i class="bi bi-pencil-square"></i>
                                         </a>
+                                        {% endif %}
 
+                                        {% if can_delete_visitors %}
                                         <button
                                             type="button"
                                             class="btn btn-sm btn-outline-danger action-btn"
@@ -815,6 +824,7 @@
                                         >
                                             <i class="bi bi-trash"></i>
                                         </button>
+                                        {% endif %}
                                     </div>
                                     {% else %}
                                         <span class="text-muted small">View only</span>
@@ -828,7 +838,8 @@
                                         <i class="bi bi-person-badge"></i>
                                         <h5>No Visitor Records Found</h5>
                                         <p>Visitor entries will appear here after adding campus visits.</p>
-                                        {% if request.user|has_feature:"operations.front_office_manage" %}
+                                        {% has_any_feature request.user "operations.front_office_create" "operations.front_office_manage" as can_create_visitors_empty %}
+                                        {% if can_create_visitors_empty %}
                                         <a href="javascript:void(0);"
                                            data-url="{% url 'institute_admin:visitor_create' %}"
                                            data-modal-title="Add Visitor"

@@ -33,7 +33,7 @@ from .workflow_views import (
     sibling_assessments_queryset,
     sync_subject_inline_teachers,
 )
-from permissions import feature_required, get_teaching_faculty_users
+from permissions import feature_required, get_teaching_faculty_users, user_has_features
 from student_parent.models import StudentAcademicSession
 from super_admin.decorators import student_parent_required, teacher_required
 from super_admin.models import UserProfile
@@ -291,7 +291,20 @@ def _subject_marks_status(assessment, subject_summary):
     return "IN_PROGRESS", "In Progress"
 
 
+TEACHER_REPORT_CARD_VIEW_FEATURES = (
+    "exams.report_card_view",
+    "exams.report_card_marks",
+    "exams.marks_entry",
+    "exams.publish",
+)
+TEACHER_REPORT_CARD_MARKS_FEATURES = (
+    "exams.report_card_marks",
+    "exams.marks_entry",
+)
+
+
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def assessment_list(request):
     academic_year = get_active_academic_year_for_request(request)
     assessments = get_teacher_accessible_assessments(request.user, academic_year=academic_year)
@@ -352,12 +365,14 @@ def assessment_list(request):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def assessment_create(request):
     messages.error(request, "Report card assessments are now created by institute admin.")
     return redirect("report_card:assessment_list")
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def assessment_update(request, assessment_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     messages.error(request, "Report card assessment details are managed by institute admin.")
@@ -365,6 +380,7 @@ def assessment_update(request, assessment_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def assessment_detail(request, assessment_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     subjects = list(get_teacher_accessible_assessment_subjects(request.user, assessment))
@@ -405,6 +421,7 @@ def assessment_detail(request, assessment_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def assessment_structure(request, assessment_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     subjects = list(get_teacher_accessible_assessment_subjects(request.user, assessment))
@@ -428,6 +445,7 @@ def assessment_structure(request, assessment_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def assessment_subject_create(request, assessment_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     messages.error(request, "Assessment subject structure is managed by institute admin.")
@@ -435,6 +453,7 @@ def assessment_subject_create(request, assessment_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def assessment_subject_update(request, assessment_id, assessment_subject_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     assessment_subject = _get_assessment_subject_or_404(assessment, assessment_subject_id)
@@ -443,6 +462,7 @@ def assessment_subject_update(request, assessment_id, assessment_subject_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 @require_POST
 def assessment_subject_delete(request, assessment_id, assessment_subject_id):
     assessment = _get_teacher_assessment(request, assessment_id)
@@ -452,6 +472,7 @@ def assessment_subject_delete(request, assessment_id, assessment_subject_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def assessment_subject_component_create(request, assessment_id, assessment_subject_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     assessment_subject = _get_assessment_subject_or_404(assessment, assessment_subject_id)
@@ -460,6 +481,7 @@ def assessment_subject_component_create(request, assessment_id, assessment_subje
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def assessment_subject_component_update(request, assessment_id, assessment_subject_id, component_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     assessment_subject = _get_assessment_subject_or_404(assessment, assessment_subject_id)
@@ -469,6 +491,7 @@ def assessment_subject_component_update(request, assessment_id, assessment_subje
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 @require_POST
 def assessment_subject_component_delete(request, assessment_id, assessment_subject_id, component_id):
     assessment = _get_teacher_assessment(request, assessment_id)
@@ -479,6 +502,7 @@ def assessment_subject_component_delete(request, assessment_id, assessment_subje
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_MARKS_FEATURES, same_institute_required=False)
 def marks_entry(request, assessment_id, assessment_subject_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     assessment_subject = _get_assessment_subject_or_404(assessment, assessment_subject_id)
@@ -591,6 +615,7 @@ def marks_entry(request, assessment_id, assessment_subject_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_MARKS_FEATURES, same_institute_required=False)
 def marks_entry_template(request, assessment_id, assessment_subject_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     assessment_subject = _get_assessment_subject_or_404(assessment, assessment_subject_id)
@@ -601,6 +626,7 @@ def marks_entry_template(request, assessment_id, assessment_subject_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_MARKS_FEATURES, same_institute_required=False)
 @require_POST
 def marks_entry_import(request, assessment_id, assessment_subject_id):
     assessment = _get_teacher_assessment(request, assessment_id)
@@ -665,6 +691,7 @@ def marks_entry_import(request, assessment_id, assessment_subject_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def completion_summary(request, assessment_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     summary = _teacher_own_completion_summary(request.user, assessment)
@@ -681,11 +708,13 @@ def completion_summary(request, assessment_id):
             "completion_percentage": completion_percentage,
             "has_grade_rules": has_grade_rules,
             "summary": summary,
+            "can_enter_marks": user_has_features(request.user, TEACHER_REPORT_CARD_MARKS_FEATURES),
         },
     )
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 @require_POST
 def generate_results(request, assessment_id):
     assessment = _get_teacher_assessment(request, assessment_id)
@@ -694,6 +723,7 @@ def generate_results(request, assessment_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def results_preview(request, assessment_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     messages.error(request, "Report card result preview is managed by institute admin.")
@@ -701,6 +731,7 @@ def results_preview(request, assessment_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def results_export(request, assessment_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     messages.error(request, "Consolidated result export is managed by institute admin.")
@@ -708,6 +739,7 @@ def results_export(request, assessment_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 def result_pdf_download(request, assessment_id, result_id):
     assessment = _get_teacher_assessment(request, assessment_id)
     messages.error(request, "Report-card PDFs are managed by institute admin after results are generated.")
@@ -715,6 +747,7 @@ def result_pdf_download(request, assessment_id, result_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 @require_POST
 def publish_results(request, assessment_id):
     assessment = _get_teacher_assessment(request, assessment_id)
@@ -723,6 +756,7 @@ def publish_results(request, assessment_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 @require_POST
 def lock_assessment(request, assessment_id):
     assessment = _get_teacher_assessment(request, assessment_id)
@@ -731,6 +765,7 @@ def lock_assessment(request, assessment_id):
 
 
 @teacher_required
+@feature_required(*TEACHER_REPORT_CARD_VIEW_FEATURES, same_institute_required=False)
 @require_POST
 def open_marks_entry_view(request, assessment_id):
     assessment = _get_teacher_assessment(request, assessment_id)
@@ -839,7 +874,7 @@ def _get_admin_deleted_assessment(request, assessment_id):
     return get_object_or_404(_admin_deleted_assessment_queryset(request), pk=assessment_id)
 
 
-@feature_required("exams.setup", "exams.marks_entry", "exams.publish")
+@feature_required("exams.report_card_view", "exams.report_card_marks", "exams.report_card_setup", "exams.report_card_publish", "exams.setup", "exams.marks_entry", "exams.publish")
 def admin_assessment_list(request):
     return render(
         request,
@@ -848,7 +883,7 @@ def admin_assessment_list(request):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_assessment_bin(request):
     institute = _admin_institute(request)
     current_academic_year = get_admin_academic_year_for_request(request)
@@ -909,12 +944,12 @@ def admin_assessment_bin(request):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_assessment_create(request):
     return handle_admin_assessment_create(request)
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_assessment_update(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     if not admin_can_manage_assessment(request.user, assessment):
@@ -1007,7 +1042,7 @@ def admin_assessment_update(request, assessment_id):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_assessment_delete(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     if not admin_can_manage_assessment(request.user, assessment):
@@ -1037,7 +1072,7 @@ def admin_assessment_delete(request, assessment_id):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def admin_assessment_restore(request, assessment_id):
     assessment = _get_admin_deleted_assessment(request, assessment_id)
@@ -1052,7 +1087,7 @@ def admin_assessment_restore(request, assessment_id):
     return redirect("report_card_admin:assessment_bin")
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_assessment_permanent_delete(request, assessment_id):
     assessment = _get_admin_deleted_assessment(request, assessment_id)
     if not admin_can_manage_assessment(request.user, assessment):
@@ -1081,7 +1116,7 @@ def admin_assessment_permanent_delete(request, assessment_id):
     return redirect("report_card_admin:assessment_bin")
 
 
-@feature_required("exams.setup", "exams.marks_entry", "exams.publish")
+@feature_required("exams.report_card_view", "exams.report_card_marks", "exams.report_card_setup", "exams.report_card_publish", "exams.setup", "exams.marks_entry", "exams.publish")
 def admin_assessment_classes(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     return render(
@@ -1091,7 +1126,7 @@ def admin_assessment_classes(request, assessment_id):
     )
 
 
-@feature_required("exams.setup", "exams.marks_entry", "exams.publish")
+@feature_required("exams.report_card_view", "exams.report_card_marks", "exams.report_card_setup", "exams.report_card_publish", "exams.setup", "exams.marks_entry", "exams.publish")
 def admin_assessment_detail(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     return render(
@@ -1101,7 +1136,7 @@ def admin_assessment_detail(request, assessment_id):
     )
 
 
-@feature_required("exams.marks_entry", "exams.setup")
+@feature_required("exams.report_card_marks", "exams.report_card_setup", "exams.marks_entry", "exams.setup")
 def admin_completion_dashboard(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     subjects = list(get_assessment_subjects(assessment))
@@ -1203,7 +1238,7 @@ def admin_completion_dashboard(request, assessment_id):
     )
 
 
-@feature_required("exams.marks_entry", "exams.setup")
+@feature_required("exams.report_card_marks", "exams.report_card_setup", "exams.marks_entry", "exams.setup")
 def admin_marks_grid(request, assessment_id, assessment_subject_id):
     assessment = _get_admin_assessment(request, assessment_id)
     assessment_subject = _get_assessment_subject_or_404(assessment, assessment_subject_id)
@@ -1248,7 +1283,7 @@ def _admin_result_warning_messages(assessment):
     return warnings
 
 
-@feature_required("exams.publish")
+@feature_required("exams.report_card_publish", "exams.publish")
 def admin_results_preview(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     results = get_generated_results(assessment)
@@ -1293,7 +1328,7 @@ def admin_results_preview(request, assessment_id):
     )
 
 
-@feature_required("exams.publish")
+@feature_required("exams.report_card_publish", "exams.publish")
 @require_POST
 def admin_generate_results(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1311,7 +1346,7 @@ def admin_generate_results(request, assessment_id):
     return redirect("report_card_admin:results_preview", assessment_id=assessment.pk)
 
 
-@feature_required("exams.publish")
+@feature_required("exams.report_card_publish", "exams.publish")
 @require_POST
 def admin_publish_results(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1326,7 +1361,7 @@ def admin_publish_results(request, assessment_id):
     return redirect("report_card_admin:results_preview", assessment_id=assessment.pk)
 
 
-@feature_required("exams.publish")
+@feature_required("exams.report_card_publish", "exams.publish")
 @require_POST
 def admin_lock_assessment(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1341,13 +1376,13 @@ def admin_lock_assessment(request, assessment_id):
     return redirect("report_card_admin:results_preview", assessment_id=assessment.pk)
 
 
-@feature_required("exams.publish")
+@feature_required("exams.report_card_publish", "exams.publish")
 def admin_results_export(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     return consolidated_results_response(assessment)
 
 
-@feature_required("exams.publish")
+@feature_required("exams.report_card_publish", "exams.publish")
 def admin_result_pdf_download(request, assessment_id, result_id):
     assessment = _get_admin_assessment(request, assessment_id)
     result = get_object_or_404(
@@ -1358,7 +1393,7 @@ def admin_result_pdf_download(request, assessment_id, result_id):
     return report_card_pdf_response(result)
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_assessment_structure(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     return render(
@@ -1368,7 +1403,7 @@ def admin_assessment_structure(request, assessment_id):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def admin_open_marks_entry(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1412,7 +1447,7 @@ def admin_open_marks_entry(request, assessment_id):
     return redirect("report_card_admin:assessment_structure", assessment_id=assessment.pk)
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def admin_reopen_marks_entry(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1431,7 +1466,7 @@ def admin_reopen_marks_entry(request, assessment_id):
     return redirect("report_card_admin:completion_dashboard", assessment_id=assessment.pk)
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def admin_close_marks_entry(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1454,7 +1489,7 @@ def admin_close_marks_entry(request, assessment_id):
     return redirect("report_card_admin:assessment_structure", assessment_id=assessment.pk)
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def admin_reopen_subject_marks_entry(request, assessment_id, assessment_subject_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1476,7 +1511,7 @@ def admin_reopen_subject_marks_entry(request, assessment_id, assessment_subject_
     return redirect("report_card_admin:marks_grid", assessment_id=assessment.pk, assessment_subject_id=assessment_subject.pk)
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_assessment_subject_create(request, assessment_id):
     assessment = _get_admin_assessment(request, assessment_id)
     if not admin_can_manage_assessment(request.user, assessment):
@@ -1521,7 +1556,7 @@ def admin_assessment_subject_create(request, assessment_id):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def admin_assessment_subject_update(request, assessment_id, assessment_subject_id):
     assessment = _get_admin_assessment(request, assessment_id)
     assessment_subject = _get_assessment_subject_or_404(assessment, assessment_subject_id)
@@ -1572,7 +1607,7 @@ def admin_assessment_subject_update(request, assessment_id, assessment_subject_i
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def admin_assessment_subject_delete(request, assessment_id, assessment_subject_id):
     assessment = _get_admin_assessment(request, assessment_id)
@@ -1589,7 +1624,7 @@ def admin_assessment_subject_delete(request, assessment_id, assessment_subject_i
     return redirect("report_card_admin:assessment_structure", assessment_id=assessment.pk)
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def allocation_list(request):
     institute = _admin_institute(request)
     allocations = (
@@ -1669,7 +1704,7 @@ def allocation_list(request):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def allocation_create(request):
     institute = _admin_institute(request)
     academic_year = get_admin_academic_year_for_request(request)
@@ -1791,7 +1826,7 @@ def allocation_create(request):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def allocation_update(request, allocation_id):
     institute = _admin_institute(request)
     academic_year = get_admin_academic_year_for_request(request)
@@ -1824,7 +1859,7 @@ def allocation_update(request, allocation_id):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def allocation_delete(request, allocation_id):
     institute = _admin_institute(request)
@@ -1840,7 +1875,7 @@ def allocation_delete(request, allocation_id):
     return redirect("report_card_admin:allocation_list")
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def grade_rule_list(request):
     institute = _admin_institute(request)
     academic_year = get_admin_academic_year_for_request(request)
@@ -1869,7 +1904,7 @@ def grade_rule_list(request):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def grade_rule_create(request):
     institute = _admin_institute(request)
     academic_year = get_admin_academic_year_for_request(request)
@@ -1889,7 +1924,7 @@ def grade_rule_create(request):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 def grade_rule_update(request, rule_id):
     institute = _admin_institute(request)
     rule = get_object_or_404(ReportCardGradeRule, pk=rule_id, institute=institute)
@@ -1910,7 +1945,7 @@ def grade_rule_update(request, rule_id):
     )
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def grade_rule_delete(request, rule_id):
     institute = _admin_institute(request)
@@ -1920,7 +1955,7 @@ def grade_rule_delete(request, rule_id):
     return redirect("report_card_admin:grade_rule_list")
 
 
-@feature_required("exams.setup")
+@feature_required("exams.report_card_setup", "exams.setup")
 @require_POST
 def grade_rule_create_defaults(request):
     institute = _admin_institute(request)
@@ -1958,7 +1993,7 @@ def grade_rule_create_defaults(request):
     return redirect("report_card_admin:grade_rule_list")
 
 
-@feature_required("exams.publish")
+@feature_required("exams.report_card_publish", "exams.publish")
 @require_POST
 def admin_unlock_assessment(request, assessment_id):
     institute = _admin_institute(request)

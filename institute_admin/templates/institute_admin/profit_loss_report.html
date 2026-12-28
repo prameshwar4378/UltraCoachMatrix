@@ -965,9 +965,11 @@
                     Profit/loss, collection vs expense, expense summary and monthly income trend for {{ current_institute.name }}.
                 </p>
             </div>
+            {% if can_export_reports %}
             <a class="finance-export" href="?{{ export_query }}">
                 <i class="bi bi-file-earmark-excel"></i> Export Excel
             </a>
+            {% endif %}
         </section>
 
         <form class="finance-filter" method="get">

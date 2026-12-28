@@ -9,15 +9,19 @@ from teacher.models import TeacherProfile
 from .registry import (
     ALL_FEATURE_KEYS,
     INSTITUTE_PANEL_FEATURE_KEYS,
+    LEGACY_ACCOUNTANT_FEATURES,
     LEGACY_TEACHER_FEATURES,
     STARTER_ROLE_DEFINITIONS,
     TEACHER_PORTAL_OPTIONAL_FEATURES,
+    expand_for_matrix_selection,
+    expand_implied_features,
     normalize_feature_list,
 )
 from .resolvers import (
     get_user_access_profile,
     get_user_profile,
     user_active_feature_set,
+    user_effective_feature_set,
     user_has_features,
     user_is_full_admin,
     user_is_teaching_faculty,
@@ -156,8 +160,40 @@ def count_active_master_admins(institute):
     return sum(1 for prof in profiles if user_is_full_admin(prof.user))
 
 
-def can_actor_manage_target_user(actor, target_user):
-    """Enforce privilege hierarchy: sub-admins with admin.users cannot view/edit Master Admin or Superuser accounts."""
+USER_ADMIN_VIEW_FEATURES = (
+    "admin.users",
+    "admin.users_view",
+    "admin.users_create",
+    "admin.users_edit",
+    "admin.users_update",
+    "admin.users_delete",
+)
+USER_ADMIN_WRITE_FEATURES = (
+    "admin.users",
+    "admin.users_create",
+    "admin.users_edit",
+    "admin.users_update",
+)
+ROLE_ADMIN_VIEW_FEATURES = (
+    "admin.roles",
+    "admin.roles_view",
+    "admin.roles_create",
+    "admin.roles_edit",
+    "admin.roles_delete",
+)
+ROLE_ADMIN_WRITE_FEATURES = (
+    "admin.roles",
+    "admin.roles_create",
+    "admin.roles_edit",
+)
+ROLE_ADMIN_DELETE_FEATURES = (
+    "admin.roles",
+    "admin.roles_delete",
+)
+
+
+def can_actor_manage_target_user(actor, target_user, *, required_features=USER_ADMIN_VIEW_FEATURES):
+    """Enforce privilege hierarchy: sub-admins with user admin permissions cannot view/edit Master Admin or Superuser accounts."""
     if not actor or not target_user:
         return False
     if user_is_full_admin(actor):
@@ -169,7 +205,7 @@ def can_actor_manage_target_user(actor, target_user):
             return not getattr(target_user, "is_superuser", False)
         return False
 
-    if not user_has_features(actor, ("admin.users",)):
+    if not user_has_features(actor, required_features):
         return False
     if getattr(target_user, "is_superuser", False) or user_is_full_admin(target_user):
         return False
@@ -179,7 +215,7 @@ def can_actor_manage_target_user(actor, target_user):
     return bool(actor_profile and target_profile and actor_profile.institute_id == target_profile.institute_id)
 
 
-def can_actor_manage_role(actor, role):
+def can_actor_manage_role(actor, role, *, required_features=ROLE_ADMIN_VIEW_FEATURES):
     """Non-master admins cannot edit/delete roles holding features outside their own active set."""
     if not actor or not role:
         return False
@@ -188,13 +224,14 @@ def can_actor_manage_role(actor, role):
         if getattr(actor, "is_superuser", False):
             return True
         return bool(actor_profile and (role.institute_id is None or actor_profile.institute_id == role.institute_id))
-    if not user_has_features(actor, ("admin.roles",)):
+    if not user_has_features(actor, required_features):
         return False
     actor_profile = get_user_profile(actor)
     if not actor_profile or (role.institute_id and role.institute_id != actor_profile.institute_id):
         return False
-    actor_features = user_active_feature_set(actor)
-    return set(normalize_feature_list(role.features)).issubset(actor_features)
+    actor_features = user_effective_feature_set(actor)
+    role_features = expand_implied_features(normalize_feature_list(role.features))
+    return role_features.issubset(actor_features)
 
 
 def user_has_historical_records(user):
@@ -235,23 +272,29 @@ def sync_legacy_profile_role(*, user, institute, is_master_admin, active_feature
     """Keep legacy UserProfile.role & TeacherProfile synchronized without breaking existing integrations."""
     profile = get_user_profile(user)
     existing_role = profile.role if profile else None
-    is_teacher = "academics.is_teacher" in active_features or (
+    effective_features = expand_implied_features(active_features)
+    is_teacher = "academics.is_teacher" in effective_features or (
         is_master_admin and "academics.is_teacher" in (getattr(get_user_access_profile(user), "granted_features", []) or [])
     )
+    accountant_scope = expand_implied_features(LEGACY_ACCOUNTANT_FEATURES) | {
+        "students.export",
+        "reports.export",
+        "academics.classes_view",
+    }
 
     if is_master_admin:
         legacy_role = UserProfile.Role.INSTITUTE_ADMIN
     elif existing_role == UserProfile.Role.STUDENT_PARENT and hasattr(user, "student_profile"):
         legacy_role = UserProfile.Role.STUDENT_PARENT
-    elif not active_features:
+    elif not effective_features:
         legacy_role = existing_role or UserProfile.Role.INSTITUTE_ADMIN
     elif (
-        set(active_features).issubset(LEGACY_TEACHER_FEATURES | TEACHER_PORTAL_OPTIONAL_FEATURES)
-        and is_teacher
-        and not (set(active_features) & INSTITUTE_PANEL_FEATURE_KEYS)
+        effective_features.issubset(LEGACY_TEACHER_FEATURES | TEACHER_PORTAL_OPTIONAL_FEATURES)
+        and (is_teacher or "academics.teacher_app_access" in effective_features)
+        and not (effective_features & INSTITUTE_PANEL_FEATURE_KEYS)
     ):
         legacy_role = UserProfile.Role.TEACHER
-    elif set(active_features).issubset({"students.view", "academics.classes", "fees.view", "fees.collect", "fees.concession", "operations.front_office_view", "reports.view"}) and not is_teacher:
+    elif effective_features.issubset(accountant_scope) and not is_teacher:
         legacy_role = UserProfile.Role.ACCOUNTANT
     else:
         legacy_role = UserProfile.Role.INSTITUTE_ADMIN
@@ -300,19 +343,19 @@ def save_dynamic_role(
     request=None,
 ):
     actor_is_full = user_is_full_admin(actor)
-    if not actor_is_full and not user_has_features(actor, ("admin.roles",)):
+    if not actor_is_full and not user_has_features(actor, ROLE_ADMIN_WRITE_FEATURES):
         raise PermissionDenied("You do not have permission to manage roles.")
 
-    actor_features = set(ALL_FEATURE_KEYS) if actor_is_full else user_active_feature_set(actor)
+    actor_features = set(ALL_FEATURE_KEYS) if actor_is_full else user_effective_feature_set(actor)
     raw_features = normalize_feature_list(features or [])
     if not actor_is_full:
-        unauthorized = set(raw_features) - actor_features
+        unauthorized = expand_implied_features(raw_features) - actor_features
         if unauthorized:
             raise ValidationError("You cannot assign permissions that you do not hold yourself.")
     cleaned_features = normalize_feature_list(raw_features, allowed_keys=actor_features)
 
     is_create = role is None
-    if role is not None and not can_actor_manage_role(actor, role):
+    if role is not None and not can_actor_manage_role(actor, role, required_features=ROLE_ADMIN_WRITE_FEATURES):
         raise PermissionDenied("You cannot edit a role with permissions outside your access.")
 
     if is_create:
@@ -358,7 +401,7 @@ def save_dynamic_role(
 
 @transaction.atomic
 def toggle_dynamic_role_status(*, role, actor, request=None):
-    if not can_actor_manage_role(actor, role):
+    if not can_actor_manage_role(actor, role, required_features=ROLE_ADMIN_WRITE_FEATURES):
         raise PermissionDenied("You cannot modify this role template.")
     role.is_active = not role.is_active
     role.save(update_fields=["is_active", "updated_at"])
@@ -376,7 +419,7 @@ def toggle_dynamic_role_status(*, role, actor, request=None):
 
 @transaction.atomic
 def delete_dynamic_role(*, role, actor, request=None):
-    if not can_actor_manage_role(actor, role):
+    if not can_actor_manage_role(actor, role, required_features=ROLE_ADMIN_DELETE_FEATURES):
         raise PermissionDenied("You cannot delete this role template.")
 
     institute = role.institute
@@ -415,16 +458,16 @@ def save_user_access_profile(
     """Apply Smart Auto-Override, anti-escalation, and audit logging cleanly on save."""
     actor_is_full = user_is_full_admin(actor)
     if target_user.pk and UserProfile.objects.filter(user=target_user).exists():
-        if not can_actor_manage_target_user(actor, target_user):
+        if not can_actor_manage_target_user(actor, target_user, required_features=USER_ADMIN_WRITE_FEATURES):
             raise PermissionDenied("You do not have permission to modify this account.")
-    elif not actor_is_full and not user_has_features(actor, ("admin.users",)):
+    elif not actor_is_full and not user_has_features(actor, USER_ADMIN_WRITE_FEATURES):
         raise PermissionDenied("You do not have permission to create users.")
 
-    actor_features = set(ALL_FEATURE_KEYS) if actor_is_full else user_active_feature_set(actor)
+    actor_features = set(ALL_FEATURE_KEYS) if actor_is_full else user_effective_feature_set(actor)
 
     if not actor_is_full:
         is_master_admin = False
-        if custom_role and not set(normalize_feature_list(custom_role.features)).issubset(actor_features):
+        if custom_role and not expand_implied_features(normalize_feature_list(custom_role.features)).issubset(actor_features):
             raise PermissionDenied("You cannot assign a role containing permissions you do not hold.")
 
     if target_user.pk and actor and target_user.pk == actor.pk and not bool(is_active):
@@ -439,6 +482,7 @@ def save_user_access_profile(
         raise ValidationError("Selected role template belongs to another school.")
 
     # Server-side strip of unauthorized feature keys
+    has_explicit_granted = granted_features is not None
     submitted_features = normalize_feature_list(granted_features or [], allowed_keys=actor_features)
 
     # Smart Auto-Override Logic
@@ -451,11 +495,19 @@ def save_user_access_profile(
         final_override = True
         final_granted = submitted_features
         effective_role = None
+    elif not has_explicit_granted and not override_role_features:
+        # Programmatic role assignment without explicit granted_features inherits the role directly.
+        final_override = False
+        final_granted = []
+        effective_role = custom_role
     else:
         role_feature_set = set(normalize_feature_list(custom_role.features))
         submitted_set = set(submitted_features)
         effective_role = custom_role
-        if submitted_set != role_feature_set:
+        if (
+            submitted_set != role_feature_set
+            and expand_for_matrix_selection(submitted_set) != expand_for_matrix_selection(role_feature_set)
+        ):
             final_override = True
             final_granted = submitted_features
         else:
@@ -535,7 +587,7 @@ def save_user_access_profile(
 
 @transaction.atomic
 def toggle_user_active_status(*, institute, target_user, actor, request=None):
-    if not can_actor_manage_target_user(actor, target_user):
+    if not can_actor_manage_target_user(actor, target_user, required_features=USER_ADMIN_WRITE_FEATURES):
         raise PermissionDenied("You do not have permission to change status for this user.")
     if actor and target_user.pk == actor.pk:
         raise ValidationError("You cannot deactivate your own account.")

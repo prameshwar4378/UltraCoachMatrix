@@ -89,7 +89,8 @@
             </div>
             <p class="notice-subtitle">Create institute announcements once, then keep them ready for the student/parent mobile app.</p>
         </div>
-        {% if request.user|has_feature:"operations.notices_manage" %}
+        {% has_any_feature request.user "operations.notices_create" "operations.notices_manage" as can_create_notice %}
+        {% if can_create_notice %}
         <a href="javascript:void(0);"
            data-url="{% url 'institute_admin:notice_create' %}"
            data-modal-title="Create Notice"
@@ -220,15 +221,20 @@
                         </td>
                         <td><strong>{{ notice.read_receipt_count }}</strong></td>
                         <td class="text-end">
-                            {% if request.user|has_feature:"operations.notices_manage" %}
+                            {% has_any_feature request.user "operations.notices_edit" "operations.notices_manage" as can_edit_notice %}
+                            {% has_any_feature request.user "operations.notices_delete" "operations.notices_manage" as can_delete_notice %}
+                            {% if can_edit_notice %}
                             <a href="javascript:void(0);"
                                data-url="{% url 'institute_admin:notice_update' notice.pk %}"
                                data-modal-title="Edit Notice"
                                class="btn btn-sm btn-outline-warning action-btn"
                                onclick="return openNoticeWindow(this);"
                                title="Edit"><i class="bi bi-pencil-square"></i></a>
+                            {% endif %}
+                            {% if can_delete_notice %}
                             <button type="button" class="btn btn-sm btn-outline-danger action-btn" data-delete-url="{% url 'institute_admin:notice_delete' notice.pk %}" data-notice-title="{{ notice.title }}" onclick="openDeleteNoticeModal(this)" title="Delete"><i class="bi bi-trash"></i></button>
-                            {% else %}
+                            {% endif %}
+                            {% if not can_edit_notice and not can_delete_notice %}
                                 <span class="text-muted small">View only</span>
                             {% endif %}
                         </td>

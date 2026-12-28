@@ -6,6 +6,7 @@
         <h1 class="{{ title_class }}">{{ report_title }}</h1>
         <p class="{{ subtitle_class }}">{{ report_subtitle }}</p>
     </div>
+    {% if can_export_reports %}
     <div class="{{ export_row_class }}">
         <a class="{{ export_class }}" href="?{{ csv_export_query }}">
             <i class="bi bi-filetype-csv"></i> Export CSV
@@ -14,4 +15,5 @@
             <i class="bi bi-file-earmark-spreadsheet"></i> Export Excel
         </a>
     </div>
+    {% endif %}
 </section>
