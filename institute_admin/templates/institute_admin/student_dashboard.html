@@ -1851,10 +1851,10 @@
                 </div>
                 <p class="student-subtitle">{{ student_session.admission_number }} &middot; @{{ student.user.username }}</p>
                 <div class="hero-pills">
-                    {% if student.is_active %}
+                    {% if is_student_effectively_active %}
                         <span class="pill pill-success"><i class="bi bi-check-circle"></i> Active Student</span>
                     {% else %}
-                        <span class="pill pill-danger"><i class="bi bi-x-circle"></i> Inactive Student</span>
+                        <span class="pill pill-danger"{% if student_status_reason %} title="{{ student_status_reason }}"{% endif %}><i class="bi bi-x-circle"></i> Inactive Student{% if student_status_reason and student_status_reason != "Inactive" %} · {{ student_status_reason }}{% endif %}</span>
                     {% endif %}
                     <span class="pill pill-blue">{{ enrollments|length }} Enrollment(s)</span>
                     <span class="pill pill-orange">{{ documents|length }} Document(s)</span>

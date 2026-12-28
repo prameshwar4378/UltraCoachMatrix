@@ -1722,10 +1722,10 @@
                             {% endif %}
                         </td>
                         <td data-column="status">
-                            {% if student.status == "ACTIVE" and student.student.is_active %}
+                            {% if student.is_effective_active %}
                                 <span class="badge-soft badge-success-soft"><i class="bi bi-check-circle me-1"></i> Active</span>
                             {% else %}
-                                <span class="badge-soft badge-danger-soft"><i class="bi bi-x-circle me-1"></i> Inactive</span>
+                                <span class="badge-soft badge-danger-soft"{% if student.inactive_reason %} title="{{ student.inactive_reason }}"{% endif %}><i class="bi bi-x-circle me-1"></i> Inactive</span>
                             {% endif %}
                         </td>
                         <td class="text-end" data-column="actions">

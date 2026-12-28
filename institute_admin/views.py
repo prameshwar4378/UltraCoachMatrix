@@ -5785,7 +5785,7 @@ def build_dashboard_summary(institute, academic_year, today):
         total=Count("pk"),
         active=Count(
             "pk",
-            filter=Q(status=StudentAcademicSession.Status.ACTIVE, student__is_active=True),
+            filter=active_student_session_filter(),
         ),
     )
     batch_counts = batches.aggregate(
@@ -7156,6 +7156,32 @@ def get_student_list_financial_totals(sessions):
     }
 
 
+def active_student_session_filter():
+    """Single source of truth for active students in an academic session."""
+    return Q(
+        status=StudentAcademicSession.Status.ACTIVE,
+        student__is_active=True,
+        student__student_status=StudentProfile.StudentStatus.ACTIVE,
+    )
+
+
+def get_student_session_status_meta(session):
+    """Return (is_active, label, reason) consistently for student lists, dashboards, and exports."""
+    student = session.student
+    is_active = (
+        session.status == StudentAcademicSession.Status.ACTIVE
+        and bool(student.is_active)
+        and student.student_status == StudentProfile.StudentStatus.ACTIVE
+    )
+    if is_active:
+        return True, "Active", ""
+    if student.student_status != StudentProfile.StudentStatus.ACTIVE:
+        return False, "Inactive", student.get_student_status_display()
+    if session.status != StudentAcademicSession.Status.ACTIVE:
+        return False, "Inactive", f"Session {session.get_status_display()}"
+    return False, "Inactive", "Login Inactive"
+
+
 @feature_required("students.view", "students.create", "students.edit", "students.update", "students.delete", "students.manage", "students.documents", "students.documents_view", "students.documents_create", "students.promotion")
 def student_list(request):
     institute = get_current_institute(request)
@@ -7281,9 +7307,9 @@ def student_list(request):
         sessions = sessions.filter(search_filter).distinct()
 
     if status_filter == "active":
-        sessions = sessions.filter(status=StudentAcademicSession.Status.ACTIVE, student__is_active=True)
+        sessions = sessions.filter(active_student_session_filter())
     elif status_filter == "inactive":
-        sessions = sessions.exclude(status=StudentAcademicSession.Status.ACTIVE, student__is_active=True)
+        sessions = sessions.exclude(active_student_session_filter())
 
     filtered_sessions = sessions
     filtered_session_ids = filtered_sessions.order_by().values("pk")
@@ -7337,13 +7363,17 @@ def student_list(request):
             session.due_amount = summary.get("due_amount", Decimal("0.00"))
             session.display_enrollments = summary.get("display_enrollments", [])
             session.display_enrollment_count = summary.get("display_enrollment_count", 0)
+    for session in sessions_page:
+        is_eff_active, _status_lbl, inactive_reason = get_student_session_status_meta(session)
+        session.is_effective_active = is_eff_active
+        session.inactive_reason = inactive_reason
     student_counts = StudentAcademicSession.objects.filter(
         pk__in=Subquery(filtered_session_ids),
     ).aggregate(
         total=Count("pk"),
         active=Count(
             "pk",
-            filter=Q(status=StudentAcademicSession.Status.ACTIVE, student__is_active=True),
+            filter=active_student_session_filter(),
         ),
     )
     total_enrollments = StudentEnrollment.objects.filter(
@@ -8025,9 +8055,7 @@ def student_export_row(
         "total_fees": total_fee_amount,
         "paid_amount": paid_amount,
         "due_amount": due_amount,
-        "status": "Active"
-        if session.status == StudentAcademicSession.Status.ACTIVE and student.is_active
-        else "Inactive",
+        "status": get_student_session_status_meta(session)[1],
         "session_status": session.get_status_display(),
         "student_status": student.get_student_status_display(),
         "first_name": student.user.first_name,
@@ -8680,9 +8708,9 @@ def student_export(request):
             | Q(student__guardians__phone__icontains=search_query)
         ).distinct()
     if status_filter == "active":
-        sessions = sessions.filter(status=StudentAcademicSession.Status.ACTIVE, student__is_active=True)
+        sessions = sessions.filter(active_student_session_filter())
     elif status_filter == "inactive":
-        sessions = sessions.exclude(status=StudentAcademicSession.Status.ACTIVE, student__is_active=True)
+        sessions = sessions.exclude(active_student_session_filter())
 
     selected_fields = get_student_export_field_keys(request)
     field_labels = dict(STUDENT_EXPORT_FIELD_OPTIONS)
@@ -9342,10 +9370,15 @@ def student_dashboard(request, pk):
         health_summary = None
         health_history = []
 
+    is_student_effectively_active, _student_status_label, student_status_reason = get_student_session_status_meta(
+        student_session
+    )
     context = {
         "student": student,
         "student_full_name": get_student_full_name(student) or student.user.username,
         "student_session": student_session,
+        "is_student_effectively_active": is_student_effectively_active,
+        "student_status_reason": student_status_reason,
         "can_view_health": can_view_health,
         "health_summary": health_summary,
         "health_history": health_history,

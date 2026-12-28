@@ -7073,4 +7073,113 @@ class FeeInvoiceClassDivisionLabelTests(TestCase):
         self.assertEqual(str(self.client.session["academic_year_id"]), str(past_session.pk))
 
 
+class StudentStatusConsistencyTests(TestCase):
+    def setUp(self):
+        from datetime import timedelta
+
+        today = date.today()
+        self.institute = Institute.objects.create(
+            name="Status Consistency School",
+            code="SCS",
+            institute_type=Institute.InstituteType.SCHOOL,
+            status=Institute.Status.ACTIVE,
+        )
+        self.year = AcademicYear.objects.create(
+            institute=self.institute,
+            name="2026-27",
+            start_date=today - timedelta(days=30),
+            end_date=today + timedelta(days=300),
+            is_active=True,
+        )
+        self.admin = User.objects.create_user(username="scs_admin", password="Password123!")
+        UserProfile.objects.create(user=self.admin, institute=self.institute, role=UserProfile.Role.INSTITUTE_ADMIN)
+
+        self.stud_user = User.objects.create_user(
+            username="scs_student",
+            password="Password123!",
+            first_name="Rameshwar",
+            last_name="Pawar",
+        )
+        UserProfile.objects.create(user=self.stud_user, institute=self.institute, role=UserProfile.Role.STUDENT_PARENT)
+        self.student = StudentProfile.objects.create(
+            user=self.stud_user,
+            institute=self.institute,
+            academic_year=self.year,
+            admission_number="UL26270001",
+            student_status=StudentProfile.StudentStatus.ACTIVE,
+            is_active=True,
+        )
+        self.session = StudentAcademicSession.objects.create(
+            student=self.student,
+            institute=self.institute,
+            academic_year=self.year,
+            admission_number="UL26270001",
+            status=StudentAcademicSession.Status.ACTIVE,
+        )
+        self.client.force_login(self.admin)
+
+    def test_student_list_and_dashboard_show_consistent_status(self):
+        # 1. All active -> Active on both list and dashboard
+        list_resp = self.client.get(reverse("institute_admin:student_list"))
+        dash_resp = self.client.get(reverse("institute_admin:student_dashboard", args=[self.student.pk]))
+        self.assertContains(list_resp, "Active</span>")
+        self.assertContains(dash_resp, "Active Student")
+        self.assertEqual(list_resp.context["active_students"], 1)
+        self.assertEqual(list_resp.context["inactive_students"], 0)
+
+        # 2. Login active, session LEFT -> Inactive on both with clear reason
+        self.session.status = StudentAcademicSession.Status.LEFT
+        self.session.save(update_fields=["status"])
+        list_resp = self.client.get(reverse("institute_admin:student_list"))
+        dash_resp = self.client.get(reverse("institute_admin:student_dashboard", args=[self.student.pk]))
+        self.assertContains(list_resp, "Inactive</span>")
+        self.assertContains(list_resp, 'title="Session Left"')
+        self.assertContains(dash_resp, "Inactive Student")
+        self.assertContains(dash_resp, "Session Left")
+        self.assertEqual(list_resp.context["active_students"], 0)
+        self.assertEqual(list_resp.context["inactive_students"], 1)
+
+        # 3. student_status LEFT_SCHOOL with login still active -> Inactive on both; Basic Info save preserves LEFT
+        self.student.student_status = StudentProfile.StudentStatus.LEFT_SCHOOL
+        self.student.save(update_fields=["student_status"])
+        list_resp = self.client.get(reverse("institute_admin:student_list"))
+        dash_resp = self.client.get(reverse("institute_admin:student_dashboard", args=[self.student.pk]))
+        self.assertContains(list_resp, 'title="Left School"')
+        self.assertContains(dash_resp, "Inactive Student")
+        self.assertContains(dash_resp, "Left School")
+
+        from institute_admin.forms import StudentBasicForm
+
+        basic_form = StudentBasicForm(
+            data={
+                "first_name": "Rameshwar",
+                "last_name": "Pawar",
+                "email": "",
+                "phone": "",
+                "joined_on": "",
+                "address": "",
+                "is_active": "on",
+            },
+            institute=self.institute,
+            student=self.student,
+            academic_year=self.year,
+        )
+        self.assertTrue(basic_form.is_valid(), basic_form.errors)
+        basic_form.save()
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.status, StudentAcademicSession.Status.LEFT)
+
+        # 4. Session ACTIVE, login active, student_status INACTIVE -> Inactive on both
+        self.session.status = StudentAcademicSession.Status.ACTIVE
+        self.session.save(update_fields=["status"])
+        self.student.student_status = StudentProfile.StudentStatus.INACTIVE
+        self.student.save(update_fields=["student_status"])
+        list_resp = self.client.get(reverse("institute_admin:student_list"))
+        dash_resp = self.client.get(reverse("institute_admin:student_dashboard", args=[self.student.pk]))
+        self.assertContains(list_resp, "Inactive</span>")
+        self.assertContains(dash_resp, "Inactive Student")
+        self.assertEqual(self.client.get(reverse("institute_admin:student_list") + "?status=active").context["total_students"], 0)
+        self.assertEqual(self.client.get(reverse("institute_admin:student_list") + "?status=inactive").context["total_students"], 1)
+
+
 

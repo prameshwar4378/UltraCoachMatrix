@@ -2227,6 +2227,21 @@ class StudentBasicForm(forms.Form):
         academic_year = self.academic_year or student.academic_year
         if academic_year:
             current_session = student.academic_sessions.filter(academic_year=academic_year).first()
+            if self.cleaned_data["is_active"]:
+                if student.student_status != StudentProfile.StudentStatus.ACTIVE:
+                    next_session_status = (
+                        current_session.status
+                        if current_session and current_session.status != StudentAcademicSession.Status.ACTIVE
+                        else student_session_status_for_student_status(student.student_status)
+                    )
+                else:
+                    next_session_status = StudentAcademicSession.Status.ACTIVE
+            else:
+                next_session_status = (
+                    current_session.status
+                    if current_session and current_session.status != StudentAcademicSession.Status.ACTIVE
+                    else StudentAcademicSession.Status.LEFT
+                )
             StudentAcademicSession.objects.update_or_create(
                 student=student,
                 academic_year=academic_year,
@@ -2234,11 +2249,7 @@ class StudentBasicForm(forms.Form):
                     "institute": self.institute,
                     "admission_number": current_session.admission_number if current_session else student.admission_number,
                     "joined_on": self.cleaned_data["joined_on"],
-                    "status": (
-                        StudentAcademicSession.Status.ACTIVE
-                        if self.cleaned_data["is_active"]
-                        else StudentAcademicSession.Status.LEFT
-                    ),
+                    "status": next_session_status,
                     "current_school_name": student.current_school_name,
                     "current_school_address": student.current_school_address,
                     "previous_school_name": student.previous_school_name,

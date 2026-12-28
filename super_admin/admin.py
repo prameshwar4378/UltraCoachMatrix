@@ -133,8 +133,16 @@ class InstituteAdminUserInline(admin.TabularInline):
     fields = ("user", "role", "phone", "login_active")
     autocomplete_fields = ("user",)
     readonly_fields = ("login_active",)
-    verbose_name = "Institute login"
-    verbose_name_plural = "Institute logins"
+    verbose_name = "Staff / admin login"
+    verbose_name_plural = "Institute staff & admin logins (student logins excluded)"
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("user")
+            .exclude(role=UserProfile.Role.STUDENT_PARENT)
+        )
 
     @admin.display(boolean=True, description="Login active")
     def login_active(self, obj):
